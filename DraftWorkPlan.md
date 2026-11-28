@@ -35,8 +35,8 @@ platform verification and acceptance work. Issue #62 implements administrator-ap
 revoked-device replacement with request limits and operations documentation;
 full Stage 2 acceptance and durable client credential/ticket recovery remain
 open. Issue #72's follow-up is in progress; T-card merge
-provenance and reference coverage, oversized dependent-group recovery and
-cutoff provenance are still outstanding. Stage 2/T1
+provenance and reference coverage and cutoff provenance are still
+outstanding. Stage 2/T1
 is not complete. Delivery evidence is in
 [`docs/completed-work.md`](docs/completed-work.md). Work to make
 open views refresh without flicker or stale content is merged

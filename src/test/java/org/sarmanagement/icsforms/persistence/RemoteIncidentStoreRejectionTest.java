@@ -596,7 +596,7 @@ class RemoteIncidentStoreRejectionTest {
 	}
 
 	@Test
-	void oversizedDependentGroupIsLeftIntactWhenItCannotBeSplitSafely() {
+	void oversizedDependentGroupIsSplitInDependencyOrderAndReplays() {
 		try (RemoteIncidentStore local = new RemoteIncidentStore(pair(), incident, directory.resolve("cache"))) {
 			StoredIncident snapshot = local.loadSnapshot(incident);
 			ClueLogEntry clue = new ClueLogEntry();
@@ -607,10 +607,35 @@ class RemoteIncidentStoreRejectionTest {
 			local.save(incident, snapshot.data(), snapshot.revision());
 			local.replayPending();
 			String rejected = local.pendingOperations().get(0).operationId();
-			assertThrows(StoreValidationException.class, () -> local.splitRejected(rejected));
-			assertEquals(rejected, local.pendingOperations().get(0).operationId());
+			assertTrue(local.splitRejected(rejected).size() >= 2);
 			assertEquals(101, local.loadSnapshot(incident).data().getClueLogEntries().get(0)
 					.getFollowUpAssignments().size());
+			local.replayPending();
+			assertTrue(local.pendingOperations().isEmpty());
+			assertEquals(101, backing.loadSnapshot(incident).data().getClueLogEntries().get(0)
+					.getFollowUpAssignments().size());
+		}
+	}
+
+	@Test
+	void oversizedDependentGroupWithCircularReferencesIsLeftIntact() {
+		try (RemoteIncidentStore local = new RemoteIncidentStore(pair(), incident, directory.resolve("cache"))) {
+			StoredIncident snapshot = local.loadSnapshot(incident);
+			ClueLogEntry first = new ClueLogEntry();
+			ClueLogEntry second = new ClueLogEntry();
+			first.confirmDuplicate(second.getId(), Instant.EPOCH, null);
+			second.confirmDuplicate(first.getId(), Instant.EPOCH, null);
+			for (int index = 0; index < 100; index++) {
+				first.getFollowUpAssignments().add(new PocAssignment());
+			}
+			snapshot.data().getClueLogEntries().add(first);
+			snapshot.data().getClueLogEntries().add(second);
+			local.save(incident, snapshot.data(), snapshot.revision());
+			local.replayPending();
+			String rejected = local.pendingOperations().get(0).operationId();
+			assertThrows(StoreValidationException.class, () -> local.splitRejected(rejected));
+			assertEquals(rejected, local.pendingOperations().get(0).operationId());
+			assertEquals(2, local.loadSnapshot(incident).data().getClueLogEntries().size());
 		}
 	}
 

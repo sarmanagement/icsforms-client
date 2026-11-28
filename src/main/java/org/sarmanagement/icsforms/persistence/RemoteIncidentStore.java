@@ -1186,6 +1186,10 @@ public final class RemoteIncidentStore implements IncidentStore {
 			JsonNode operatorBase = RootSettings.isRoot(edit.key()) ? RootSettings.snapshot(operation.reviewBase())
 					: observed.record(edit.key());
 			JsonNode theirs = current.content();
+			if (operatorBase == null) {
+				// The record was created by an earlier operation of this queue, so that operation's result is the base.
+				operatorBase = prior;
+			}
 			if (prior == null || mine == null || operatorBase == null) {
 				throw new StoreValidationException("A dependent edit has no original record");
 			}
@@ -1385,8 +1389,10 @@ public final class RemoteIncidentStore implements IncidentStore {
 	/**
 	 * Splits a safely rejected head into independently bounded operations, preserving dependent edits.
 	 * Records related through changed parents or explicit record IDs remain together. If the original edit cannot
-	 * be projected exactly, or a dependency group exceeds a limit, the queue is left untouched for correction or
-	 * export.
+	 * be projected exactly, a single record exceeds a limit, or an oversized dependency group has circular
+	 * references, the queue is left untouched for correction or export. A dependency group that is too large for one
+	 * batch is split in dependency order: containing and referenced records first, and for removals the dependents
+	 * first.
 	 *
 	 * @param operationId identifier of the rejected head
 	 * @return identifiers of the replacement operations in replay order
@@ -1463,9 +1469,17 @@ public final class RemoteIncidentStore implements IncidentStore {
 		AppData chunkBefore = before;
 		AppData projected = before;
 		int groupIndex = 0;
+		List<java.util.Set<RecordKey>> units = new ArrayList<>();
 		for (java.util.Set<RecordKey> group : groups.values()) {
+			if (group.size() > 1 && !splitFits(projected, projectSplit(projected, target, group, newIndex))) {
+				dependencyOrder(group, oldIndex, newIndex, references).forEach(key -> units.add(java.util.Set.of(key)));
+			} else {
+				units.add(group);
+			}
+		}
+		for (java.util.Set<RecordKey> group : units) {
 			AppData candidate = projectSplit(projected, target, group, newIndex);
-			boolean lastGroup = ++groupIndex == groups.size();
+			boolean lastGroup = ++groupIndex == units.size();
 			boolean forceSplit = lastGroup && replacements.isEmpty()
 					&& !changedKeys(chunkBefore, projected).isEmpty();
 			if (forceSplit || !splitFits(chunkBefore, candidate)) {
@@ -1495,6 +1509,92 @@ public final class RemoteIncidentStore implements IncidentStore {
 		commitState(new DisconnectedStateFile.State(state.base(), state.records(), state.cursor(), state.draft(),
 				state.revision(), state.confirmedAt(), state.acceptedReceipts(), state.acceptedChanges(), pending));
 		return replacements.stream().map(PendingOperation::operationId).toList();
+	}
+
+	/**
+	 * Orders the records of a dependent group that is too large for one batch so that every prefix is a valid
+	 * document: containing and referenced records are submitted before the records that depend on them, and for
+	 * removals the dependents are removed before the records they depend on.
+	 *
+	 * @param group changed records that form one dependent group
+	 * @param oldIndex index before the edit
+	 * @param newIndex index after the edit
+	 * @param references explicit links from each changed record to other changed records
+	 * @return the records in submission order
+	 * @throws StoreValidationException when the dependencies are circular
+	 */
+	private static List<RecordKey> dependencyOrder(java.util.Set<RecordKey> group, RecordIndex oldIndex,
+			RecordIndex newIndex, Map<RecordKey, java.util.Set<RecordKey>> references) {
+		Map<RecordKey, java.util.Set<RecordKey>> before = new TreeMap<>();
+		for (RecordKey key : group) {
+			before.put(key, new java.util.TreeSet<>());
+		}
+		for (RecordKey key : group) {
+			boolean removed = !RootSettings.isRoot(key) && newIndex.record(key) == null;
+			RecordKey parent = removed ? oldIndex.parentOf(key) : newIndex.parentOf(key);
+			if (parent != null && group.contains(parent)) {
+				if (removed) {
+					before.get(parent).add(key);
+				} else {
+					before.get(key).add(parent);
+				}
+			}
+			for (RecordKey linked : references.getOrDefault(key, java.util.Set.of())) {
+				if (!group.contains(linked) || isAncestor(linked, key, oldIndex, newIndex)
+						|| isAncestor(key, linked, oldIndex, newIndex)) {
+					continue;
+				}
+				boolean linkedRemoved = !RootSettings.isRoot(linked) && newIndex.record(linked) == null;
+				if (linkedRemoved) {
+					before.get(linked).add(key);
+				} else if (!removed) {
+					before.get(key).add(linked);
+				}
+			}
+		}
+		List<RecordKey> ordered = new ArrayList<>();
+		java.util.Set<RecordKey> remaining = new java.util.TreeSet<>(group);
+		while (!remaining.isEmpty()) {
+			RecordKey next = null;
+			for (RecordKey candidate : remaining) {
+				if (before.get(candidate).stream().noneMatch(remaining::contains)) {
+					next = candidate;
+					break;
+				}
+			}
+			if (next == null) {
+				throw new StoreValidationException("This edit has circular dependencies that cannot be split safely");
+			}
+			remaining.remove(next);
+			ordered.add(next);
+		}
+		return ordered;
+	}
+
+	/**
+	 * Reports whether one record contains another in either document, in which case containment decides order.
+	 *
+	 * @param ancestor candidate containing record
+	 * @param descendant candidate contained record
+	 * @param oldIndex index before the edit
+	 * @param newIndex index after the edit
+	 * @return true when the ancestor contains the descendant before or after the edit
+	 */
+	private static boolean isAncestor(RecordKey ancestor, RecordKey descendant, RecordIndex oldIndex,
+			RecordIndex newIndex) {
+		for (RecordIndex index : java.util.Arrays.asList(oldIndex, newIndex)) {
+			if (index == null) {
+				continue;
+			}
+			RecordKey parent = index.parentOf(descendant);
+			while (parent != null) {
+				if (parent.equals(ancestor)) {
+					return true;
+				}
+				parent = index.parentOf(parent);
+			}
+		}
+		return false;
 	}
 
 	/**
@@ -1600,6 +1700,9 @@ public final class RemoteIncidentStore implements IncidentStore {
 		bridge.remove(result, removed);
 		bridge.apply(result, histories, true);
 		java.util.Set<RecordKey> actual = changedKeys(source, result);
+		// Attaching a child also updates the record that contains it, so containing records may change as well.
+		actual.removeIf(key -> !group.contains(key)
+				&& group.stream().anyMatch(member -> isAncestor(key, member, null, targetIndex)));
 		if (!actual.equals(group)) {
 			throw new StoreValidationException("This edit has dependencies that cannot be split safely");
 		}
@@ -1655,9 +1758,15 @@ public final class RemoteIncidentStore implements IncidentStore {
 	 */
 	private boolean splitFits(AppData before, AppData after) {
 		try {
-			List<IncidentService.RecordSubmission> edits = submissions(
-					new Base(before, indexRecords(state.records()), state.cursor()), after,
-					RecordDiff.between(before, after));
+			Map<RecordKey, IncidentService.VersionedRecord> known = indexRecords(state.records());
+			// Records created by an earlier chunk are on the host by the time a later chunk replays.
+			RecordIndex earlier = RecordIndex.of(before);
+			for (RecordKey key : earlier.records().keySet()) {
+				known.putIfAbsent(key, new IncidentService.VersionedRecord(key, 1, state.cursor(), Instant.EPOCH,
+						earlier.record(key), earlier.parentOf(key), earlier.parentFieldOf(key)));
+			}
+			List<IncidentService.RecordSubmission> edits = submissions(new Base(before, known, state.cursor()),
+					after, RecordDiff.between(before, after));
 			batch(state.revision(), edits);
 			ObjectNode request = WIRE_MAPPER.createObjectNode();
 			request.put("operationId", "offline-" + "0".repeat(36));
