@@ -77,6 +77,10 @@ public final class ReauthorizationOutbox {
 			ObjectNode item = array.addObject();
 			item.put("operationId", operation.operationId());
 			item.put("status", operation.status().name());
+			if (!operation.derivedFrom().isEmpty()) {
+				ArrayNode derived = item.putArray("derivedFrom");
+				operation.derivedFrom().forEach(derived::add);
+			}
 			if (operation.rejection() != null) {
 				item.put("rejection", operation.rejection());
 			}

@@ -128,10 +128,12 @@ public final class RemoteIncidentStore implements IncidentStore {
 	 * @param rejection rejection explanation, or null
 	 * @param reviewBase original operator-observed base for detecting unseen remote changes
 	 * @param definitivelyRejected a first-attempt validation rejection with no earlier ambiguous submission
+	 * @param derivedFrom identifiers of the earlier operations this one replaces, so recovered work keeps its
+	 *        original attribution after conflict resolution, replacement or splitting
 	 */
 	public record PendingOperation(String operationId, AppData before, AppData draft,
 			IncidentService.RecordBatch batch, PendingStatus status, List<IncidentService.FieldConflict> conflicts,
-			String rejection, AppData reviewBase, boolean definitivelyRejected) {
+			String rejection, AppData reviewBase, boolean definitivelyRejected, List<String> derivedFrom) {
 		/**
 		 * Detaches mutable documents and conflict collection.
 		 */
@@ -140,6 +142,38 @@ public final class RemoteIncidentStore implements IncidentStore {
 			draft = FullDocumentSnapshot.detach(draft);
 			reviewBase = FullDocumentSnapshot.detach(reviewBase == null ? before : reviewBase);
 			conflicts = List.copyOf(conflicts);
+			derivedFrom = derivedFrom == null ? List.of() : List.copyOf(derivedFrom);
+		}
+
+		/**
+		 * Creates an operation that does not replace an earlier one.
+		 *
+		 * @param operationId stable operation identifier
+		 * @param before document preceding the edit
+		 * @param draft edited document
+		 * @param batch materialized batch, or null
+		 * @param status replay status
+		 * @param conflicts retained conflicts
+		 * @param rejection rejection explanation, or null
+		 * @param reviewBase original operator-observed base
+		 * @param definitivelyRejected a first-attempt validation rejection
+		 */
+		public PendingOperation(String operationId, AppData before, AppData draft,
+				IncidentService.RecordBatch batch, PendingStatus status, List<IncidentService.FieldConflict> conflicts,
+				String rejection, AppData reviewBase, boolean definitivelyRejected) {
+			this(operationId, before, draft, batch, status, conflicts, rejection, reviewBase, definitivelyRejected,
+					List.of());
+		}
+
+		/**
+		 * Returns a copy of this operation that replaces the given earlier operations.
+		 *
+		 * @param lineage identifiers of replaced operations
+		 * @return copy with the lineage set
+		 */
+		PendingOperation derivedFrom(List<String> lineage) {
+			return new PendingOperation(operationId, before, draft, batch, status, conflicts, rejection, reviewBase,
+					definitivelyRejected, lineage);
 		}
 
 		/**
@@ -1089,12 +1123,12 @@ public final class RemoteIncidentStore implements IncidentStore {
 					if (!edits.isEmpty()) {
 						IncidentService.RecordBatch validated = batch(state.revision(), edits);
 						exact = new IncidentService.RecordBatch(incident, operation.operationId(),
-								validated.records());
+								validated.records(), operation.derivedFrom());
 						conflicts = dependentConflicts(operation, edits, state.records());
 					}
 				} catch (StoreValidationException failure) {
 					replaceHead(new PendingOperation(operation.operationId(), operation.before(), operation.draft(),
-							null, PendingStatus.REJECTED, List.of(), failure.getMessage(), operation.reviewBase()));
+							null, PendingStatus.REJECTED, List.of(), failure.getMessage(), operation.reviewBase()).derivedFrom(operation.derivedFrom()));
 					return;
 				}
 				if (edits.isEmpty()) {
@@ -1103,7 +1137,7 @@ public final class RemoteIncidentStore implements IncidentStore {
 				}
 				operation = new PendingOperation(operation.operationId(), operation.before(), operation.draft(), exact,
 						conflicts.isEmpty() ? PendingStatus.PENDING : PendingStatus.CONFLICT, conflicts, null,
-						operation.reviewBase());
+						operation.reviewBase()).derivedFrom(operation.derivedFrom());
 				replaceHead(operation);
 				if (!conflicts.isEmpty()) {
 					return;
@@ -1118,7 +1152,7 @@ public final class RemoteIncidentStore implements IncidentStore {
 			} catch (StoreValidationException failure) {
 				replaceHead(new PendingOperation(operation.operationId(), operation.before(), operation.draft(),
 						operation.batch(), PendingStatus.REJECTED, List.of(), failure.getMessage(),
-						operation.reviewBase(), firstAttempt));
+						operation.reviewBase(), firstAttempt).derivedFrom(operation.derivedFrom()));
 				return;
 			}
 			if (!operation.operationId().equals(result.operationId())) {
@@ -1126,7 +1160,7 @@ public final class RemoteIncidentStore implements IncidentStore {
 			}
 			if (!result.applied()) {
 				replaceHead(new PendingOperation(operation.operationId(), operation.before(), operation.draft(),
-						operation.batch(), PendingStatus.CONFLICT, result.conflicts(), null, operation.reviewBase()));
+						operation.batch(), PendingStatus.CONFLICT, result.conflicts(), null, operation.reviewBase()).derivedFrom(operation.derivedFrom()));
 				return;
 			}
 			List<IncidentService.VersionedRecord> accepted;
@@ -1235,12 +1269,12 @@ public final class RemoteIncidentStore implements IncidentStore {
 		archivePending(operationId);
 		if (conflicts.isEmpty()) {
 			replaceHead(new PendingOperation(operation.operationId(), operation.before(), operation.draft(),
-					operation.batch(), PendingStatus.CONFLICT, List.of(), null, operation.reviewBase()));
+					operation.batch(), PendingStatus.CONFLICT, List.of(), null, operation.reviewBase()).derivedFrom(operation.derivedFrom()));
 			resolvePending(operationId, Map.of(), true);
 			return state.pending().get(0);
 		}
 		PendingOperation updated = new PendingOperation(operation.operationId(), operation.before(), operation.draft(),
-				operation.batch(), PendingStatus.CONFLICT, conflicts, null, operation.reviewBase());
+				operation.batch(), PendingStatus.CONFLICT, conflicts, null, operation.reviewBase()).derivedFrom(operation.derivedFrom());
 		replaceHead(updated);
 		return updated;
 	}
@@ -1261,7 +1295,7 @@ public final class RemoteIncidentStore implements IncidentStore {
 			throw new StoreValidationException("The selected operation does not await confirmation");
 		}
 		replaceHead(new PendingOperation(operation.operationId(), operation.before(), operation.draft(),
-				operation.batch(), PendingStatus.PENDING, List.of(), null, operation.reviewBase()));
+				operation.batch(), PendingStatus.PENDING, List.of(), null, operation.reviewBase()).derivedFrom(operation.derivedFrom()));
 	}
 
 	/**
@@ -1344,7 +1378,7 @@ public final class RemoteIncidentStore implements IncidentStore {
 			throw new StoreValidationException("The selected operation is not rejected");
 		}
 		replaceHead(new PendingOperation(operation.operationId(), operation.before(), operation.draft(),
-				operation.batch(), PendingStatus.PENDING, List.of(), null, operation.reviewBase()));
+				operation.batch(), PendingStatus.PENDING, List.of(), null, operation.reviewBase()).derivedFrom(operation.derivedFrom()));
 	}
 
 	/**
@@ -1379,7 +1413,8 @@ public final class RemoteIncidentStore implements IncidentStore {
 		archivePending(operationId);
 		String replacementId = "offline-" + UUID.randomUUID();
 		PendingOperation replacement = new PendingOperation(replacementId, head.before(), state.draft(), null,
-				PendingStatus.PENDING, List.of(), null, head.reviewBase());
+				PendingStatus.PENDING, List.of(), null, head.reviewBase())
+				.derivedFrom(lineage(state.pending()));
 		commitState(new DisconnectedStateFile.State(state.base(), state.records(), state.cursor(), state.draft(),
 				state.revision(), state.confirmedAt(), state.acceptedReceipts(), state.acceptedChanges(),
 				List.of(replacement)));
@@ -1486,7 +1521,7 @@ public final class RemoteIncidentStore implements IncidentStore {
 				if (changedKeys(chunkBefore, projected).isEmpty()) {
 					throw new StoreValidationException("A record or dependent group exceeds the batch limits");
 				}
-				replacements.add(splitOperation(chunkBefore, projected, head.reviewBase()));
+				replacements.add(splitOperation(chunkBefore, projected, head.reviewBase(), lineage(List.of(head))));
 				chunkBefore = projected;
 				if (!splitFits(chunkBefore, candidate)) {
 					throw new StoreValidationException("A record or dependent group exceeds the batch limits");
@@ -1498,7 +1533,7 @@ public final class RemoteIncidentStore implements IncidentStore {
 			throw new StoreValidationException("This edit cannot be split without changing its records");
 		}
 		if (!changedKeys(chunkBefore, projected).isEmpty()) {
-			replacements.add(splitOperation(chunkBefore, target, head.reviewBase()));
+			replacements.add(splitOperation(chunkBefore, target, head.reviewBase(), lineage(List.of(head))));
 		}
 		if (replacements.size() < 2) {
 			throw new StoreValidationException("This rejected edit cannot be split into smaller batches");
@@ -1784,11 +1819,28 @@ public final class RemoteIncidentStore implements IncidentStore {
 	 * @param before preceding document
 	 * @param after projected document
 	 * @param reviewBase original observed document
+	 * @param lineage identifiers of the operations the replacement carries forward
 	 * @return new pending operation
 	 */
-	private static PendingOperation splitOperation(AppData before, AppData after, AppData reviewBase) {
+	private static PendingOperation splitOperation(AppData before, AppData after, AppData reviewBase,
+			List<String> lineage) {
 		return new PendingOperation("offline-" + UUID.randomUUID(), before, after, null,
-				PendingStatus.PENDING, List.of(), null, reviewBase);
+				PendingStatus.PENDING, List.of(), null, reviewBase).derivedFrom(lineage);
+	}
+
+	/**
+	 * Lists the operations that a replacement carries forward, so recovered work keeps its attribution.
+	 *
+	 * @param replaced operations being replaced
+	 * @return identifiers of the replaced operations and of the operations they in turn replaced, without repeats
+	 */
+	private static List<String> lineage(List<PendingOperation> replaced) {
+		java.util.LinkedHashSet<String> ids = new java.util.LinkedHashSet<>();
+		for (PendingOperation operation : replaced) {
+			ids.addAll(operation.derivedFrom());
+			ids.add(operation.operationId());
+		}
+		return List.copyOf(ids);
 	}
 
 	/**
@@ -1912,7 +1964,8 @@ public final class RemoteIncidentStore implements IncidentStore {
 		AppData draft = applyLocal(base, resolved);
 		List<PendingOperation> pending = new ArrayList<>();
 		pending.add(new PendingOperation("offline-" + UUID.randomUUID(), base, draft, null,
-				requireConfirmation ? PendingStatus.REVIEW_REQUIRED : PendingStatus.PENDING, List.of(), null));
+				requireConfirmation ? PendingStatus.REVIEW_REQUIRED : PendingStatus.PENDING, List.of(), null)
+				.derivedFrom(lineage(List.of(head))));
 		Map<RecordKey, IncidentService.VersionedRecord> working = new HashMap<>(remote);
 		updateWorkingRecords(working, resolved, read.cursor());
 		for (int index = 1; index < state.pending().size(); index++) {
@@ -1925,7 +1978,7 @@ public final class RemoteIncidentStore implements IncidentStore {
 					read.cursor()), later.draft(), diff);
 			AppData next = applyLocal(draft, edits);
 			pending.add(new PendingOperation(later.operationId(), draft, next, null, PendingStatus.PENDING,
-					List.of(), null, later.reviewBase()));
+					List.of(), null, later.reviewBase()).derivedFrom(later.derivedFrom()));
 			updateWorkingRecords(working, edits, read.cursor());
 			draft = next;
 		}

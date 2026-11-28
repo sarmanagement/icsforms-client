@@ -274,6 +274,10 @@ public final class HostGateway implements RemoteIncidentGateway {
 		try {
 			ObjectNode request = HostHttp.MAPPER.createObjectNode();
 			request.put("operationId", batch.operationId());
+			if (!batch.derivedFrom().isEmpty()) {
+				ArrayNode derived = request.putArray("derivedFrom");
+				batch.derivedFrom().forEach(derived::add);
+			}
 			ArrayNode records = request.putArray("records");
 			for (IncidentService.RecordSubmission submission : batch.records()) {
 				records.add(HostHttp.MAPPER.valueToTree(submission));

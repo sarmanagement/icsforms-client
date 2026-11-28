@@ -312,13 +312,18 @@ final class HostApiHandler implements HttpHandler {
 			if (operationId.isBlank()) {
 				throw new IllegalArgumentException("operationId is required");
 			}
-			boolean recovered = device.recoversOperation(operationId);
+			List<String> derivedFrom = new ArrayList<>();
+			for (JsonNode derived : request.path("derivedFrom")) {
+				derivedFrom.add(derived.asText(""));
+			}
+			boolean recovered = device.recoversOperation(operationId) || derivedFrom.stream()
+					.anyMatch(device::recoversOperation);
 			for (JsonNode record : records) {
 				IncidentService.RecordSubmission submission =
 						HostHttp.MAPPER.treeToValue(record, IncidentService.RecordSubmission.class);
 				submissions.add(withDeviceAttribution(submission, device, acceptedAt, recovered));
 			}
-			batch = new IncidentService.RecordBatch(context.incident, operationId, submissions);
+			batch = new IncidentService.RecordBatch(context.incident, operationId, submissions, derivedFrom);
 		} catch (IOException | RuntimeException exception) {
 			HostHttp.error(exchange, 400, "invalid_request", "The submitted records are malformed.", false);
 			return;

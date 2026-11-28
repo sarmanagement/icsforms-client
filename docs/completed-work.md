@@ -31,7 +31,7 @@ with the second's split, approval-safeguard and acceptance work); see the
 [Disconnected-entry follow-up](#disconnected-entry-follow-up-in-progress-issue-72)
 below for the validation record. These are not a claim of
 issue or stage acceptance: the platform matrix has run (all eight cases pass; the run also
-fixed host storage on Windows), and the real-process scenarios, including two clients conflicting on one record, are covered. Item 9 remains open. See the current
+fixed host storage on Windows), and the real-process scenarios, including two clients conflicting on one record, are covered. All nine items are implemented. See the current
 [status table](host-mode-plan.md#issue-72--closing-the-disconnected-entry-limits).
 
 The T-card merge follow-up now repoints active activity-log, veterinary-personnel
@@ -880,7 +880,7 @@ of queued work after a credential cutoff. The displayed Maven verification passe
 one failure caused by a `JAVA_TOOL_OPTIONS` banner in child-process output; that
 test passed with the variable unset, but the complete headless lane needs a
 clean rerun.
-Large dependent groups, safe recovery of an inaccessible existing journal,
-provenance for resolved approved work and interrupted approvals remain open; see the
+Large dependent groups and safe recovery of an inaccessible existing journal are
+delivered in PR #76, as is provenance for resolved approved work and interrupted approvals; see the
 [issue status table](host-mode-plan.md#issue-72--closing-the-disconnected-entry-limits).
 Human platform verification remains unrun.

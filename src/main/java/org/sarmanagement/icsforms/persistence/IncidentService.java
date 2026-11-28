@@ -857,14 +857,30 @@ public final class IncidentService {
 	 * @param incident incident identity
 	 * @param operationId client-generated idempotency key
 	 * @param records record mutations
+	 * @param derivedFrom identifiers of earlier operations this one replaces after conflict resolution, a
+	 *        rejected-edit replacement or a split; the host honours them only for work it saw queued on a
+	 *        revoked identity
 	 */
-	public record RecordBatch(IncidentId incident, String operationId, List<RecordSubmission> records) {
+	public record RecordBatch(IncidentId incident, String operationId, List<RecordSubmission> records,
+			List<String> derivedFrom) {
 		/**
-		 * Detaches the mutation list.
+		 * Detaches the mutation and lineage lists.
 		 */
 		public RecordBatch {
 			Objects.requireNonNull(incident, "incident");
 			records = List.copyOf(records);
+			derivedFrom = derivedFrom == null ? List.of() : List.copyOf(derivedFrom);
+		}
+
+		/**
+		 * Creates a batch that does not replace an earlier operation.
+		 *
+		 * @param incident incident identity
+		 * @param operationId client-generated idempotency key
+		 * @param records record mutations
+		 */
+		public RecordBatch(IncidentId incident, String operationId, List<RecordSubmission> records) {
+			this(incident, operationId, records, List.of());
 		}
 	}
 

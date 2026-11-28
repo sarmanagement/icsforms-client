@@ -230,6 +230,7 @@ class RemoteIncidentStoreRejectionTest {
 			assertEquals(1, local.pendingOperations().size());
 			assertEquals(replacement, local.pendingOperations().get(0).operationId());
 			assertEquals(RemoteIncidentStore.PendingStatus.PENDING, local.pendingOperations().get(0).status());
+			assertTrue(local.pendingOperations().get(0).derivedFrom().contains(rejected.operationId()));
 			Path archive;
 			try (var files = Files.walk(cache)) {
 				archive = files.filter(path -> path.getFileName().toString().contains(".rejected-")).findFirst()
@@ -359,6 +360,9 @@ class RemoteIncidentStoreRejectionTest {
 			Path exported = directory.resolve("materialized-split.json");
 			local.exportOutbox(exported);
 			assertEquals(2, local.splitRejected(rejected.operationId()).size());
+			for (var piece : local.pendingOperations()) {
+				assertEquals(java.util.List.of(rejected.operationId()), piece.derivedFrom());
+			}
 			try (var files = Files.walk(cache)) {
 				Path archive = files.filter(path -> path.getFileName().toString().contains(".rejected-"))
 						.findFirst().orElseThrow();

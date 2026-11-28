@@ -167,6 +167,39 @@ class ReauthorizationTest {
 	}
 
 	@Test
+	void replacedRecoveredWorkKeepsOriginalAttributionButForgedLineageDoesNot() {
+		try (HostFixture fixture = new HostFixture(directory)) {
+			StoredIncident snapshot = fixture.store.loadSnapshot(fixture.incident);
+			AppData data = snapshot.data();
+			ClueLogEntry clue = new ClueLogEntry();
+			clue.setDescription("Queued clue");
+			clue.setProvenance(Provenance.local("Operator", "Field device", Instant.parse("2026-01-01T00:00:00Z")));
+			data.getClueLogEntries().add(clue);
+			fixture.store.save(fixture.incident, data, snapshot.revision());
+			fixture.start();
+			DeviceCredential revoked = fixture.pair("Original");
+			fixture.session.revoke(revoked.deviceId());
+			HostInvitation invitation = HostInvitation.parse(fixture.session.issueInvitation());
+			HostClient enrollment = enrollmentClient(fixture);
+			ObjectNode replaced = HostHttp.MAPPER.createObjectNode();
+			replaced.put("operationId", "resolved-after-restart");
+			replaced.putArray("derivedFrom").add("conflicted-original");
+			HostClient.ReauthorizationTicket ticket = HostClient.requestRepair(invitation, revoked.deviceId(),
+					"Replacement", HostHttp.MAPPER.createArrayNode().add(replaced));
+			fixture.session.approveReauthorization(ticket.requestId());
+			DeviceCredential replacement = enrollment.pollReauthorization(ticket).credential();
+			HostStatus status = fixture.session.status();
+			HostClient client = HostClient.forDevice("127.0.0.1", status.port(), status.enrollmentPort(),
+					replacement);
+
+			assertEquals(revoked.deviceId(), submitUpdate(fixture, client, "first", List.of("conflicted-original"))
+					.path("originalDeviceId").asText());
+			assertFalse(submitUpdate(fixture, client, "second", List.of("forged-original")).has("originalDeviceId"));
+			assertFalse(submitUpdate(fixture, client, "third", List.of()).has("originalDeviceId"));
+		}
+	}
+
+	@Test
 	void renewalRequestsAreRateLimitedAndPendingQueueIsDurable(@TempDir Path backupDirectory) {
 		try (HostFixture fixture = new HostFixture(directory)) {
 			fixture.start();
@@ -208,6 +241,36 @@ class ReauthorizationTest {
 		operation.put("operationId", "approved-repair-operation");
 		operation.put("description", "queued operation");
 		return HostHttp.MAPPER.createArrayNode().add(operation);
+	}
+
+	/**
+	 * Submits an update of the first clue and returns its accepted provenance.
+	 *
+	 * @param fixture running host
+	 * @param client client of the replacement device
+	 * @param operationId operation identifier to submit under
+	 * @param derivedFrom claimed replaced operations
+	 * @return accepted provenance of the clue
+	 */
+	private static JsonNode submitUpdate(HostFixture fixture, HostClient client, String operationId,
+			List<String> derivedFrom) {
+		JsonNode current = recordsOfType(client.readIncident(fixture.incident.value()), ClueLogEntry.class.getName())
+				.get(0);
+		ObjectNode content = ((ObjectNode) current.path("content")).deepCopy();
+		content.put("description", "Edited by " + operationId);
+		ObjectNode submission = HostHttp.MAPPER.createObjectNode();
+		submission.set("key", current.path("key"));
+		submission.put("baseVersion", current.path("version").asLong());
+		submission.put("operation", "UPDATE");
+		submission.set("content", content);
+		ObjectNode batch = HostHttp.MAPPER.createObjectNode();
+		batch.put("operationId", operationId);
+		ArrayNode lineage = batch.putArray("derivedFrom");
+		derivedFrom.forEach(lineage::add);
+		batch.putArray("records").add(submission);
+		assertTrue(client.submit(fixture.incident.value(), batch.toString()).path("applied").asBoolean());
+		return recordsOfType(client.readIncident(fixture.incident.value()), ClueLogEntry.class.getName()).get(0)
+				.path("content").path("provenance");
 	}
 
 	/**

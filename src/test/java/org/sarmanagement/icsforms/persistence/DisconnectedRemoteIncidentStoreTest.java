@@ -217,6 +217,7 @@ class DisconnectedRemoteIncidentStoreTest {
 			local.resolvePending(conflict.operationId(), Map.of(
 					new RemoteIncidentStore.ConflictField(field.key(), field.field()),
 					RemoteIncidentStore.ConflictChoice.MINE));
+			assertEquals(java.util.List.of(conflict.operationId()), local.pendingOperations().get(0).derivedFrom());
 			local.replayPending();
 			assertEquals("local later", backing.loadSnapshot(incident).data().getIncidentContext().getTaskMap());
 		}
