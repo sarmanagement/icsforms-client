@@ -4,6 +4,7 @@
 package org.sarmanagement.icsforms.ui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
@@ -111,6 +112,157 @@ class ConnectedWorkflowAcceptanceTest {
 				assertDuplicateDecision(clues, idA.get(), idB.get());
 			}
 		}
+	}
+
+	@Test
+	void offlineDuplicateTCardsAreMergedAndTheMergePropagatesToBothClients() throws Exception {
+		assumeFalse(GraphicsEnvironment.isHeadless());
+		try (HostedIncidentFixture host = new HostedIncidentFixture(directory.resolve("host"), "Shared")) {
+			initialize(host);
+			RemoteIncidentGateway gatewayA = pairGateway(host);
+			RemoteIncidentGateway gatewayB = pairGateway(host);
+			RemoteIncidentStore a = new RemoteIncidentStore(gatewayA, host.incident(), directory.resolve("tcard-a"));
+			RemoteIncidentStore b = new RemoteIncidentStore(gatewayB, host.incident(), directory.resolve("tcard-b"));
+			MainFrame first = window(a, host);
+			MainFrame second = window(b, host);
+			try {
+				a.detachGateway().close();
+				b.detachGateway().close();
+				java.time.Instant aTime = java.time.Instant.parse("2026-01-01T10:00:00Z");
+				java.time.Instant bTime = java.time.Instant.parse("2026-01-01T10:05:00Z");
+				TCard cardA = offlineTCard(first, aTime, "Team A");
+				TCard cardB = offlineTCard(second, bTime, "Team B");
+				controller(first).save();
+				controller(second).save();
+				a.attachGateway(pairGateway(host));
+				b.attachGateway(pairGateway(host));
+				a.replayPending();
+				b.replayPending();
+				assertTrue(a.pendingOperations().isEmpty(), a.pendingOperations().toString());
+				assertTrue(b.pendingOperations().isEmpty(), b.pendingOperations().toString());
+				assertEquals(2, responders(host.backing().load(host.incident()).getTCards()).size());
+				assertEquals(AppController.RemoteRefreshOutcome.REFRESHED, controller(first).refreshFromRemote());
+				var otherRefresh = controller(second).refreshFromRemote();
+				assertTrue(otherRefresh == AppController.RemoteRefreshOutcome.REFRESHED
+						|| otherRefresh == AppController.RemoteRefreshOutcome.UNCHANGED);
+				SwingUtilities.invokeAndWait(
+						() -> controller(first).setOperatorContext(new OperatorContext("Merger", "station-merge")));
+
+				mergeDuplicateTCards(first, "Offline Responder");
+				controller(first).save();
+				a.replayPending();
+				assertTrue(a.pendingOperations().isEmpty(), a.pendingOperations().toString());
+
+				var persisted = responders(host.backing().load(host.incident()).getTCards());
+				assertEquals(1, persisted.size());
+				TCard survivor = persisted.get(0);
+				String removedId = survivor.getResourceId().equals(cardA.getResourceId()) ? cardB.getResourceId()
+						: cardA.getResourceId();
+				assertEquals(2, survivor.getCheckInOutEvents().size());
+				assertEquals(1, survivor.getMergedCards().size());
+				assertEquals(removedId, survivor.getMergedCards().get(0).id());
+				assertEquals("Merger", survivor.getMergedCards().get(0).provenance().operatorName());
+				assertNotNull(survivor.getMergedCards().get(0).provenance().enteredAt());
+				var secondRefresh = controller(second).refreshFromRemote();
+				assertTrue(secondRefresh == AppController.RemoteRefreshOutcome.REFRESHED
+						|| secondRefresh == AppController.RemoteRefreshOutcome.UNCHANGED);
+				SwingUtilities.invokeAndWait(() -> {
+					var cards = responders(controller(second).getData().getTCards());
+					assertEquals(1, cards.size());
+					assertEquals(survivor.getResourceId(), cards.get(0).getResourceId());
+					assertEquals(2, cards.get(0).getCheckInOutEvents().size());
+					assertEquals(1, cards.get(0).getMergedCards().size());
+				});
+			} finally {
+				close(first);
+				close(second);
+			}
+		}
+	}
+
+	/**
+	 * Selects the test's personnel cards, ignoring the default header cards.
+	 * @param cards all cards
+	 * @return cards named as the test's responder
+	 */
+	private static List<TCard> responders(List<TCard> cards) {
+		return cards.stream().filter(card -> "Offline Responder".equals(card.getPersonName())).toList();
+	}
+
+	/**
+	 * Adds one same-named personnel card with a check-in to a disconnected client.
+	 * @param frame editing window
+	 * @param at check-in instant
+	 * @param source operator and station label
+	 * @return the added card
+	 * @throws Exception if the event thread fails
+	 */
+	private static TCard offlineTCard(MainFrame frame, java.time.Instant at, String source) throws Exception {
+		TCard card = new TCard();
+		card.setPersonName("Offline Responder");
+		card.recordCheckIn(at, Provenance.local(source, "field", at));
+		SwingUtilities.invokeAndWait(() -> {
+			controller(frame).getData().getTCards().add(card);
+			controller(frame).markDirty();
+		});
+		return card;
+	}
+
+	/**
+	 * Runs Merge Duplicates through its real dialogs, choosing Merge for the pair.
+	 * @param frame merging window
+	 * @param name shared card name
+	 * @throws Exception if the dialog interaction fails or times out
+	 */
+	private static void mergeDuplicateTCards(MainFrame frame, String name) throws Exception {
+		java.util.concurrent.CompletableFuture<Void> finished = new java.util.concurrent.CompletableFuture<>();
+		SwingUtilities.invokeLater(() -> {
+			javax.swing.Timer timer = new javax.swing.Timer(50, null);
+			timer.addActionListener(event -> {
+				for (java.awt.Window window : java.awt.Window.getWindows()) {
+					if (window instanceof javax.swing.JDialog dialog && dialog.isShowing()) {
+						String wanted = dialog.getTitle().startsWith("Merge duplicate T-cards") ? "Merge"
+								: dialog.getTitle().equals("Merge Duplicates") ? "OK" : null;
+						if (wanted != null) {
+							clickDialogButton(dialog, wanted);
+						}
+					}
+				}
+			});
+			timer.start();
+			try {
+				TCardPanel panel = (TCardPanel) Ics205PanelTest.field(frame, "tCardPanel");
+				panel.refreshFromModel();
+				java.lang.reflect.Method method = TCardPanel.class.getDeclaredMethod("mergeDuplicates");
+				method.setAccessible(true);
+				method.invoke(panel);
+				finished.complete(null);
+			} catch (Throwable failure) {
+				finished.completeExceptionally(failure);
+			} finally {
+				timer.stop();
+			}
+		});
+		finished.get(30, java.util.concurrent.TimeUnit.SECONDS);
+	}
+
+	/**
+	 * Clicks a button of a displayed dialog.
+	 * @param container component tree to search
+	 * @param text button label
+	 * @return whether a button was clicked
+	 */
+	private static boolean clickDialogButton(java.awt.Container container, String text) {
+		for (java.awt.Component child : container.getComponents()) {
+			if (child instanceof javax.swing.JButton button && text.equals(button.getText())) {
+				button.doClick();
+				return true;
+			}
+			if (child instanceof java.awt.Container nested && clickDialogButton(nested, text)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**

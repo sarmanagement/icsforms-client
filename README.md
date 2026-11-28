@@ -51,49 +51,6 @@ restoration or bypassing import validation.
 This project is open source under the GNU General Public License, version 3 or later
 (see [LICENSE](LICENSE)). Contributions are welcome.
 
-### When a connection drops or a host or client restarts
-
-These are different events and need different responses.
-
-**Network loss and recovery (no one closed anything).** Both programs stay
-running. A connected client polls the host and shows a lost-contact or stale
-indicator within about one poll interval plus the request timeout; it cannot tell a
-network failure from a host crash. Your edits stay in the open editors and in the
-client's local outbox, and are never reported as saved until the host confirms them.
-When the network returns, the client contacts the host again by itself, replays the
-outbox in order, and offers remote changes. Normally no one needs to do anything.
-Intervene only when the outbox reports a **rejected** edit (correct and replace it,
-split it, or archive and discard it) or a **conflict** (choose mine or theirs).
-If contact does not return, check power, address, Wi-Fi and firewalls on the host;
-nothing is lost while you wait.
-
-**Host stops and restarts.** *Stop sharing* tells clients the host is stopping; they
-show a host-stopped state and keep their outbox. The incident, device admissions and
-revocations persist on the host, but a restarted host does not resume
-automatically: the operator must open the incident and start *Sharing → Host this
-incident…* again. Clients then reconnect on their own as in network recovery if the
-host's address, ports and identity are unchanged. If the host's identity changed,
-stop and verify with the operator rather than bypassing the fingerprint warning.
-Closing or killing the host process without *Stop sharing* looks like a network loss
-to clients, and the host may need its files verified; use *Stop sharing* first.
-
-**Client closes and restarts.** Closing a client never stops the host, and unsent
-edits are kept in the client's local outbox. Client credentials are session-only for
-now, so after a restart the device must reconnect with **a new invitation or
-confirmation number** (*Sharing → Connect to a host…*). Reopen the same incident's
-cache on that device so the outbox is replayed; do not delete the outbox or the cache.
-A revoked or expired device needs administrator action either way, and a device that
-was offline cannot learn of a revocation until it reconnects.
-
-| Event | Edits preserved? | Human action |
-| --- | --- | --- |
-| Network loss, then recovery | Yes, in editors and outbox | None, unless an edit is rejected or in conflict |
-| Host *Stop sharing*, then start again | Yes, on host and in client outboxes | Host operator restarts sharing; clients reconnect automatically |
-| Host process killed or crashed | Host: last committed state; clients: outboxes | Operator restarts sharing and verifies host files; clients reconnect |
-| Client closed, then restarted | Yes, in the local outbox | New invitation or confirmation number, then reopen the cache |
-
-See [docs/host-operations.md](docs/host-operations.md) for troubleshooting.
-
 ## Current UI workflow
 
 1. At launch a startup dialog appears asking you to select an action:
@@ -530,6 +487,49 @@ than sharing live editor models; per-record units are the intended next step if
 copy cost becomes significant.
 
 **`validation/`** contains pre-export checks. `IncidentValidator` walks the model and collects `ValidationMessage` instances for any required fields that are missing or invalid, blocking PDF export until the workspace is clean.
+
+## When a connection drops or a host or client restarts
+
+These are different events and need different responses.
+
+**Network loss and recovery (no one closed anything).** Both programs stay
+running. A connected client polls the host and shows a lost-contact or stale
+indicator within about one poll interval plus the request timeout; it cannot tell a
+network failure from a host crash. Your edits stay in the open editors and in the
+client's local outbox, and are never reported as saved until the host confirms them.
+When the network returns, the client contacts the host again by itself, replays the
+outbox in order, and offers remote changes. Normally no one needs to do anything.
+Intervene only when the outbox reports a **rejected** edit (correct and replace it,
+split it, or archive and discard it) or a **conflict** (choose mine or theirs).
+If contact does not return, check power, address, Wi-Fi and firewalls on the host;
+nothing is lost while you wait.
+
+**Host stops and restarts.** *Stop sharing* tells clients the host is stopping; they
+show a host-stopped state and keep their outbox. The incident, device admissions and
+revocations persist on the host, but a restarted host does not resume
+automatically: the operator must open the incident and start *Sharing → Host this
+incident…* again. Clients then reconnect on their own as in network recovery if the
+host's address, ports and identity are unchanged. If the host's identity changed,
+stop and verify with the operator rather than bypassing the fingerprint warning.
+Closing or killing the host process without *Stop sharing* looks like a network loss
+to clients, and the host may need its files verified; use *Stop sharing* first.
+
+**Client closes and restarts.** Closing a client never stops the host, and unsent
+edits are kept in the client's local outbox. Client credentials are session-only for
+now, so after a restart the device must reconnect with **a new invitation or
+confirmation number** (*Sharing → Connect to a host…*). Reopen the same incident's
+cache on that device so the outbox is replayed; do not delete the outbox or the cache.
+A revoked or expired device needs administrator action either way, and a device that
+was offline cannot learn of a revocation until it reconnects.
+
+| Event | Edits preserved? | Human action |
+| --- | --- | --- |
+| Network loss, then recovery | Yes, in editors and outbox | None, unless an edit is rejected or in conflict |
+| Host *Stop sharing*, then start again | Yes, on host and in client outboxes | Host operator restarts sharing; clients reconnect automatically |
+| Host process killed or crashed | Host: last committed state; clients: outboxes | Operator restarts sharing and verifies host files; clients reconnect |
+| Client closed, then restarted | Yes, in the local outbox | New invitation or confirmation number, then reopen the cache |
+
+See [docs/host-operations.md](docs/host-operations.md) for troubleshooting.
 
 ## Build
 

@@ -62,6 +62,8 @@ public class TCard implements Identified {
 	/** Date and time of check-in at the incident. */
 	private LocalDateTime checkInDateTime;
 	private List<CheckInOutEvent> checkInOutEvents = new ArrayList<>();
+	/** Duplicate cards merged into this card; their records are retained in incident history. */
+	private List<MergedCard> mergedCards = new ArrayList<>();
 
 	// Common fields used across card types
 	/** Resource or unit identifier. */
@@ -111,6 +113,39 @@ public class TCard implements Identified {
 	private int numberOfPersons = 0;
 
 	/**
+	 * Returns the duplicate cards that were merged into this one, oldest first.
+	 *
+	 * @return merge history, never {@code null}.
+	 */
+	@JsonInclude(JsonInclude.Include.NON_EMPTY)
+	public List<MergedCard> getMergedCards() {
+		if (mergedCards == null) {
+			mergedCards = new ArrayList<>();
+		}
+		return mergedCards;
+	}
+
+	/**
+	 * Sets the merge history during deserialization, migration or copying.
+	 *
+	 * @param mergedCards merge history; null becomes empty.
+	 */
+	public void setMergedCards(List<MergedCard> mergedCards) {
+		this.mergedCards = mergedCards == null ? new ArrayList<>() : new ArrayList<>(mergedCards);
+	}
+
+	/**
+	 * Appends a merge record unless one for the same removed card is already present.
+	 *
+	 * @param merged record of the card that was merged into this one.
+	 */
+	public void recordMerge(MergedCard merged) {
+		if (getMergedCards().stream().noneMatch(existing -> existing.id().equals(merged.id()))) {
+			mergedCards.add(merged);
+		}
+	}
+
+	/**
 	 * Returns check-in and check-out events in recorded order.
 	 *
 	 * @return event history, never {@code null}.
@@ -158,6 +193,36 @@ public class TCard implements Identified {
 	 */
 	public enum CheckInOutAction {
 		CHECK_IN, CHECK_OUT
+	}
+
+	/**
+	 * Immutable record that a duplicate T-card was merged into this card.
+	 *
+	 * @param id identity of the card that was merged away; links to it now point at this card.
+	 * @param name display name of the merged-away card at the time of the merge.
+	 * @param provenance who merged the cards and when, if known.
+	 */
+	@JsonInclude(JsonInclude.Include.NON_NULL)
+	public record MergedCard(String id, String name, Provenance provenance) implements Identified {
+		/**
+		 * Requires the merged-away card identity and normalizes the name.
+		 */
+		public MergedCard {
+			Objects.requireNonNull(id, "id");
+			name = name == null ? "" : name;
+		}
+
+		/** {@inheritDoc} */
+		@Override
+		public String getId() {
+			return id;
+		}
+
+		/** {@inheritDoc} */
+		@Override
+		public void setId(String id) {
+			throw new UnsupportedOperationException("History record identities are immutable.");
+		}
 	}
 
 	/**

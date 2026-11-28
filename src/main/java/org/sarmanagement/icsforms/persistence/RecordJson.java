@@ -28,7 +28,7 @@ final class RecordJson {
 			return false;
 		}
 		if (first.isNumber() || second.isNumber()) {
-			return sameNumber(first, second);
+			return sameNumber(first, second) || sameInstant(first, second);
 		}
 		if (first.getNodeType() != second.getNodeType()) {
 			return false;
@@ -58,6 +58,30 @@ final class RecordJson {
 			return true;
 		}
 		return Objects.equals(first, second);
+	}
+
+	/**
+	 * Compares an instant written as epoch seconds with the same instant written as ISO-8601 text, which the host
+	 * and a local snapshot may each use for one record.
+	 *
+	 * @param first first value, a number or text
+	 * @param second second value, text or a number
+	 * @return true when the text is an instant equal to the number of epoch seconds
+	 */
+	private static boolean sameInstant(JsonNode first, JsonNode second) {
+		JsonNode number = first.isNumber() ? first : second;
+		JsonNode text = first.isNumber() ? second : first;
+		if (!number.isNumber() || !text.isTextual() || !isFinite(number)) {
+			return false;
+		}
+		try {
+			java.time.Instant instant = java.time.Instant.parse(text.asText());
+			java.math.BigDecimal seconds = java.math.BigDecimal.valueOf(instant.getEpochSecond())
+					.add(java.math.BigDecimal.valueOf(instant.getNano(), 9));
+			return seconds.compareTo(number.decimalValue()) == 0;
+		} catch (java.time.format.DateTimeParseException exception) {
+			return false;
+		}
 	}
 
 	/**
