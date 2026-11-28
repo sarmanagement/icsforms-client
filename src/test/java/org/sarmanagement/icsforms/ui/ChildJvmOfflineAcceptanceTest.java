@@ -35,7 +35,7 @@ import org.sarmanagement.icsforms.persistence.RemoteIncidentStore;
 import org.sarmanagement.icsforms.persistence.StoreUnavailableException;
 import org.sarmanagement.icsforms.validation.IncidentValidator;
 
-/** Exercises durable offline work and duplicate review across killed client JVMs and a real host. */
+/** Exercises durable offline work, duplicate review and same-record conflicts across killed client JVMs and a real host. */
 class ChildJvmOfflineAcceptanceTest {
 	@TempDir
 	Path directory;
@@ -49,6 +49,42 @@ class ChildJvmOfflineAcceptanceTest {
 	@Test
 	void killedHeadlessClientsRecoverDependentWorkAndLostResponse() throws Exception {
 		exercise(false);
+	}
+
+	@Test
+	void killedClientsConflictOnTheSameRecordAndKeepTheConflictAcrossRestart() throws Exception {
+		try (HostedIncidentFixture host = new HostedIncidentFixture(directory.resolve("host"), "Shared")) {
+			try (RemoteIncidentStore seed = host.pair()) {
+				var snapshot = seed.loadSnapshot(host.incident());
+				ClueLogEntry clue = new ClueLogEntry();
+				clue.setDescription("Original description");
+				clue.setLocation("Original location");
+				snapshot.data().getClueLogEntries().add(clue);
+				seed.save(host.incident(), snapshot.data(), snapshot.revision());
+			}
+			Path cacheA = directory.resolve("shared-cache-a");
+			Path cacheB = directory.resolve("shared-cache-b");
+			String[] a = runAndKill(host, "shared-edit-a", cacheA, "-", "headless-shared-edit-a").split("\\|");
+			String[] b = runAndKill(host, "shared-edit-b", cacheB, "-", "headless-shared-edit-b").split("\\|");
+			assertEquals(a[1], b[1]);
+			assertEquals("Original description",
+					host.backing().load(host.incident()).getClueLogEntries().get(0).getDescription());
+
+			runAndKill(host, "shared-replay-b", cacheB, b[1], "headless-shared-replay", "accepted");
+			assertEquals("Description from B",
+					host.backing().load(host.incident()).getClueLogEntries().get(0).getDescription());
+			runAndKill(host, "shared-replay-a", cacheA, a[1], "headless-shared-replay", "conflict");
+			runAndKill(host, "shared-replay-a-again", cacheA, a[1], "headless-shared-replay", "conflict");
+			var contested = host.backing().load(host.incident()).getClueLogEntries().get(0);
+			assertEquals("Description from B", contested.getDescription());
+			assertEquals("Original location", contested.getLocation());
+
+			runAndKill(host, "shared-resolve-a", cacheA, a[1], "headless-shared-resolve", "MINE");
+			var resolved = host.backing().load(host.incident()).getClueLogEntries().get(0);
+			assertEquals("Description from A", resolved.getDescription());
+			assertEquals("Original location", resolved.getLocation());
+			runAndKill(host, "shared-check-b", cacheB, b[1], "headless-check", "1");
+		}
 	}
 
 	/**
@@ -217,7 +253,7 @@ class ChildJvmOfflineAcceptanceTest {
 			paired.close();
 			String fingerprint = gateway.authorityFingerprint().orElseThrow();
 			RemoteIncidentStore store;
-			if (mode.startsWith("create")) {
+			if (mode.startsWith("create") || mode.startsWith("shared-edit")) {
 				store = new RemoteIncidentStore(gateway, incident, cache);
 				store.loadSnapshot(incident);
 				store.detachGateway().close();
@@ -267,6 +303,33 @@ class ChildJvmOfflineAcceptanceTest {
 				assertEquals("create-a".equals(mode) ? 2 : 1, store.pendingOperations().size());
 				id = clueId.get();
 				operationId = store.pendingOperations().get(0).operationId();
+			} else if (mode.startsWith("shared-edit")) {
+				var snapshot = store.loadSnapshot(incident);
+				snapshot.data().getClueLogEntries().get(0)
+						.setDescription("shared-edit-a".equals(mode) ? "Description from A" : "Description from B");
+				store.save(incident, snapshot.data(), snapshot.revision());
+				assertEquals(1, store.pendingOperations().size());
+				operationId = store.pendingOperations().get(0).operationId();
+			} else if ("shared-replay".equals(mode)) {
+				store.replayPending();
+				if ("accepted".equals(args[6])) {
+					assertTrue(store.pendingOperations().isEmpty());
+				} else {
+					assertEquals(1, store.pendingOperations().size());
+					var pending = store.pendingOperations().get(0);
+					assertEquals(RemoteIncidentStore.PendingStatus.CONFLICT, pending.status());
+					assertTrue(pending.conflicts().stream().anyMatch(field -> "description".equals(field.field())));
+				}
+			} else if ("shared-resolve".equals(mode)) {
+				var conflict = store.pendingOperations().get(0);
+				assertEquals(RemoteIncidentStore.PendingStatus.CONFLICT, conflict.status());
+				var choice = RemoteIncidentStore.ConflictChoice.valueOf(args[6]);
+				store.resolvePending(conflict.operationId(), conflict.conflicts().stream().collect(
+						java.util.stream.Collectors.toMap(
+								field -> new RemoteIncidentStore.ConflictField(field.key(), field.field()),
+								field -> choice)));
+				store.replayPending();
+				assertTrue(store.pendingOperations().isEmpty());
 			} else if ("lose".equals(mode)) {
 				assertEquals(2, store.pendingOperations().size());
 				var draft = store.loadSnapshot(incident).data();
