@@ -584,9 +584,17 @@ public final class HostSession implements AutoCloseable {
 	 *
 	 * @param deviceId device to revoke
 	 * @throws HostClientException when the host rejects the request
+	 * @throws IllegalStateException when the host accepted the request but the device is not listed as revoked
 	 */
 	public void revoke(String deviceId) {
-		requireAdmin().revoke(deviceId);
+		HostClient adminClient = requireAdmin();
+		adminClient.revoke(deviceId);
+		boolean revoked = adminClient.listDevices().stream()
+				.anyMatch(device -> device.deviceId().equals(deviceId) && device.state() == CredentialState.REVOKED);
+		LOGGER.log(Level.INFO, "Revoke of device {0}: {1}", new Object[] {deviceId, revoked ? "recorded" : "NOT recorded"});
+		if (!revoked) {
+			throw new IllegalStateException("The host accepted the revocation but the device is still listed as active.");
+		}
 	}
 
 	/**

@@ -417,6 +417,25 @@ class HostSharingDialogTest {
 	}
 
 	@Test
+	void revokeTargetsTheSelectedOfSeveralSameNamedDevices() throws Exception {
+		assumeFalse(GraphicsEnvironment.isHeadless());
+		harness.start();
+		for (int i = 0; i < 3; i++) {
+			HostClient.pair(HostInvitation.parse(harness.dialog.session().issueInvitation()), "Toughbook");
+		}
+		harness.edt(harness.dialog::refresh);
+		harness.await(() -> harness.dialog.deviceTable().getRowCount() == 3);
+		String target = harness.dialog.session().devices().get(1).deviceId();
+		harness.edt(() -> harness.dialog.deviceTable().setRowSelectionInterval(1, 1));
+		harness.edt(harness.dialog::revokeSelected);
+		harness.await(() -> harness.dialog.deviceTable().getRowCount() == 2);
+		var devices = harness.dialog.session().devices();
+		assertEquals(CredentialState.REVOKED,
+				devices.stream().filter(d -> d.deviceId().equals(target)).findFirst().orElseThrow().state());
+		assertEquals(2, devices.stream().filter(d -> d.state() == CredentialState.ACTIVE).count());
+	}
+
+	@Test
 	void opensLargeEnoughToNeedNoScrollBarsWhenTheScreenAllows() throws Exception {
 		assumeFalse(GraphicsEnvironment.isHeadless());
 		harness.edt(() -> {
