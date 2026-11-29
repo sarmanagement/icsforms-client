@@ -3066,7 +3066,8 @@ public class AppController implements AutoCloseable {
 	}
 
 	/**
-	 * Synchronizes editable SAR task linkage fields back into the matching ICS 204
+	 * Synchronizes editable SAR task linkage fields (team, type, resource
+	 * identifier, leader, leader role and contact) back into the matching ICS 204
 	 * resource rows.
 	 */
 	public void syncIcs204ResourcesFromSarTasks() {
@@ -3082,6 +3083,12 @@ public class AppController implements AutoCloseable {
 			resource.setAssignmentTeamNumber(task.getAssignmentTeamNumber());
 			resource.setResourceType(task.getResourceType());
 			resource.setTaskType(task.getTaskType());
+			// syncSarTasks copies these back from the row, so an edit made on the task must
+			// reach the row first or it is silently reverted.
+			resource.setResourceIdentifier(task.getResourceIdentifier());
+			resource.setLeaderRole(task.getLeaderRole());
+			resource.setLeader(task.getLeader());
+			resource.setContact(task.getContact());
 			// Auto-fill contact from the leader's T-card radio/phone when the field is
 			// blank.
 			if (safe(resource.getContact()).isBlank() && !safe(resource.getLeader()).isBlank()) {
