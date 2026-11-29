@@ -8,8 +8,9 @@ import java.awt.Dimension;
 import java.awt.Frame;
 import java.awt.Toolkit;
 import java.awt.datatransfer.StringSelection;
-import java.util.function.Supplier;
+import java.util.function.Function;
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
 import javax.swing.JDialog;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
@@ -26,7 +27,8 @@ final class DiagnosticsDialog extends JDialog {
 	private static final long serialVersionUID = 1L;
 	private static final int REFRESH_MILLIS = 3000;
 
-	private final transient Supplier<String> source;
+	private final transient Function<Boolean, String> source;
+	private final JCheckBox showRevoked = new JCheckBox("Show revoked devices");
 	private final JTextArea area = new JTextArea(24, 80);
 	private final Timer timer;
 	private boolean loading;
@@ -36,9 +38,10 @@ final class DiagnosticsDialog extends JDialog {
 	 *
 	 * @param owner owning window
 	 * @param title window title
-	 * @param source builds the text; called off the event thread
+	 * @param offerRevokedToggle true to offer the check box that reveals revoked devices (hidden by default)
+	 * @param source builds the text from whether revoked devices are shown; called off the event thread
 	 */
-	DiagnosticsDialog(Frame owner, String title, Supplier<String> source) {
+	DiagnosticsDialog(Frame owner, String title, boolean offerRevokedToggle, Function<Boolean, String> source) {
 		super(owner, title, false);
 		this.source = source;
 		area.setEditable(false);
@@ -51,6 +54,10 @@ final class DiagnosticsDialog extends JDialog {
 		JButton close = new JButton("Close");
 		close.addActionListener(event -> dispose());
 		JPanel buttons = new JPanel();
+		if (offerRevokedToggle) {
+			showRevoked.addActionListener(event -> reload());
+			buttons.add(showRevoked);
+		}
 		buttons.add(copy);
 		buttons.add(refresh);
 		buttons.add(close);
@@ -80,12 +87,13 @@ final class DiagnosticsDialog extends JDialog {
 			return;
 		}
 		loading = true;
+		boolean includeRevoked = showRevoked.isSelected();
 		new SwingWorker<String, Void>() {
 			/** {@inheritDoc} */
 			@Override
 			protected String doInBackground() {
 				try {
-					return source.get();
+					return source.apply(includeRevoked);
 				} catch (RuntimeException failure) {
 					return "Diagnostics unavailable: " + failure;
 				}

@@ -712,15 +712,16 @@ public class HostSharingDialog extends JDialog {
 	 * Describes each admitted device as the host sees it together with the state the device reported. Blocks on the
 	 * host, so call it off the event thread.
 	 *
+	 * @param includeRevoked true to list revoked devices as well
 	 * @return the device section, or a short notice when the host is not running
 	 */
-	String deviceDiagnostics() {
+	String deviceDiagnostics(boolean includeRevoked) {
 		HostSession current = session;
 		if (current == null) {
 			return "This incident is not being hosted.\n";
 		}
 		return DiagnosticsText.devices(current.devices(), current.clientStates(), current.hostCursor(),
-				java.time.Instant.now());
+				java.time.Instant.now(), includeRevoked);
 	}
 
 	/**

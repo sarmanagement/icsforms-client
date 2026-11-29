@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.sarmanagement.icsforms.host.ClientStateRegistry;
+import org.sarmanagement.icsforms.host.CredentialState;
 import org.sarmanagement.icsforms.host.DeviceInfo;
 import org.sarmanagement.icsforms.persistence.ClientStateReport;
 
@@ -58,10 +59,30 @@ final class DiagnosticsText {
 	 */
 	static String devices(List<DeviceInfo> devices, List<ClientStateRegistry.Entry> states, long hostCursor,
 			Instant now) {
+		return devices(devices, states, hostCursor, now, true);
+	}
+
+	/**
+	 * Describes devices with the host's view and the device's own report, flagging stuck devices.
+	 *
+	 * @param devices admitted devices
+	 * @param states what devices reported
+	 * @param hostCursor the host's current cursor
+	 * @param now current time
+	 * @param includeRevoked true to list revoked devices; false to leave them out and say how many were left out
+	 * @return multi-line text
+	 */
+	static String devices(List<DeviceInfo> devices, List<ClientStateRegistry.Entry> states, long hostCursor,
+			Instant now, boolean includeRevoked) {
 		Map<String, ClientStateRegistry.Entry> byDevice = states.stream()
 				.collect(Collectors.toMap(ClientStateRegistry.Entry::deviceId, Function.identity(), (a, b) -> a));
 		StringBuilder text = new StringBuilder("Devices (host cursor " + hostCursor + ")\n");
+		int hidden = 0;
 		for (DeviceInfo device : devices) {
+			if (!includeRevoked && device.state() == CredentialState.REVOKED) {
+				hidden++;
+				continue;
+			}
 			ClientStateRegistry.Entry entry = byDevice.get(device.deviceId());
 			text.append("\n").append(device.name()).append(" [").append(device.state()).append("] last contact ")
 					.append(device.lastContact() == null ? "none" : device.lastContact().toString()).append('\n');
@@ -83,6 +104,9 @@ final class DiagnosticsText {
 			if (stuck(entry, lag, now)) {
 				text.append("    ** STUCK: holding back newer host data **\n");
 			}
+		}
+		if (hidden > 0) {
+			text.append("\n").append(hidden).append(" revoked device(s) hidden.\n");
 		}
 		return text.toString();
 	}

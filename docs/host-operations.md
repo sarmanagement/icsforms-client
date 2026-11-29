@@ -157,6 +157,8 @@ durability, outbox counts and the last error. **Copy** puts the text on the
 clipboard for a support message. The host window adds one entry per device with
 its last contact, reported cursor, how far it is behind the host and a STUCK
 flag for a device that is behind and deferring.
+Revoked devices are hidden by default (a count is shown); tick **Show revoked
+devices** to list them.
 
 A refresh is held back only by a modal unit-edit dialog (for example the T-card
 add/edit dialog) or by uncommitted typed input. Open role-panel windows and

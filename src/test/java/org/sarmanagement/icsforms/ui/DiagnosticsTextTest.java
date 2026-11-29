@@ -46,4 +46,18 @@ class DiagnosticsTextTest {
 		assertFalse(text.contains("STUCK"));
 		assertTrue(text.contains("no state reported yet"));
 	}
+
+	@Test
+	void revokedDevicesCanBeHiddenAndAreCounted() {
+		DeviceInfo revoked = new DeviceInfo("d2", "old-laptop", NOW, NOW.plusSeconds(3600), CredentialState.REVOKED,
+				NOW, true);
+		List<DeviceInfo> devices = List.of(device("d1"), revoked);
+
+		String hidden = DiagnosticsText.devices(devices, List.of(), 396, NOW, false);
+		String shown = DiagnosticsText.devices(devices, List.of(), 396, NOW, true);
+
+		assertFalse(hidden.contains("old-laptop"));
+		assertTrue(hidden.contains("1 revoked device(s) hidden"));
+		assertTrue(shown.contains("old-laptop"));
+	}
 }

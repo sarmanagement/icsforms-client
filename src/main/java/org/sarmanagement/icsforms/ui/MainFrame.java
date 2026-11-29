@@ -1921,11 +1921,11 @@ public class MainFrame extends JFrame {
 					JOptionPane.INFORMATION_MESSAGE);
 			return;
 		}
-		new DiagnosticsDialog(this, hosting ? "Host diagnostics" : "Client diagnostics", () -> {
+		new DiagnosticsDialog(this, hosting ? "Host diagnostics" : "Client diagnostics", hosting, includeRevoked -> {
 			org.sarmanagement.icsforms.persistence.ClientStateReport own = reporter == null ? null : reporter.build();
 			StringBuilder text = new StringBuilder(own == null ? "" : "This device\n" + DiagnosticsText.client(own));
 			if (hosting) {
-				text.append('\n').append(hostSharingDialog.deviceDiagnostics());
+				text.append('\n').append(hostSharingDialog.deviceDiagnostics(includeRevoked));
 			}
 			return text.toString();
 		}).setVisible(true);
