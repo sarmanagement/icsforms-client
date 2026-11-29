@@ -3467,7 +3467,7 @@ public class AppController implements AutoCloseable {
 			entry.getKey().setStatus(entry.getValue());
 		}
 
-		// Rebuild the card list: keep manually created cards first, then source-linked
+		// Rebuild the card list: keep unlinked cards first, then linked
 		// cards
 		// in stable order, dropping any whose source was cleared. Use identity-based
 		// deduplication so that a card reused for multiple refs is only emitted once.
