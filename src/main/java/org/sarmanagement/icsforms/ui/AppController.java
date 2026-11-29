@@ -3112,8 +3112,8 @@ public class AppController implements AutoCloseable {
 	 * </p>
 	 *
 	 * <p>
-	 * Cards whose source position is later cleared (name set to blank) are removed
-	 * from the list. Manually created cards (blank sourceRef) are never touched.
+	 * Cards whose source task or position is later removed or cleared are unlinked
+	 * (their sourceRef is cleared) and kept; this method never deletes a card.
 	 * </p>
 	 */
 	public void syncTCards() {
@@ -3277,9 +3277,6 @@ public class AppController implements AutoCloseable {
 			} else {
 				String nameKey = preparerCardName.trim().toLowerCase();
 				preparerCard = byName.containsKey(nameKey) ? byName.get(nameKey) : newPersonnelCard(preparerCardName);
-				if (!byName.containsKey(nameKey)) {
-					preparerCard.setSyncCreated(true);
-				}
 			}
 			preparerCard.setPersonName(preparerCardName);
 			preparerCard.setLocation(coalesce(preparerCard.getLocation(), "ICP"));
@@ -3485,9 +3482,9 @@ public class AppController implements AutoCloseable {
 		Set<TCard> stillWanted = Collections.newSetFromMap(new IdentityHashMap<>());
 		stillWanted.addAll(wanted.values());
 		for (TCard card : cards) {
-			if (!card.getSourceRef().isBlank() && !stillWanted.contains(card) && !card.isSyncCreated()) {
-				// An operator-created card that was only adopted by a task or position:
-				// release it rather than deleting the person's record.
+			if (!card.getSourceRef().isBlank() && !stillWanted.contains(card)) {
+				// A card describes a person or resource, not its task: when the task or position
+				// goes away the card is unlinked, never deleted.
 				card.setSourceRef("");
 				result.add(card);
 				seen.add(card);
@@ -3657,9 +3654,7 @@ public class AppController implements AutoCloseable {
 		if (byName.containsKey(nameKey)) {
 			return byName.get(nameKey);
 		}
-		TCard created = newPersonnelCard(personName);
-		created.setSyncCreated(true);
-		return created;
+		return newPersonnelCard(personName);
 	}
 
 	/**
@@ -3686,7 +3681,6 @@ public class AppController implements AutoCloseable {
 		TCard card = new TCard();
 		card.setCardType(TCardType.EQUIPMENT);
 		card.setResourceIdentifier(resourceId);
-		card.setSyncCreated(true);
 		return card;
 	}
 
@@ -4565,7 +4559,6 @@ public class AppController implements AutoCloseable {
 
 	private TCard newOrgCard(String name, String radio, String phone) {
 		TCard card = newPersonnelCard(name);
-		card.setSyncCreated(true);
 		card.setLocation("ICP");
 		if (radio != null && !radio.isBlank()) {
 			card.setRadioChannel(radio);

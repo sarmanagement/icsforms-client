@@ -79,11 +79,10 @@ class TCardSyncAndCsvTest {
 	}
 
 	@Test
-	void syncTCardsRemovesCardWhenOrgChartPositionCleared() {
+	void syncTCardsUnlinksButKeepsCardWhenOrgChartPositionCleared() {
 		AppData data = appDataWithSafetyOfficer("Sam Safety", "555-0100");
 		TCard existing = new TCard();
 		existing.setSourceRef("org:safetyOfficer");
-		existing.setSyncCreated(true);
 		existing.setPersonName("Sam Safety");
 		data.getTCards().add(existing);
 
@@ -93,7 +92,30 @@ class TCardSyncAndCsvTest {
 		AppController ctrl = TestAppController.create(data);
 		ctrl.syncTCards();
 
-		assertNull(findByRef(data.getTCards(), "org:safetyOfficer"), "Card should be removed when position is cleared");
+		assertNull(findByRef(data.getTCards(), "org:safetyOfficer"), "Card should be unlinked when position is cleared");
+		assertEquals(true, data.getTCards().contains(existing), "Card must be kept");
+		assertEquals("", existing.getSourceRef());
+	}
+
+	@Test
+	void syncTCardsKeepsLeaderCardWhenItsTaskIsRemoved() {
+		AppData data = new AppData();
+		TCard dale = new TCard();
+		dale.setPersonName("Dale Chayes");
+		data.getTCards().add(dale);
+		AppController ctrl = TestAppController.create(data);
+		SarTaskAssignment task = new SarTaskAssignment();
+		task.setAssignmentId("T200");
+		task.setLeader("Dale Chayes");
+		data.getSarTaskAssignments().add(task);
+		ctrl.syncTCards();
+		assertEquals("sar:T200:leader", dale.getSourceRef());
+
+		data.getSarTaskAssignments().clear();
+		ctrl.syncTCards();
+
+		assertEquals(true, data.getTCards().contains(dale), "Leader's card must survive its task");
+		assertEquals("", dale.getSourceRef());
 	}
 
 	@Test
@@ -199,7 +221,7 @@ class TCardSyncAndCsvTest {
 	 * Regression: a stale EQUIPMENT card whose {@code resourceIdentifier} matches
 	 * the handler's name (created by an older sync version) must not produce a
 	 * duplicate. After sync the handler should appear exactly once as PERSONNEL,
-	 * and the stale EQUIPMENT card (which is no longer referenced) must be removed.
+	 * and the stale EQUIPMENT card (which is no longer referenced) is unlinked, not deleted.
 	 */
 	@Test
 	void syncTCardsDoesNotDuplicateHandlerWhenStaleEquipmentCardExists() {
@@ -210,7 +232,6 @@ class TCardSyncAndCsvTest {
 		staleEquipCard.setCardType(TCardType.EQUIPMENT);
 		staleEquipCard.setResourceIdentifier("John Smith");
 		staleEquipCard.setSourceRef("sar:T100:r:0"); // non-blank → not a manual card
-		staleEquipCard.setSyncCreated(true);
 		data.getTCards().add(staleEquipCard);
 
 		// Correct PERSONNEL card for the handler.
@@ -247,7 +268,8 @@ class TCardSyncAndCsvTest {
 				.filter(c -> (c.getCardType() == TCardType.EQUIPMENT || c.getCardType() == TCardType.MISC_EQUIPMENT)
 						&& "John Smith".equals(c.getResourceIdentifier()))
 				.count();
-		assertEquals(0, equipCount, "Stale EQUIPMENT card with handler name must be removed after sync");
+		assertEquals(1, equipCount, "Stale EQUIPMENT card is kept, unlinked, never deleted");
+		assertEquals("", staleEquipCard.getSourceRef());
 	}
 
 	/**
