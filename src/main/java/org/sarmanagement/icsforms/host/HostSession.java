@@ -514,6 +514,15 @@ public final class HostSession implements AutoCloseable {
 	}
 
 	/**
+	 * Returns the lowest client version this host accepts.
+	 *
+	 * @return the configured minimum client version
+	 */
+	public String minimumClientVersion() {
+		return config.minimumClientVersion();
+	}
+
+	/**
 	 * Returns the host's authoritative change cursor, independent of any window's loaded view.
 	 *
 	 * @return the current cursor, or -1 while the host is not running

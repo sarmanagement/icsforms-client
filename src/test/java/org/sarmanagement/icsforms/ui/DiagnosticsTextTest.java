@@ -53,11 +53,12 @@ class DiagnosticsTextTest {
 				NOW, true);
 		List<DeviceInfo> devices = List.of(device("d1"), revoked);
 
-		String hidden = DiagnosticsText.devices(devices, List.of(), 396, NOW, false);
-		String shown = DiagnosticsText.devices(devices, List.of(), 396, NOW, true);
+		String hidden = DiagnosticsText.devices(devices, List.of(), 396, NOW, false, "0.1.0");
+		String shown = DiagnosticsText.devices(devices, List.of(), 396, NOW, true, "0.1.0");
 
 		assertFalse(hidden.contains("old-laptop"));
 		assertTrue(hidden.contains("1 revoked device(s) hidden"));
 		assertTrue(shown.contains("old-laptop"));
+		assertTrue(shown.contains("Minimum client version: 0.1.0"));
 	}
 }

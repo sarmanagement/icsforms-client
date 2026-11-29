@@ -59,7 +59,7 @@ final class DiagnosticsText {
 	 */
 	static String devices(List<DeviceInfo> devices, List<ClientStateRegistry.Entry> states, long hostCursor,
 			Instant now) {
-		return devices(devices, states, hostCursor, now, true);
+		return devices(devices, states, hostCursor, now, true, "");
 	}
 
 	/**
@@ -70,13 +70,17 @@ final class DiagnosticsText {
 	 * @param hostCursor the host's current cursor
 	 * @param now current time
 	 * @param includeRevoked true to list revoked devices; false to leave them out and say how many were left out
+	 * @param minimumClientVersion lowest client version the host accepts, or empty when unknown
 	 * @return multi-line text
 	 */
 	static String devices(List<DeviceInfo> devices, List<ClientStateRegistry.Entry> states, long hostCursor,
-			Instant now, boolean includeRevoked) {
+			Instant now, boolean includeRevoked, String minimumClientVersion) {
 		Map<String, ClientStateRegistry.Entry> byDevice = states.stream()
 				.collect(Collectors.toMap(ClientStateRegistry.Entry::deviceId, Function.identity(), (a, b) -> a));
 		StringBuilder text = new StringBuilder("Devices (host cursor " + hostCursor + ")\n");
+		if (!minimumClientVersion.isEmpty()) {
+			text.append("Minimum client version: ").append(minimumClientVersion).append('\n');
+		}
 		int hidden = 0;
 		for (DeviceInfo device : devices) {
 			if (!includeRevoked && device.state() == CredentialState.REVOKED) {

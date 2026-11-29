@@ -721,7 +721,7 @@ public class HostSharingDialog extends JDialog {
 			return "This incident is not being hosted.\n";
 		}
 		return DiagnosticsText.devices(current.devices(), current.clientStates(), current.hostCursor(),
-				java.time.Instant.now(), includeRevoked);
+				java.time.Instant.now(), includeRevoked, current.minimumClientVersion());
 	}
 
 	/**
