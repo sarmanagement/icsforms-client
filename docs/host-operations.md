@@ -158,6 +158,11 @@ clipboard for a support message. The host window adds one entry per device with
 its last contact, reported cursor, how far it is behind the host and a STUCK
 flag for a device that is behind and deferring.
 
+A refresh is held back only by a modal unit-edit dialog (for example the T-card
+add/edit dialog) or by uncommitted typed input. Open role-panel windows and
+activity-log windows observe: they never delay a refresh and follow the
+refreshed data.
+
 Clients send a compact summary (`X-ICS-Client-State`) with each change poll and
 post a full report to `/v1/incidents/{id}/diagnostics` when the refresh result
 changes and about once a minute. Reports hold metadata only, never incident

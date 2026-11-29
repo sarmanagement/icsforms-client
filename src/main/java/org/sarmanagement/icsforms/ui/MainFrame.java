@@ -472,6 +472,7 @@ public class MainFrame extends JFrame {
 		add(content, BorderLayout.CENTER);
 		add(statusPanel, BorderLayout.SOUTH);
 		refreshFromModel();
+		windowData = controller.getData();
 		editorChangeSubscription = controller.addIncidentChangeListener(this::refreshEditorsAfterCommit);
 		lastSelectedTabIndex = tabs.getSelectedIndex();
 		pack();
@@ -984,6 +985,9 @@ public class MainFrame extends JFrame {
 	}
 
 	/** Single-character tab suffix shown when a workspace has changes queued for the host. */
+	/** Document the open incident windows are registered with, to rebind them when a refresh replaces it. */
+	private transient AppData windowData;
+
 	/** Describes this device's remote state for the diagnostics window, or null when not connected to a host. */
 	private transient ClientStateReporter clientReporter;
 
@@ -1921,7 +1925,7 @@ public class MainFrame extends JFrame {
 			org.sarmanagement.icsforms.persistence.ClientStateReport own = reporter == null ? null : reporter.build();
 			StringBuilder text = new StringBuilder(own == null ? "" : "This device\n" + DiagnosticsText.client(own));
 			if (hosting) {
-				text.append('\n').append(hostSharingDialog.deviceDiagnostics(own == null ? 0 : own.cacheCursor()));
+				text.append('\n').append(hostSharingDialog.deviceDiagnostics());
 			}
 			return text.toString();
 		}).setVisible(true);
@@ -3686,6 +3690,11 @@ public class MainFrame extends JFrame {
 	 * @param change committed incident notification.
 	 */
 	private void refreshEditorsAfterCommit(AppController.IncidentChange change) {
+		AppData shown = controller.getData();
+		if (change.kind() == AppController.IncidentChangeKind.REMOTE_REFRESHED && windowData != null) {
+			UiSupport.rebindIncidentWindows(windowData, shown);
+		}
+		windowData = shown;
 		if (!controller.isCurrent(change.binding()) || editorCommitBinding == null) {
 			return;
 		}
@@ -3759,7 +3768,7 @@ public class MainFrame extends JFrame {
 				}
 			}
 		}
-		java.util.List<java.awt.Window> windows = UiSupport.outstandingIncidentWindows(this, controller.getData());
+		java.util.List<java.awt.Window> windows = UiSupport.windowsDeferringRefresh(this, controller.getData());
 		if (!windows.isEmpty()) {
 			String title = windows.get(0) instanceof java.awt.Dialog dialog ? dialog.getTitle()
 					: windows.get(0) instanceof java.awt.Frame frame ? frame.getTitle() : "window";

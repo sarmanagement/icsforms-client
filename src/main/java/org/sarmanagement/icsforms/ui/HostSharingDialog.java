@@ -712,15 +712,14 @@ public class HostSharingDialog extends JDialog {
 	 * Describes each admitted device as the host sees it together with the state the device reported. Blocks on the
 	 * host, so call it off the event thread.
 	 *
-	 * @param hostCursor the host's current cursor, used to show how far behind each device is
 	 * @return the device section, or a short notice when the host is not running
 	 */
-	String deviceDiagnostics(long hostCursor) {
+	String deviceDiagnostics() {
 		HostSession current = session;
 		if (current == null) {
 			return "This incident is not being hosted.\n";
 		}
-		return DiagnosticsText.devices(current.devices(), current.clientStates(), hostCursor,
+		return DiagnosticsText.devices(current.devices(), current.clientStates(), current.hostCursor(),
 				java.time.Instant.now());
 	}
 

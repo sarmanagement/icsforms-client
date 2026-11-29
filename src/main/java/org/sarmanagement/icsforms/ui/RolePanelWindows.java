@@ -10,6 +10,7 @@ import org.sarmanagement.icsforms.model.SarTaskAssignment;
 import javax.swing.JFrame;
 import java.awt.Window;
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 
@@ -22,6 +23,22 @@ final class RolePanelWindows {
 	private static final Map<AppData, JFrame> OPERATIONS_WINDOWS = new IdentityHashMap<>();
 	private static final Map<AppData, JFrame> INCIDENT_COMMAND_WINDOWS = new IdentityHashMap<>();
 	private static final Map<AppData, JFrame> COMMUNICATIONS_WINDOWS = new IdentityHashMap<>();
+
+	/**
+	 * Moves open role windows to the document that replaced theirs after a remote refresh.
+	 *
+	 * @param previous document the windows were opened for.
+	 * @param replacement document now shown.
+	 */
+	static void rebind(AppData previous, AppData replacement) {
+		for (Map<AppData, JFrame> windows : List.of(SAFETY_WINDOWS, MEDICAL_WINDOWS, OPERATIONS_WINDOWS,
+				INCIDENT_COMMAND_WINDOWS, COMMUNICATIONS_WINDOWS)) {
+			JFrame frame = windows.remove(previous);
+			if (frame != null) {
+				windows.put(replacement, frame);
+			}
+		}
+	}
 
 	/** Prevents utility construction. */
 	private RolePanelWindows() {
@@ -53,7 +70,7 @@ final class RolePanelWindows {
 				SAFETY_WINDOWS.remove(incident);
 			}
 		});
-		UiSupport.registerIncidentWindow(frame, incident);
+		UiSupport.registerObservingWindow(frame, incident);
 		SAFETY_WINDOWS.put(incident, frame);
 		frame.setVisible(true);
 		return frame;
@@ -86,7 +103,7 @@ final class RolePanelWindows {
 				MEDICAL_WINDOWS.remove(incident);
 			}
 		});
-		UiSupport.registerIncidentWindow(frame, incident);
+		UiSupport.registerObservingWindow(frame, incident);
 		MEDICAL_WINDOWS.put(incident, frame);
 		frame.setVisible(true);
 		return frame;
@@ -155,7 +172,7 @@ final class RolePanelWindows {
 				OPERATIONS_WINDOWS.remove(incident);
 			}
 		});
-		UiSupport.registerIncidentWindow(frame, incident);
+		UiSupport.registerObservingWindow(frame, incident);
 		OPERATIONS_WINDOWS.put(incident, frame);
 		frame.setVisible(true);
 		return frame;
@@ -202,7 +219,7 @@ final class RolePanelWindows {
 				INCIDENT_COMMAND_WINDOWS.remove(incident);
 			}
 		});
-		UiSupport.registerIncidentWindow(frame, incident);
+		UiSupport.registerObservingWindow(frame, incident);
 		INCIDENT_COMMAND_WINDOWS.put(incident, frame);
 		frame.setVisible(true);
 		return frame;
@@ -292,7 +309,7 @@ final class RolePanelWindows {
 				COMMUNICATIONS_WINDOWS.remove(incident);
 			}
 		});
-		UiSupport.registerIncidentWindow(frame, incident);
+		UiSupport.registerObservingWindow(frame, incident);
 		COMMUNICATIONS_WINDOWS.put(incident, frame);
 		frame.setVisible(true);
 		return frame;

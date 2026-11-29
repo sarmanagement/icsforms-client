@@ -898,6 +898,13 @@ Human platform verification remains unrun.
   console and `~/.icsforms/logs`; clients report metadata-only state to the host
   (poll header plus a posted report); **Sharing > Diagnostics...** shows it on
   client and host. See [host-operations.md](host-operations.md#diagnostics).
+- Observing windows: open role-panel windows and the ICS 214 pop-out never
+  defer a remote refresh (a change anywhere propagates to every window). They
+  are re-keyed and rebound to the refreshed document; Safety and Medical panels
+  now follow refreshes like the other role panels. Diagnostics found that an
+  open role window had held the host's own view at an old cursor. Only modal
+  unit-edit dialogs and typed, uncommitted input in an activity-log window
+  defer. The host dialog now shows the true host cursor.
 - Still open: why a SAR task edit becomes remove-and-create of a task record,
   the unexplained duplicate K9 card, and the client's yellow safety status
   (expected to be the refresh deferral; confirm with diagnostics).

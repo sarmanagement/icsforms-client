@@ -514,6 +514,16 @@ public final class HostSession implements AutoCloseable {
 	}
 
 	/**
+	 * Returns the host's authoritative change cursor, independent of any window's loaded view.
+	 *
+	 * @return the current cursor, or -1 while the host is not running
+	 */
+	public long hostCursor() {
+		HostContext current = context;
+		return current == null ? -1 : current.service.changesSince(current.incident, 0).cursor();
+	}
+
+	/**
 	 * Lists what each device last reported about its own state since the host started.
 	 *
 	 * @return reports and poll heartbeats; empty while the host is not running
