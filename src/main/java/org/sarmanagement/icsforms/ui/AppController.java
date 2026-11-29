@@ -1026,7 +1026,7 @@ public class AppController implements AutoCloseable {
 		lastRefresh = new RefreshReport(outcome, reason, now, same ? previous.since() : now,
 				same ? previous.repeats() + 1 : 1);
 		if (!same && outcome != RemoteRefreshOutcome.UNCHANGED) {
-			LOGGER.log(outcome == RemoteRefreshOutcome.REFRESHED ? Level.INFO : Level.WARNING,
+			LOGGER.log(Level.INFO,
 					"Remote refresh {0}{1}", new Object[]{outcome, reason.isEmpty() ? "" : ": " + reason});
 		}
 		return outcome;
