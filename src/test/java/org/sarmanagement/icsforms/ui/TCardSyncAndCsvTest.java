@@ -62,10 +62,28 @@ class TCardSyncAndCsvTest {
 	}
 
 	@Test
+	void syncTCardsKeepsAdoptedManualCardWhenItsSourceIsCleared() {
+		AppData data = appDataWithSafetyOfficer("Sam Safety", "555-0100");
+		TCard manual = new TCard();
+		manual.setPersonName("Sam Safety");
+		data.getTCards().add(manual);
+		AppController ctrl = TestAppController.create(data);
+		ctrl.syncTCards();
+		assertEquals("org:safetyOfficer", manual.getSourceRef());
+
+		data.getOrganizationalChart().setSafetyOfficerName("");
+		ctrl.syncTCards();
+
+		assertEquals(true, data.getTCards().contains(manual), "Operator-created card must survive");
+		assertEquals("", manual.getSourceRef());
+	}
+
+	@Test
 	void syncTCardsRemovesCardWhenOrgChartPositionCleared() {
 		AppData data = appDataWithSafetyOfficer("Sam Safety", "555-0100");
 		TCard existing = new TCard();
 		existing.setSourceRef("org:safetyOfficer");
+		existing.setSyncCreated(true);
 		existing.setPersonName("Sam Safety");
 		data.getTCards().add(existing);
 
@@ -192,6 +210,7 @@ class TCardSyncAndCsvTest {
 		staleEquipCard.setCardType(TCardType.EQUIPMENT);
 		staleEquipCard.setResourceIdentifier("John Smith");
 		staleEquipCard.setSourceRef("sar:T100:r:0"); // non-blank → not a manual card
+		staleEquipCard.setSyncCreated(true);
 		data.getTCards().add(staleEquipCard);
 
 		// Correct PERSONNEL card for the handler.

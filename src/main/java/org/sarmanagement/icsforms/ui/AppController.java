@@ -3277,6 +3277,9 @@ public class AppController implements AutoCloseable {
 			} else {
 				String nameKey = preparerCardName.trim().toLowerCase();
 				preparerCard = byName.containsKey(nameKey) ? byName.get(nameKey) : newPersonnelCard(preparerCardName);
+				if (!byName.containsKey(nameKey)) {
+					preparerCard.setSyncCreated(true);
+				}
 			}
 			preparerCard.setPersonName(preparerCardName);
 			preparerCard.setLocation(coalesce(preparerCard.getLocation(), "ICP"));
@@ -3479,6 +3482,17 @@ public class AppController implements AutoCloseable {
 				seen.add(card);
 			}
 		}
+		Set<TCard> stillWanted = Collections.newSetFromMap(new IdentityHashMap<>());
+		stillWanted.addAll(wanted.values());
+		for (TCard card : cards) {
+			if (!card.getSourceRef().isBlank() && !stillWanted.contains(card) && !card.isSyncCreated()) {
+				// An operator-created card that was only adopted by a task or position:
+				// release it rather than deleting the person's record.
+				card.setSourceRef("");
+				result.add(card);
+				seen.add(card);
+			}
+		}
 		for (TCard card : wanted.values()) {
 			if (!seen.contains(card)) {
 				result.add(card);
@@ -3643,7 +3657,9 @@ public class AppController implements AutoCloseable {
 		if (byName.containsKey(nameKey)) {
 			return byName.get(nameKey);
 		}
-		return newPersonnelCard(personName);
+		TCard created = newPersonnelCard(personName);
+		created.setSyncCreated(true);
+		return created;
 	}
 
 	/**
@@ -3670,6 +3686,7 @@ public class AppController implements AutoCloseable {
 		TCard card = new TCard();
 		card.setCardType(TCardType.EQUIPMENT);
 		card.setResourceIdentifier(resourceId);
+		card.setSyncCreated(true);
 		return card;
 	}
 
@@ -4548,6 +4565,7 @@ public class AppController implements AutoCloseable {
 
 	private TCard newOrgCard(String name, String radio, String phone) {
 		TCard card = newPersonnelCard(name);
+		card.setSyncCreated(true);
 		card.setLocation("ICP");
 		if (radio != null && !radio.isBlank()) {
 			card.setRadioChannel(radio);

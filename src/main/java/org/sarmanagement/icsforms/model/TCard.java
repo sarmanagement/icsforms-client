@@ -92,6 +92,13 @@ public class TCard implements Identified {
 	private String sourceRef = "";
 
 	/**
+	 * True when the org chart or task synchronisation created this card, so it may
+	 * be removed again when its source is cleared. Cards created by an operator and
+	 * merely adopted by the synchronisation are never removed by it.
+	 */
+	private boolean syncCreated;
+
+	/**
 	 * For canine (and other resource) T-cards: the name of the handler or operator
 	 * who manages this resource. When set, the rack view groups this card below the
 	 * handler's personnel card. A handler may be linked to more than one canine
@@ -607,6 +614,25 @@ public class TCard implements Identified {
 	 */
 	public void setSourceRef(String sourceRef) {
 		this.sourceRef = sourceRef == null ? "" : sourceRef;
+	}
+
+	/**
+	 * Returns whether synchronisation created this card.
+	 *
+	 * @return {@code true} when the card may be removed with its source.
+	 */
+	public boolean isSyncCreated() {
+		return syncCreated;
+	}
+
+	/**
+	 * Sets whether synchronisation created this card.
+	 *
+	 * @param syncCreated
+	 *            {@code true} when the card is owned by its source.
+	 */
+	public void setSyncCreated(boolean syncCreated) {
+		this.syncCreated = syncCreated;
 	}
 
 	/**
