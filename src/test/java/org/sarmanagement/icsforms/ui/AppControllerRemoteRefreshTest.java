@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -47,6 +48,26 @@ class AppControllerRemoteRefreshTest {
 			assertEquals("Edited elsewhere", controller.getData().getIncidentContext().getIncidentName());
 			assertTrue(kinds.contains(AppController.IncidentChangeKind.REMOTE_REFRESHED));
 			assertEquals(AppController.RemoteRefreshOutcome.UNCHANGED, controller.refreshFromRemote());
+		}
+	}
+
+	@Test
+	void deferredRefreshRecordsWhyAndWhenItWasDeferred() {
+		try (InMemoryServerIncidentStore store = new InMemoryServerIncidentStore()) {
+			AppData data = new AppData();
+			IncidentId id = store.create(data);
+			AppController controller = controller(store, id, data);
+			assertNull(controller.lastRefreshReport());
+			controller.setEditorDraftReasonProbe(() -> "uncommitted formatted text in tab \"ICS 204\"");
+			rename(store, id, "Edited elsewhere");
+
+			assertEquals(AppController.RemoteRefreshOutcome.DRAFT_PRESERVED, controller.refreshFromRemote());
+			assertEquals(AppController.RemoteRefreshOutcome.DRAFT_PRESERVED, controller.refreshFromRemote());
+
+			AppController.RefreshReport report = controller.lastRefreshReport();
+			assertEquals(AppController.RemoteRefreshOutcome.DRAFT_PRESERVED, report.outcome());
+			assertEquals("uncommitted formatted text in tab \"ICS 204\"", report.reason());
+			assertEquals(2, report.repeats());
 		}
 	}
 

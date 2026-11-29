@@ -20,7 +20,26 @@ Contents:
 Note: the Stage 1 "T1" and "T2" gates are time gates (UTC and provenance) and
 are unrelated to the deployment topologies of the same names.
 
-## Work in progress — issue #61 disconnected workflow
+## Work in progress — issue #72 disconnected-entry follow-up
+
+Issue #61 (PR #71) and #62 are merged. The #72 follow-up adds receipt-backed
+view indicators, host storage notices, outbox controls (retry, archive-before-discard
+and automatic splitting of oversized rejected edits), cutoff exports, and
+additional acceptance and platform-test scaffolding. It combines two parallel
+implementations (the first branch's platform workflow and T-card link repointing
+with the second's split, approval-safeguard and acceptance work); see the
+[Disconnected-entry follow-up](#disconnected-entry-follow-up-in-progress-issue-72)
+below for the validation record. These are not a claim of
+issue or stage acceptance: the platform matrix has run (all eight cases pass; the run also
+fixed host storage on Windows), and the real-process scenarios, including two clients conflicting on one record, are covered. All nine items are implemented. See the current
+[status table](host-mode-plan.md#issue-72--closing-the-disconnected-entry-limits).
+
+The T-card merge follow-up now repoints active activity-log, veterinary-personnel
+and debriefing-supervisor links, with local save/reload and idempotence coverage.
+This does not establish end-to-end merge acceptance: merge provenance, complete
+reference handling and concurrent offline edits still need work.
+
+## Historical status — issue #61 disconnected workflow
 
 This is a status note, **not a delivery or stage-completion record**. A local
 per-authority, per-incident journal, stable queue ordering, replay, and conflict
@@ -850,3 +869,43 @@ setting, and CodeQL on the final commit.
 - The host's time zone governs the incident: when hosting starts, a "use system time zone" incident is pinned to the host's explicit zone, which reaches clients through the synchronized root settings. A client's Date/Time Zone menu is disabled ("set by the host"), and while hosting, choosing the system zone re-pins the host's zone. The client footer also shows the device's own interfaces and the host-set zone.
 
 - A connected client's Sharing menu no longer offers "Connect to a host…"; it has an enabled "Disconnect from host…" that asks for confirmation (noting unsent outbox changes) and then closes the window through the normal save-and-close path.
+
+## Disconnected-entry follow-up in progress (issue #72)
+
+The branch adds outbox retry, archive-before-discard and split controls, durable
+per-view receipt attribution, and the host sharing storage notice. It also adds
+child-JVM replay and duplicate-review coverage, and retains and offers export
+of queued work after a credential cutoff. The displayed Maven verification passed
+(1,512 tests, 5 skipped), as did Spotless and Checkstyle. The headless run had
+one failure caused by a `JAVA_TOOL_OPTIONS` banner in child-process output; that
+test passed with the variable unset, but the complete headless lane needs a
+clean rerun.
+Large dependent groups and safe recovery of an inaccessible existing journal are
+delivered in PR #76, as is provenance for resolved approved work and interrupted approvals; see the
+[issue status table](host-mode-plan.md#issue-72--closing-the-disconnected-entry-limits).
+Human platform verification remains unrun.
+
+### Field-data fixes and diagnostics (issue #72, PR #76)
+
+- T-cards are linked to a task or position, never owned by it: when a task goes
+  away the card is unlinked and kept.
+- A date spinner whose display zone differed from the system zone looked
+  permanently edited, so remote refresh was deferred forever on that client; the
+  text is now re-rendered after a zone change.
+- Leader, role, contact and canine edits made on a SAR task are written back to
+  the ICS 204 row so the next sync no longer reverts them.
+- Diagnostics: refresh outcomes carry a reason and are logged on change to the
+  console and `~/.icsforms/logs`; clients report metadata-only state to the host
+  (poll header plus a posted report); **Sharing > Diagnostics...** shows it on
+  client and host. See [host-operations.md](host-operations.md#diagnostics).
+- Observing windows: open role-panel windows and the ICS 214 pop-out never
+  defer a remote refresh (a change anywhere propagates to every window). They
+  are re-keyed and rebound to the refreshed document; Safety and Medical panels
+  now follow refreshes like the other role panels. Diagnostics found that an
+  open role window had held the host's own view at an old cursor. Only modal
+  unit-edit dialogs and typed, uncommitted input in an activity-log window
+  defer. The host dialog now shows the true host cursor.
+- Still open: why a SAR task edit becomes remove-and-create of a task record,
+  the unexplained duplicate K9 card, and the client's yellow safety status
+  (expected to be the refresh deferral; confirm with diagnostics).
+

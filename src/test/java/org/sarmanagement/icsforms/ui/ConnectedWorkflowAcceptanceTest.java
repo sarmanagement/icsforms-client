@@ -4,6 +4,7 @@
 package org.sarmanagement.icsforms.ui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
@@ -24,6 +25,8 @@ import org.sarmanagement.icsforms.model.ClueLogEntry;
 import org.sarmanagement.icsforms.model.ActivityLogEntry;
 import org.sarmanagement.icsforms.model.IapPhase;
 import org.sarmanagement.icsforms.model.Ics214Form;
+import org.sarmanagement.icsforms.model.OperatorContext;
+import org.sarmanagement.icsforms.model.Provenance;
 import org.sarmanagement.icsforms.model.TCard;
 import org.sarmanagement.icsforms.pdf.PdfExportService;
 import org.sarmanagement.icsforms.persistence.RemoteIncidentGateway;
@@ -34,6 +37,334 @@ import org.sarmanagement.icsforms.validation.IncidentValidator;
 class ConnectedWorkflowAcceptanceTest {
 	@TempDir
 	Path directory;
+
+	@Test
+	void offlineDuplicateCluesAreReviewedAndDecisionPropagatesToBothClients() throws Exception {
+		assumeFalse(GraphicsEnvironment.isHeadless());
+		try (HostedIncidentFixture host = new HostedIncidentFixture(directory.resolve("host"), "Shared")) {
+			initialize(host);
+			RemoteIncidentGateway gatewayA = pairGateway(host);
+			RemoteIncidentGateway gatewayB = pairGateway(host);
+			String fingerprint = gatewayA.authorityFingerprint().orElseThrow();
+			Path cacheA = directory.resolve("duplicate-a");
+			Path cacheB = directory.resolve("duplicate-b");
+			AtomicReference<String> idA = new AtomicReference<>();
+			AtomicReference<String> idB = new AtomicReference<>();
+			RemoteIncidentStore a = new RemoteIncidentStore(gatewayA, host.incident(), cacheA);
+			RemoteIncidentStore b = new RemoteIncidentStore(gatewayB, host.incident(), cacheB);
+			MainFrame first = window(a, host);
+			MainFrame second = window(b, host);
+			try {
+				a.detachGateway().close();
+				b.detachGateway().close();
+				SwingUtilities.invokeAndWait(() -> {
+					idA.set(addOfflineClue(first, "Ridge North", "Blue pack", "Team A"));
+					idB.set(addOfflineClue(second, " ridge  north ", " blue PACK ", "Team B"));
+				});
+				controller(first).save();
+				controller(second).save();
+				assertEquals(1, a.pendingOperations().size());
+				assertEquals(1, b.pendingOperations().size());
+				assertTrue(host.backing().load(host.incident()).getClueLogEntries().isEmpty());
+				a.attachGateway(pairGateway(host));
+				b.attachGateway(pairGateway(host));
+				a.replayPending();
+				b.replayPending();
+				assertTrue(a.pendingOperations().isEmpty());
+				assertTrue(b.pendingOperations().isEmpty());
+				assertEquals(AppController.RemoteRefreshOutcome.REFRESHED, controller(first).refreshFromRemote());
+				var reviewRefresh = controller(second).refreshFromRemote();
+				assertTrue(reviewRefresh == AppController.RemoteRefreshOutcome.REFRESHED
+						|| reviewRefresh == AppController.RemoteRefreshOutcome.UNCHANGED);
+				SwingUtilities.invokeAndWait(() -> {
+					controller(first).setOperatorContext(new OperatorContext("Reviewer", "station-review"));
+					assertEquals(2, table(first).getRowCount());
+					assertEquals(1, ClueDuplicateReview.candidates(controller(first).getData().getClueLogEntries()).size());
+				});
+				review(first, false, idB.get());
+				SwingUtilities.invokeAndWait(() -> assertTrue(controller(first).getData().getClueLogEntries().stream()
+						.noneMatch(ClueLogEntry::isStruckOut)));
+				assertTrue(host.backing().load(host.incident()).getClueLogEntries().stream()
+						.noneMatch(ClueLogEntry::isStruckOut));
+				review(first, true, idB.get());
+				SwingUtilities.invokeAndWait(() -> assertDuplicateDecision(
+						controller(first).getData().getClueLogEntries(), idA.get(), idB.get()));
+				controller(first).save();
+				a.replayPending();
+				assertTrue(a.pendingOperations().isEmpty());
+				assertDuplicateDecision(host.backing().load(host.incident()).getClueLogEntries(), idA.get(), idB.get());
+				var decisionRefresh = controller(second).refreshFromRemote();
+				assertTrue(decisionRefresh == AppController.RemoteRefreshOutcome.REFRESHED
+						|| decisionRefresh == AppController.RemoteRefreshOutcome.UNCHANGED);
+				SwingUtilities.invokeAndWait(() -> {
+					assertEquals(2, table(second).getRowCount());
+					assertEquals(1, java.util.stream.IntStream.range(0, table(second).getRowCount())
+							.filter(row -> "Struck out: duplicate".equals(table(second).getValueAt(row, 8))).count());
+					assertTrue(ClueDuplicateReview.candidates(controller(second).getData().getClueLogEntries()).isEmpty());
+				});
+				assertDuplicateDecision(host.backing().load(host.incident()).getClueLogEntries(), idA.get(), idB.get());
+			} finally {
+				close(first);
+				close(second);
+			}
+			try (RemoteIncidentStore reopened = RemoteIncidentStore.openOffline(cacheB, fingerprint, host.incident())) {
+				List<ClueLogEntry> clues = reopened.loadSnapshot(host.incident()).data().getClueLogEntries();
+				assertDuplicateDecision(clues, idA.get(), idB.get());
+			}
+		}
+	}
+
+	@Test
+	void offlineDuplicateTCardsAreMergedAndTheMergePropagatesToBothClients() throws Exception {
+		assumeFalse(GraphicsEnvironment.isHeadless());
+		try (HostedIncidentFixture host = new HostedIncidentFixture(directory.resolve("host"), "Shared")) {
+			initialize(host);
+			RemoteIncidentGateway gatewayA = pairGateway(host);
+			RemoteIncidentGateway gatewayB = pairGateway(host);
+			RemoteIncidentStore a = new RemoteIncidentStore(gatewayA, host.incident(), directory.resolve("tcard-a"));
+			RemoteIncidentStore b = new RemoteIncidentStore(gatewayB, host.incident(), directory.resolve("tcard-b"));
+			MainFrame first = window(a, host);
+			MainFrame second = window(b, host);
+			try {
+				a.detachGateway().close();
+				b.detachGateway().close();
+				java.time.Instant aTime = java.time.Instant.parse("2026-01-01T10:00:00Z");
+				java.time.Instant bTime = java.time.Instant.parse("2026-01-01T10:05:00Z");
+				TCard cardA = offlineTCard(first, aTime, "Team A");
+				TCard cardB = offlineTCard(second, bTime, "Team B");
+				controller(first).save();
+				controller(second).save();
+				a.attachGateway(pairGateway(host));
+				b.attachGateway(pairGateway(host));
+				a.replayPending();
+				b.replayPending();
+				assertTrue(a.pendingOperations().isEmpty(), a.pendingOperations().toString());
+				assertTrue(b.pendingOperations().isEmpty(), b.pendingOperations().toString());
+				assertEquals(2, responders(host.backing().load(host.incident()).getTCards()).size());
+				assertEquals(AppController.RemoteRefreshOutcome.REFRESHED, controller(first).refreshFromRemote());
+				var otherRefresh = controller(second).refreshFromRemote();
+				assertTrue(otherRefresh == AppController.RemoteRefreshOutcome.REFRESHED
+						|| otherRefresh == AppController.RemoteRefreshOutcome.UNCHANGED);
+				SwingUtilities.invokeAndWait(
+						() -> controller(first).setOperatorContext(new OperatorContext("Merger", "station-merge")));
+
+				mergeDuplicateTCards(first, "Offline Responder");
+				controller(first).save();
+				a.replayPending();
+				assertTrue(a.pendingOperations().isEmpty(), a.pendingOperations().toString());
+
+				var persisted = responders(host.backing().load(host.incident()).getTCards());
+				assertEquals(1, persisted.size());
+				TCard survivor = persisted.get(0);
+				String removedId = survivor.getResourceId().equals(cardA.getResourceId()) ? cardB.getResourceId()
+						: cardA.getResourceId();
+				assertEquals(2, survivor.getCheckInOutEvents().size());
+				assertEquals(1, survivor.getMergedCards().size());
+				assertEquals(removedId, survivor.getMergedCards().get(0).id());
+				assertEquals("Merger", survivor.getMergedCards().get(0).provenance().operatorName());
+				assertNotNull(survivor.getMergedCards().get(0).provenance().enteredAt());
+				var secondRefresh = controller(second).refreshFromRemote();
+				assertTrue(secondRefresh == AppController.RemoteRefreshOutcome.REFRESHED
+						|| secondRefresh == AppController.RemoteRefreshOutcome.UNCHANGED);
+				SwingUtilities.invokeAndWait(() -> {
+					var cards = responders(controller(second).getData().getTCards());
+					assertEquals(1, cards.size());
+					assertEquals(survivor.getResourceId(), cards.get(0).getResourceId());
+					assertEquals(2, cards.get(0).getCheckInOutEvents().size());
+					assertEquals(1, cards.get(0).getMergedCards().size());
+				});
+			} finally {
+				close(first);
+				close(second);
+			}
+		}
+	}
+
+	/**
+	 * Selects the test's personnel cards, ignoring the default header cards.
+	 * @param cards all cards
+	 * @return cards named as the test's responder
+	 */
+	private static List<TCard> responders(List<TCard> cards) {
+		return cards.stream().filter(card -> "Offline Responder".equals(card.getPersonName())).toList();
+	}
+
+	/**
+	 * Adds one same-named personnel card with a check-in to a disconnected client.
+	 * @param frame editing window
+	 * @param at check-in instant
+	 * @param source operator and station label
+	 * @return the added card
+	 * @throws Exception if the event thread fails
+	 */
+	private static TCard offlineTCard(MainFrame frame, java.time.Instant at, String source) throws Exception {
+		TCard card = new TCard();
+		card.setPersonName("Offline Responder");
+		card.recordCheckIn(at, Provenance.local(source, "field", at));
+		SwingUtilities.invokeAndWait(() -> {
+			controller(frame).getData().getTCards().add(card);
+			controller(frame).markDirty();
+		});
+		return card;
+	}
+
+	/**
+	 * Runs Merge Duplicates through its real dialogs, choosing Merge for the pair.
+	 * @param frame merging window
+	 * @param name shared card name
+	 * @throws Exception if the dialog interaction fails or times out
+	 */
+	private static void mergeDuplicateTCards(MainFrame frame, String name) throws Exception {
+		java.util.concurrent.CompletableFuture<Void> finished = new java.util.concurrent.CompletableFuture<>();
+		SwingUtilities.invokeLater(() -> {
+			javax.swing.Timer timer = new javax.swing.Timer(50, null);
+			timer.addActionListener(event -> {
+				for (java.awt.Window window : java.awt.Window.getWindows()) {
+					if (window instanceof javax.swing.JDialog dialog && dialog.isShowing()) {
+						String wanted = dialog.getTitle().startsWith("Merge duplicate T-cards") ? "Merge"
+								: dialog.getTitle().equals("Merge Duplicates") ? "OK" : null;
+						if (wanted != null) {
+							clickDialogButton(dialog, wanted);
+						}
+					}
+				}
+			});
+			timer.start();
+			try {
+				TCardPanel panel = (TCardPanel) Ics205PanelTest.field(frame, "tCardPanel");
+				panel.refreshFromModel();
+				java.lang.reflect.Method method = TCardPanel.class.getDeclaredMethod("mergeDuplicates");
+				method.setAccessible(true);
+				method.invoke(panel);
+				finished.complete(null);
+			} catch (Throwable failure) {
+				finished.completeExceptionally(failure);
+			} finally {
+				timer.stop();
+			}
+		});
+		finished.get(30, java.util.concurrent.TimeUnit.SECONDS);
+	}
+
+	/**
+	 * Clicks a button of a displayed dialog.
+	 * @param container component tree to search
+	 * @param text button label
+	 * @return whether a button was clicked
+	 */
+	private static boolean clickDialogButton(java.awt.Container container, String text) {
+		for (java.awt.Component child : container.getComponents()) {
+			if (child instanceof javax.swing.JButton button && text.equals(button.getText())) {
+				button.doClick();
+				return true;
+			}
+			if (child instanceof java.awt.Container nested && clickDialogButton(nested, text)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Adds one independently reported clue to a disconnected client.
+	 * @param frame editing window
+	 * @param location reported location
+	 * @param description reported description
+	 * @param source detecting task
+	 * @return stable clue identity
+	 */
+	private static String addOfflineClue(MainFrame frame, String location, String description, String source) {
+		ClueLogEntry clue = new ClueLogEntry();
+		clue.setLocation(location);
+		clue.setDescription(description);
+		clue.setDetectingTask(source);
+		clue.setFollowUp("Evidence from " + source);
+		clue.setProvenance(Provenance.local(source, "field", java.time.Instant.parse("2026-01-01T00:00:00Z")));
+		controller(frame).getData().getClueLogEntries().add(clue);
+		controller(frame).markDirty();
+		return clue.getEntryId();
+	}
+
+	/**
+	 * Exercises the review and confirmation dialogs through their actual buttons.
+	 * @param frame reviewing window
+	 * @param confirm whether to confirm the selected clue as duplicate
+	 * @param duplicateId identity of the clue to strike out
+	 * @throws Exception if the dialog interaction fails or times out
+	 */
+	private static void review(MainFrame frame, boolean confirm, String duplicateId) throws Exception {
+		java.util.concurrent.CompletableFuture<Void> finished = new java.util.concurrent.CompletableFuture<>();
+		SwingUtilities.invokeLater(() -> {
+			ClueDuplicateReview.Candidate candidate = ClueDuplicateReview.candidates(
+					controller(frame).getData().getClueLogEntries()).get(0);
+			String choice = candidate.first().getEntryId().equals(duplicateId) ? "Strike out first" : "Strike out second";
+			javax.swing.Timer timer = new javax.swing.Timer(50, null);
+			timer.addActionListener(event -> {
+				for (java.awt.Window window : java.awt.Window.getWindows()) {
+					if (window instanceof javax.swing.JDialog dialog && dialog.isShowing()) {
+						javax.swing.JOptionPane pane = findOptionPane(dialog);
+						if (pane != null && dialog.getTitle().equals("Review suspected duplicates")) {
+							pane.setValue(confirm ? choice : "Cancel");
+						} else if (pane != null && dialog.getTitle().equals("Confirm duplicate")) {
+							pane.setValue(javax.swing.JOptionPane.YES_OPTION);
+						}
+					}
+				}
+			});
+			timer.start();
+			try {
+				ClueLogPanel panel = (ClueLogPanel) Ics205PanelTest.field(frame, "clueLogPanel");
+				javax.swing.JPanel buttons = (javax.swing.JPanel) panel.getComponent(1);
+				((javax.swing.JButton) buttons.getComponent(1)).doClick();
+				finished.complete(null);
+			} catch (Throwable failure) {
+				finished.completeExceptionally(failure);
+			} finally {
+				timer.stop();
+			}
+		});
+		finished.get(20, java.util.concurrent.TimeUnit.SECONDS);
+	}
+
+	/**
+	 * Finds the option pane inside a modal dialog.
+	 * @param component component to inspect
+	 * @return option pane, or null if absent
+	 */
+	private static javax.swing.JOptionPane findOptionPane(java.awt.Component component) {
+		if (component instanceof javax.swing.JOptionPane pane) {
+			return pane;
+		}
+		if (component instanceof java.awt.Container container) {
+			for (java.awt.Component child : container.getComponents()) {
+				javax.swing.JOptionPane found = findOptionPane(child);
+				if (found != null) {
+					return found;
+				}
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Checks both retained reports and the attributed review decision.
+	 * @param clues persisted clue records
+	 * @param retainedId original clue identity
+	 * @param duplicateId struck-out clue identity
+	 */
+	private static void assertDuplicateDecision(List<ClueLogEntry> clues, String retainedId, String duplicateId) {
+		assertEquals(2, clues.size());
+		ClueLogEntry retained = clues.stream().filter(clue -> retainedId.equals(clue.getEntryId())).findFirst().orElseThrow();
+		ClueLogEntry duplicate = clues.stream().filter(clue -> duplicateId.equals(clue.getEntryId())).findFirst().orElseThrow();
+		assertFalse(retained.isStruckOut());
+		assertTrue(duplicate.isStruckOut());
+		assertEquals("Evidence from Team B", duplicate.getFollowUp());
+		assertEquals("Team B", duplicate.getProvenance().operatorName());
+		assertEquals(retainedId, duplicate.getDuplicateConfirmation().duplicateOfId());
+		assertEquals("Reviewer", duplicate.getDuplicateConfirmation().provenance().operatorName());
+		assertEquals("station-review", duplicate.getDuplicateConfirmation().provenance().stationId());
+		assertTrue(duplicate.getDuplicateConfirmation().confirmedAt() != null);
+	}
 
 	@Test
 	void twoDisplayedClientsMergeClueEditsAndRefreshTheirTables() throws Exception {

@@ -387,6 +387,25 @@ class Ics204PanelTest {
 	}
 
 	@Test
+	void leaderAndCanineEditedOnSarTaskSurviveSync() throws Exception {
+		AppController controller = sampleController();
+		controller.syncSarTasks();
+		var task = controller.getData().getSarTaskAssignments().get(0);
+		task.setLeader("Dale Chayes");
+		task.setLeaderRole("Leader/Handler");
+		task.setContact("MARK9-A");
+		task.setResourceIdentifier("K9 Frodo");
+		controller.syncIcs204ResourcesFromSarTasks();
+		controller.syncSarTasks();
+		var kept = controller.getData().getSarTaskAssignments().get(0);
+		assertEquals("Dale Chayes", kept.getLeader());
+		assertEquals("Leader/Handler", kept.getLeaderRole());
+		assertEquals("MARK9-A", kept.getContact());
+		assertEquals("K9 Frodo", kept.getResourceIdentifier());
+		assertEquals("Dale Chayes", controller.getAssignmentResources().get(0).getLeader());
+	}
+
+	@Test
 	void additionalFormsSyncByStableIdentityWithoutLosingDebrief() throws Exception {
 		AppController controller = sampleController();
 		Ics204Form additional = new Ics204Form();

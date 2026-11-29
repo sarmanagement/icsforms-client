@@ -125,6 +125,8 @@ public class AppController implements AutoCloseable {
 	private IncidentChange pendingIncidentChange;
 	private boolean incidentChangeDeliveryScheduled;
 	private java.util.function.BooleanSupplier editorDraftProbe = () -> false;
+	private java.util.function.Supplier<String> editorDraftReason = () -> "";
+	private volatile RefreshReport lastRefresh;
 	private Runnable beforePlanReuse = () -> { };
 	private Runnable afterPlanReuse = () -> { };
 	private final Set<EditorCommitGuard> editorCommitGuards =
@@ -636,6 +638,19 @@ public class AppController implements AutoCloseable {
 	}
 
 	/**
+	 * What the controller last did with an offered remote snapshot, and why, for diagnostics.
+	 *
+	 * @param outcome what was done with the snapshot.
+	 * @param reason why the snapshot was not applied, or an empty string when it was applied or unchanged.
+	 * @param at when the snapshot was last offered.
+	 * @param since when this outcome and reason first occurred in the current run of identical results.
+	 * @param repeats how many consecutive offers produced this same outcome and reason.
+	 */
+	public record RefreshReport(RemoteRefreshOutcome outcome, String reason, java.time.Instant at,
+			java.time.Instant since, long repeats) {
+	}
+
+	/**
 	 * Result of offering a remote snapshot to the controller.
 	 */
 	public enum RemoteRefreshOutcome {
@@ -716,11 +731,36 @@ public class AppController implements AutoCloseable {
 	 * @throws RuntimeException when the store cannot be read; the controller is unchanged.
 	 */
 	public RemoteRefreshOutcome refreshFromRemote() {
+		return refreshFromStore(null);
+	}
+
+	/**
+	 * Rebinds the active incident to its durable local snapshot without contacting the host.
+	 * This must run off the event-dispatch thread and preserves the same draft and race checks as remote refresh.
+	 *
+	 * @param remote store whose cached snapshot is to be applied
+	 * @return what the controller did with the snapshot
+	 * @throws IllegalStateException when called on the event-dispatch thread
+	 * @throws RuntimeException when the cached snapshot cannot be read; the controller is unchanged
+	 */
+	public RemoteRefreshOutcome refreshFromCached(
+			org.sarmanagement.icsforms.persistence.RemoteIncidentStore remote) {
+		return refreshFromStore(Objects.requireNonNull(remote, "remote"));
+	}
+
+	/**
+	 * Loads and conditionally applies a remote or cached snapshot with the same binding checks.
+	 *
+	 * @param cachedStore specific store to read locally, or null to read the active store normally
+	 * @return result of the guarded refresh
+	 */
+	private RemoteRefreshOutcome refreshFromStore(
+			org.sarmanagement.icsforms.persistence.RemoteIncidentStore cachedStore) {
 		if (SwingUtilities.isEventDispatchThread()) {
 			throw new IllegalStateException("Remote refresh performs network I/O and must not run on the event thread.");
 		}
 		RemoteRefreshBinding binding = onOwner(() -> {
-			if (store == null || activeIncidentId == null || closed) {
+			if (store == null || activeIncidentId == null || closed || (cachedStore != null && store != cachedStore)) {
 				return null;
 			}
 			return new RemoteRefreshBinding(store, activeIncidentId, incidentGeneration, storedRevision, editVersion,
@@ -729,7 +769,8 @@ public class AppController implements AutoCloseable {
 		if (binding == null) {
 			return RemoteRefreshOutcome.IGNORED;
 		}
-		StoredIncident remote = binding.source().loadSnapshot(binding.id());
+		StoredIncident remote = cachedStore == null ? binding.source().loadSnapshot(binding.id())
+				: cachedStore.loadCachedSnapshot(binding.id());
 		return onOwner(() -> applyRemoteSnapshot(binding, remote));
 	}
 
@@ -746,21 +787,18 @@ public class AppController implements AutoCloseable {
 	 */
 	private RemoteRefreshOutcome applyRemoteSnapshot(RemoteRefreshBinding binding, StoredIncident remote) {
 		if (closed || binding.source() != store || !binding.id().equals(activeIncidentId)) {
-			return RemoteRefreshOutcome.IGNORED;
+			return recordRefresh(RemoteRefreshOutcome.IGNORED, "controller closed or incident changed");
 		}
-		if (binding.generation() != incidentGeneration || binding.saveInFlight() || atomicSave || saves.isBusy()
-				|| binding.editVersion() != editVersion
-				|| binding.saveCompletionVersion() != saveCompletionVersion
-				|| !binding.revision().equals(storedRevision)) {
-			return RemoteRefreshOutcome.RETRY;
+		String race = raceReason(binding);
+		if (race != null) {
+			return recordRefresh(RemoteRefreshOutcome.RETRY, race);
 		}
 		if (remote.revision().equals(storedRevision)) {
-			return RemoteRefreshOutcome.UNCHANGED;
+			return recordRefresh(RemoteRefreshOutcome.UNCHANGED, "");
 		}
-		PersistenceStatus status = saves.status();
-		if (atomicSave || dirty || editorDraftProbe.getAsBoolean() || status.failure() != null || status.durability() != PersistenceStatus.Durability.SAVED
-				|| !saves.pendingChanges().isEmpty() || saves.isBusy()) {
-			return RemoteRefreshOutcome.DRAFT_PRESERVED;
+		String deferral = deferralReason();
+		if (deferral != null) {
+			return recordRefresh(RemoteRefreshOutcome.DRAFT_PRESERVED, deferral);
 		}
 		RevisionToken previous = storedRevision;
 		storedRevision = remote.revision();
@@ -769,9 +807,67 @@ public class AppController implements AutoCloseable {
 			deliverPendingIncidentChange();
 		} catch (RuntimeException failure) {
 			storedRevision = previous;
-			return RemoteRefreshOutcome.DRAFT_PRESERVED;
+			return recordRefresh(RemoteRefreshOutcome.DRAFT_PRESERVED,
+					"applying the snapshot failed: " + failure.getClass().getSimpleName());
 		}
-		return RemoteRefreshOutcome.REFRESHED;
+		return recordRefresh(RemoteRefreshOutcome.REFRESHED, "");
+	}
+
+	/**
+	 * Explains why a read must be retried because owner state changed while it was in flight.
+	 *
+	 * @param binding owner-thread state at the start of the read.
+	 * @return the reason, or {@code null} when the read is still current.
+	 */
+	private String raceReason(RemoteRefreshBinding binding) {
+		if (binding.generation() != incidentGeneration) {
+			return "another incident was opened during the read";
+		}
+		if (binding.saveInFlight() || atomicSave || saves.isBusy()) {
+			return "a save was in flight";
+		}
+		if (binding.editVersion() != editVersion) {
+			return "the document was edited during the read";
+		}
+		if (binding.saveCompletionVersion() != saveCompletionVersion) {
+			return "a save completed during the read";
+		}
+		if (!binding.revision().equals(storedRevision)) {
+			return "the loaded revision changed during the read";
+		}
+		return null;
+	}
+
+	/**
+	 * Explains why newer remote data must not replace the local view right now.
+	 *
+	 * @return the reason, or {@code null} when the remote snapshot may be applied.
+	 */
+	private String deferralReason() {
+		if (atomicSave) {
+			return "an atomic editor commit is pending";
+		}
+		if (dirty) {
+			return "there are unsaved local changes";
+		}
+		String editor = editorDraftReason.get();
+		if (editor != null && !editor.isEmpty()) {
+			return editor;
+		}
+		if (editorDraftProbe.getAsBoolean()) {
+			return "an editor holds input that has not reached the model";
+		}
+		PersistenceStatus status = saves.status();
+		if (status.failure() != null) {
+			return "the last save failed: " + status.failure().getClass().getSimpleName();
+		}
+		if (status.durability() != PersistenceStatus.Durability.SAVED) {
+			return "local work is not yet durable (" + status.durability() + ")";
+		}
+		if (!saves.pendingChanges().isEmpty() || saves.isBusy()) {
+			return "saves are pending";
+		}
+		return null;
 	}
 
 	/**
@@ -888,6 +984,52 @@ public class AppController implements AutoCloseable {
 	 */
 	public void setEditorDraftProbe(java.util.function.BooleanSupplier probe) {
 		editorDraftProbe = Objects.requireNonNull(probe);
+	}
+
+	/**
+	 * Installs the probe a remote refresh consults, on the event thread, to learn why an editor holds input that
+	 * has not reached the model. It replaces the boolean probe: any non-empty answer defers a remote snapshot and
+	 * is reported in diagnostics.
+	 *
+	 * @param probe describes the pending editor input, or answers an empty string when there is none; never
+	 *            flushes or alters editors.
+	 */
+	public void setEditorDraftReasonProbe(java.util.function.Supplier<String> probe) {
+		Objects.requireNonNull(probe);
+		editorDraftReason = probe;
+		editorDraftProbe = () -> {
+			String reason = probe.get();
+			return reason != null && !reason.isEmpty();
+		};
+	}
+
+	/**
+	 * Returns what the controller last did with an offered remote snapshot.
+	 *
+	 * @return the last refresh report, or {@code null} when no snapshot was offered yet.
+	 */
+	public RefreshReport lastRefreshReport() {
+		return lastRefresh;
+	}
+
+	/**
+	 * Records and logs the outcome of offering a remote snapshot, logging only when the outcome or reason changes.
+	 *
+	 * @param outcome what was done.
+	 * @param reason why the snapshot was not applied, or empty.
+	 * @return the outcome, for chaining.
+	 */
+	private RemoteRefreshOutcome recordRefresh(RemoteRefreshOutcome outcome, String reason) {
+		java.time.Instant now = java.time.Instant.now();
+		RefreshReport previous = lastRefresh;
+		boolean same = previous != null && previous.outcome() == outcome && previous.reason().equals(reason);
+		lastRefresh = new RefreshReport(outcome, reason, now, same ? previous.since() : now,
+				same ? previous.repeats() + 1 : 1);
+		if (!same && outcome != RemoteRefreshOutcome.UNCHANGED) {
+			LOGGER.log(Level.INFO,
+					"Remote refresh {0}{1}", new Object[]{outcome, reason.isEmpty() ? "" : ": " + reason});
+		}
+		return outcome;
 	}
 
 	/**
@@ -3040,7 +3182,8 @@ public class AppController implements AutoCloseable {
 	}
 
 	/**
-	 * Synchronizes editable SAR task linkage fields back into the matching ICS 204
+	 * Synchronizes editable SAR task linkage fields (team, type, resource
+	 * identifier, leader, leader role and contact) back into the matching ICS 204
 	 * resource rows.
 	 */
 	public void syncIcs204ResourcesFromSarTasks() {
@@ -3056,6 +3199,12 @@ public class AppController implements AutoCloseable {
 			resource.setAssignmentTeamNumber(task.getAssignmentTeamNumber());
 			resource.setResourceType(task.getResourceType());
 			resource.setTaskType(task.getTaskType());
+			// syncSarTasks copies these back from the row, so an edit made on the task must
+			// reach the row first or it is silently reverted.
+			resource.setResourceIdentifier(task.getResourceIdentifier());
+			resource.setLeaderRole(task.getLeaderRole());
+			resource.setLeader(task.getLeader());
+			resource.setContact(task.getContact());
 			// Auto-fill contact from the leader's T-card radio/phone when the field is
 			// blank.
 			if (safe(resource.getContact()).isBlank() && !safe(resource.getLeader()).isBlank()) {
@@ -3086,8 +3235,8 @@ public class AppController implements AutoCloseable {
 	 * </p>
 	 *
 	 * <p>
-	 * Cards whose source position is later cleared (name set to blank) are removed
-	 * from the list. Manually created cards (blank sourceRef) are never touched.
+	 * Cards whose source task or position is later removed or cleared are unlinked
+	 * (their sourceRef is cleared) and kept; this method never deletes a card.
 	 * </p>
 	 */
 	public void syncTCards() {
@@ -3441,7 +3590,7 @@ public class AppController implements AutoCloseable {
 			entry.getKey().setStatus(entry.getValue());
 		}
 
-		// Rebuild the card list: keep manually created cards first, then source-linked
+		// Rebuild the card list: keep unlinked cards first, then linked
 		// cards
 		// in stable order, dropping any whose source was cleared. Use identity-based
 		// deduplication so that a card reused for multiple refs is only emitted once.
@@ -3450,6 +3599,17 @@ public class AppController implements AutoCloseable {
 		for (TCard card : cards) {
 			if (card.getSourceRef().isBlank()) {
 				result.add(card); // manual card — keep as-is
+				seen.add(card);
+			}
+		}
+		Set<TCard> stillWanted = Collections.newSetFromMap(new IdentityHashMap<>());
+		stillWanted.addAll(wanted.values());
+		for (TCard card : cards) {
+			if (!card.getSourceRef().isBlank() && !stillWanted.contains(card)) {
+				// A card describes a person or resource, not its task: when the task or position
+				// goes away the card is unlinked, never deleted.
+				card.setSourceRef("");
+				result.add(card);
 				seen.add(card);
 			}
 		}
@@ -3708,23 +3868,38 @@ public class AppController implements AutoCloseable {
 	}
 
 	/**
-	 * Repoints every link to a merged-away T-card at the card that was kept, so no link refers to a removed
-	 * record. Covers SAR task resources and the current and next-period ICS 215 worksheets; archived periods are
-	 * left as recorded. Links that become duplicates of an existing link to the kept card are dropped.
+	 * Repoints active links to a merged-away T-card at the card that was kept. Covers SAR task resources
+	 * and debriefing supervisors, activity logs, canine veterinary personnel and the current and next-period
+	 * ICS 215 worksheets; archived periods are left as recorded. Worksheet and veterinary links that become
+	 * duplicates of an existing link to the kept card are dropped.
 	 *
 	 * @param removedId resource identity of the card that was merged away.
 	 * @param keptId resource identity of the card that was retained.
 	 */
 	public void repointTCardLinks(String removedId, String keptId) {
-		if (removedId == null || keptId == null || removedId.isBlank() || removedId.equals(keptId)) {
+		if (removedId == null || keptId == null || removedId.isBlank() || keptId.isBlank()
+				|| removedId.equals(keptId)) {
 			return;
 		}
 		for (SarTaskAssignment task : data.getSarTaskAssignments()) {
+			if (removedId.equals(task.getDebriefingSupervisorResourceId())) {
+				task.setDebriefingSupervisorResourceId(keptId);
+			}
 			for (SarTaskResource res : task.getResourcesAssigned()) {
 				if (removedId.equals(res.getResourceId())) {
 					res.setResourceId(keptId);
 				}
 			}
+		}
+		for (org.sarmanagement.icsforms.model.Ics214Form log : data.getActivityLogs()) {
+			if (removedId.equals(log.getLinkedResourceId())) {
+				log.setLinkedResourceId(keptId);
+			}
+		}
+		org.sarmanagement.icsforms.model.CanineMedicalPlan plan = data.peekCanineMedicalPlan();
+		if (plan != null && plan.getVeterinaryPersonnelResourceIds().contains(removedId)) {
+			plan.setVeterinaryPersonnelResourceIds(plan.getVeterinaryPersonnelResourceIds().stream()
+					.map(id -> removedId.equals(id) ? keptId : id).toList());
 		}
 		repointIcs215Links(data.getForm215(), removedId, keptId);
 		repointIcs215Links(data.getNextPeriodForm215(), removedId, keptId);

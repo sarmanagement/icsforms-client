@@ -34,6 +34,9 @@ public final class HostProtocol {
 	private HostProtocol() {
 	}
 
+	/** Header carrying a device's compact refresh state with each change poll. */
+	public static final String CLIENT_STATE_HEADER = "X-ICS-Client-State";
+
 	/**
 	 * Returns this application's version for the client version header.
 	 *

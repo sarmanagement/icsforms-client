@@ -62,6 +62,8 @@ public class TCard implements Identified {
 	/** Date and time of check-in at the incident. */
 	private LocalDateTime checkInDateTime;
 	private List<CheckInOutEvent> checkInOutEvents = new ArrayList<>();
+	/** Duplicate cards merged into this card; their records are retained in incident history. */
+	private List<MergedCard> mergedCards = new ArrayList<>();
 
 	// Common fields used across card types
 	/** Resource or unit identifier. */
@@ -74,7 +76,10 @@ public class TCard implements Identified {
 	private String notes = "";
 
 	/**
-	 * Opaque reference identifying the source object that generated this card.
+	 * Opaque reference to the task or org chart position this card currently
+	 * refers to. It is a link, not ownership: the card describes a person or
+	 * resource and outlives the link, which is cleared when the task or position
+	 * goes away.
 	 *
 	 * <p>
 	 * Format conventions:
@@ -84,7 +89,7 @@ public class TCard implements Identified {
 	 * <li>{@code "sar:<assignmentId>:<resourceIndex>"} — SAR task resource, index 0
 	 * being the task leader</li>
 	 * </ul>
-	 * Blank when the card was created manually or imported from CSV.
+	 * Blank when the card is not linked to a task or position.
 	 * </p>
 	 */
 	private String sourceRef = "";
@@ -109,6 +114,39 @@ public class TCard implements Identified {
 	 * crew of N people) and PERSONNEL cards (always 1). Zero means unspecified.
 	 */
 	private int numberOfPersons = 0;
+
+	/**
+	 * Returns the duplicate cards that were merged into this one, oldest first.
+	 *
+	 * @return merge history, never {@code null}.
+	 */
+	@JsonInclude(JsonInclude.Include.NON_EMPTY)
+	public List<MergedCard> getMergedCards() {
+		if (mergedCards == null) {
+			mergedCards = new ArrayList<>();
+		}
+		return mergedCards;
+	}
+
+	/**
+	 * Sets the merge history during deserialization, migration or copying.
+	 *
+	 * @param mergedCards merge history; null becomes empty.
+	 */
+	public void setMergedCards(List<MergedCard> mergedCards) {
+		this.mergedCards = mergedCards == null ? new ArrayList<>() : new ArrayList<>(mergedCards);
+	}
+
+	/**
+	 * Appends a merge record unless one for the same removed card is already present.
+	 *
+	 * @param merged record of the card that was merged into this one.
+	 */
+	public void recordMerge(MergedCard merged) {
+		if (getMergedCards().stream().noneMatch(existing -> existing.id().equals(merged.id()))) {
+			mergedCards.add(merged);
+		}
+	}
 
 	/**
 	 * Returns check-in and check-out events in recorded order.
@@ -158,6 +196,36 @@ public class TCard implements Identified {
 	 */
 	public enum CheckInOutAction {
 		CHECK_IN, CHECK_OUT
+	}
+
+	/**
+	 * Immutable record that a duplicate T-card was merged into this card.
+	 *
+	 * @param id identity of the card that was merged away; links to it now point at this card.
+	 * @param name display name of the merged-away card at the time of the merge.
+	 * @param provenance who merged the cards and when, if known.
+	 */
+	@JsonInclude(JsonInclude.Include.NON_NULL)
+	public record MergedCard(String id, String name, Provenance provenance) implements Identified {
+		/**
+		 * Requires the merged-away card identity and normalizes the name.
+		 */
+		public MergedCard {
+			Objects.requireNonNull(id, "id");
+			name = name == null ? "" : name;
+		}
+
+		/** {@inheritDoc} */
+		@Override
+		public String getId() {
+			return id;
+		}
+
+		/** {@inheritDoc} */
+		@Override
+		public void setId(String id) {
+			throw new UnsupportedOperationException("History record identities are immutable.");
+		}
 	}
 
 	/**
@@ -524,9 +592,8 @@ public class TCard implements Identified {
 	}
 
 	/**
-	 * Returns the source reference identifying the incident object (org chart
-	 * position or SAR task resource) that generated this T-card, or blank for
-	 * manually created cards.
+	 * Returns the reference to the incident object (org chart position or SAR task
+	 * resource) this T-card is currently linked to, or blank when unlinked.
 	 *
 	 * @return source reference string, never {@code null}.
 	 */

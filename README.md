@@ -6,7 +6,7 @@
 
 This project supports all hazards incident response under ICS with extensions to support SAR (Search and Rescue) incidents. It can author and export PDFs for ICS 201, 202, 203, 204, 205, 205A, 206, adapted canine ICS 206, 207, 208, 214, 215, 215A, and 233-CG, as well as SAR task assignment forms and a SAR clue log. T-cards and an organizational chart help manage personnel and structure. Shared incident data populates form headers, while individual PDFs and selected-form IAP bundles provide legible outputs. The adapted canine medical plan and clue-log ICS 233 layout are local adaptations, not official FEMA variants.
 
-Currently, this is a desktop application with a Swing UI. It is not a web application, and it does not support multi-user collaboration. Each incident is persisted locally at `~/.icsforms/incidents/<incidentId>.json`, with its own `.json.bak` backup; the install's node identity is kept in `~/.icsforms/node.json`. On first launch, an existing `~/.icsforms/incident.json` is imported as a new incident if no incidents exist yet. The original is left untouched and `incident.json.migrated` prevents repeat imports. File → Import → Import Incident JSON… can also import an external workspace as a separate incident. PDF export is supported for each form, as well as bulk export of all forms and a merged IAP bundle PDF. An H2-backed store and offline-to-remote synchronization are planned, but not yet implemented.
+This is a desktop application with a Swing UI; it is not a web application. One workstation can share an incident with others on an isolated network (see [Sharing an incident](#sharing-an-incident)); otherwise it works on a single local copy. Each incident is persisted locally at `~/.icsforms/incidents/<incidentId>.json`, with its own `.json.bak` backup; the install's node identity is kept in `~/.icsforms/node.json`. On first launch, an existing `~/.icsforms/incident.json` is imported as a new incident if no incidents exist yet. The original is left untouched and `incident.json.migrated` prevents repeat imports. File → Import → Import Incident JSON… can also import an external workspace as a separate incident. PDF export is supported for each form, as well as bulk export of all forms and a merged IAP bundle PDF. An H2-backed store is planned but not yet implemented.
 
 ### Example incident
 
@@ -455,7 +455,7 @@ receive detached snapshots off the EDT without adding another unit type.
 The persistence indicator distinguishes **pending**, **saving**, **saved**,
 **conflicted**, **failed**, and **unavailable**. Saved means durable in the
 configured store, not synchronized with a remote authority; synchronization is
-a separate status dimension (currently not applicable). Failed and unavailable
+a separate status dimension (not applicable for a standalone incident; a connected client reports its host connection and outbox). Failed and unavailable
 writes retain work for retry. Switching, closing, and stored-document export
 coordinate with issued saves; recovery export writes the current detached,
 unsaved document without requiring a successful store save. Direct `open()`,
@@ -489,6 +489,67 @@ than sharing live editor models; per-record units are the intended next step if
 copy cost becomes significant.
 
 **`validation/`** contains pre-export checks. `IncidentValidator` walks the model and collects `ValidationMessage` instances for any required fields that are missing or invalid, blocking PDF export until the workspace is clean.
+
+## Sharing an incident
+
+One workstation (the **host**) can share an incident with other workstations
+(**clients**) on an isolated incident network. No internet access is needed. The
+host's copy is the authority; clients edit through it.
+
+1. **Host:** open the incident, choose **Sharing → Host this incident…**, set an
+   address the clients can reach, and **Start sharing**. Allow the two ports
+   (default `8443` and `8444`) only from the incident network.
+2. **Client:** choose **Sharing → Connect to a host…** and enter the host's address
+   and the one-time invitation or confirmation number the host operator gives out.
+   The host operator admits each device and can revoke it later.
+3. **Working together:** each client keeps a local copy and an **outbox** of edits
+   not yet confirmed by the host. Edits are never shown as saved until the host
+   confirms them. If two people change the same field, the outbox reports a
+   **conflict** and the operator chooses mine or theirs. If the host refuses an edit,
+   the outbox reports it as **rejected**; correct and replace it, split it, or
+   archive and discard it.
+4. **Stopping:** use **Stop sharing** on the host before shutting down or moving the
+   incident, and **Back up host data…** regularly.
+
+Setup, admission, revocation, re-authorization and backup details are in
+[docs/host-operations.md](docs/host-operations.md).
+
+## When a connection drops or a host or client restarts
+
+These are different events and need different responses.
+
+| Event | Edits preserved? | Human action |
+| --- | --- | --- |
+| Network loss, then recovery | Yes, in editors and outbox | None, unless an edit is rejected or in conflict |
+| Host *Stop sharing*, then start again | Yes, on host and in client outboxes | Host operator starts sharing again; clients reconnect on their own |
+| Host process killed or crashed | Host: last committed state; clients: outboxes | Operator restarts sharing and verifies host files; clients reconnect on their own |
+| Client closed, then restarted | Yes, in the local outbox | New invitation or confirmation number; keep the cache |
+
+**Network loss and recovery.** Both programs keep running. A client polls the host
+(every 5 seconds by default) and shows a lost-contact or stale indicator soon after
+contact is lost; it cannot tell a network failure from a host crash. Your edits stay in
+the open editors and the outbox. When contact returns, the client replays the outbox
+in order and then offers remote changes. If contact does not return, check power,
+address, Wi-Fi and firewalls on the host. Nothing is lost while you wait.
+
+**Host stops and restarts.** *Stop sharing* tells clients the host is stopping; they
+show a host-stopped state and keep their outbox. The incident and the device
+admissions and revocations persist on the host, but a restarted host does not share
+again by itself: open the incident and choose *Sharing → Host this incident…*.
+Clients then reconnect if the host's address, ports and identity are unchanged. If
+the identity changed, stop and verify with the host operator; do not bypass the
+fingerprint warning. Killing the host process without *Stop sharing* looks like a
+network loss to clients and the host's files may need checking, so use *Stop
+sharing* first.
+
+**Client closes and restarts.** Closing a client never stops the host, and unsent
+edits stay in the client's local outbox. Client credentials last only for the
+session, so after a restart the device reconnects with **a new invitation or
+confirmation number** (*Sharing → Connect to a host…*). Do not delete the outbox or
+cache. A revoked or expired device needs administrator action, and a device that was
+offline cannot learn of a revocation until it reconnects.
+
+See [docs/host-operations.md](docs/host-operations.md) for troubleshooting.
 
 ## Build
 
