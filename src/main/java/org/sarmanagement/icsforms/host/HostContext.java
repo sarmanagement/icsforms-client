@@ -30,6 +30,7 @@ final class HostContext {
 	final RateLimiter reauthorizationPerAddress;
 	final RateLimiter reauthorizationGlobal;
 	final ShortPairing shortPairing;
+	final ClientStateRegistry clientStates;
 	final org.sarmanagement.icsforms.host.pairing.PairingSuites suites =
 			org.sarmanagement.icsforms.host.pairing.PairingSuites.defaults();
 	private volatile Instant periodClose;
@@ -60,6 +61,7 @@ final class HostContext {
 		this.reauthorizationPerAddress = new RateLimiter(3, RATE_WINDOW, config.clock());
 		this.reauthorizationGlobal = new RateLimiter(20, RATE_WINDOW, config.clock());
 		this.shortPairing = new ShortPairing(config.clock());
+		this.clientStates = new ClientStateRegistry(config.clock());
 	}
 
 	/**

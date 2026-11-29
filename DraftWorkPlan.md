@@ -34,8 +34,8 @@ field-level merging of independent creates; #59 and #60 add host transport and c
 platform verification and acceptance work. Issue #62 implements administrator-approved renewal and
 revoked-device replacement with request limits and operations documentation;
 full Stage 2 acceptance and durable client credential/ticket recovery remain
-open. All nine #72 items are implemented on PR #76;
-final CodeQL and acceptance review are outstanding. Stage 2/T1
+open. All nine #72 items are implemented on PR #76, with field-data fixes and
+client/host diagnostics added from a live session; final CodeQL and acceptance review are outstanding. Stage 2/T1
 is not complete. Delivery evidence is in
 [`docs/completed-work.md`](docs/completed-work.md). Work to make
 open views refresh without flicker or stale content is merged

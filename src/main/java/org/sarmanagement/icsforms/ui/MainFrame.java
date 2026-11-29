@@ -352,7 +352,7 @@ public class MainFrame extends JFrame {
 						throw new IllegalStateException("Refresh the active editor before reusing a plan.");
 					}
 				}, this::refreshFromModel);
-		controller.setEditorDraftProbe(this::hasPendingEditorInput);
+		controller.setEditorDraftReasonProbe(this::pendingEditorInputReason);
 		safetyPanel.setExportRequest(formKey -> openFormsExportDialog(defaultDirectory, formKey));
 		medicalPlanPanel.setExportRequest(formKey -> openFormsExportDialog(defaultDirectory, formKey));
 		canineMedicalPanel.setExportRequest(formKey -> openFormsExportDialog(defaultDirectory, formKey));
@@ -984,6 +984,9 @@ public class MainFrame extends JFrame {
 	}
 
 	/** Single-character tab suffix shown when a workspace has changes queued for the host. */
+	/** Describes this device's remote state for the diagnostics window, or null when not connected to a host. */
+	private transient ClientStateReporter clientReporter;
+
 	private static final String QUEUED_MARK = " \u2022";
 
 	/**
@@ -1009,6 +1012,8 @@ public class MainFrame extends JFrame {
 		offlineItem.addActionListener(event -> showOfflineIncidents());
 		JMenuItem reconnectItem = new JMenuItem("Re-pair this incident...");
 		reconnectItem.addActionListener(event -> showReconnect());
+		JMenuItem diagnosticsItem = new JMenuItem("Diagnostics...");
+		diagnosticsItem.addActionListener(event -> showDiagnostics());
 		JMenuItem outboxItem = new JMenuItem("Review outbox...");
 		outboxItem.addActionListener(event -> showOutbox());
 		sharingMenu.addMenuListener(new javax.swing.event.MenuListener() {
@@ -1028,6 +1033,7 @@ public class MainFrame extends JFrame {
 				offlineItem.setEnabled(state.offline());
 				reconnectItem.setEnabled(state.repair());
 				reconnectItem.setToolTipText(state.repair() ? null : "Only a connected device can be re-paired.");
+				diagnosticsItem.setEnabled(clientReporter != null || sharingRole() == SharingRole.HOST);
 				outboxItem.setEnabled(state.outbox());
 				outboxItem.setToolTipText(state.outbox() ? null : "Only a shared incident has an outbox.");
 			}
@@ -1052,6 +1058,7 @@ public class MainFrame extends JFrame {
 		sharingMenu.add(reconnectItem);
 		sharingMenu.add(disconnectItem);
 		sharingMenu.add(outboxItem);
+		sharingMenu.add(diagnosticsItem);
 		return sharingMenu;
 	}
 
@@ -1898,6 +1905,28 @@ public class MainFrame extends JFrame {
 		}
 	}
 
+	/**
+	 * Opens the diagnostics window showing what this device believes about the host and the incident, and, when
+	 * hosting, what each connected device reported.
+	 */
+	private void showDiagnostics() {
+		ClientStateReporter reporter = clientReporter;
+		boolean hosting = sharingRole() == SharingRole.HOST && hostSharingDialog != null;
+		if (reporter == null && !hosting) {
+			JOptionPane.showMessageDialog(this, "This window is not sharing an incident.", "Diagnostics",
+					JOptionPane.INFORMATION_MESSAGE);
+			return;
+		}
+		new DiagnosticsDialog(this, hosting ? "Host diagnostics" : "Client diagnostics", () -> {
+			org.sarmanagement.icsforms.persistence.ClientStateReport own = reporter == null ? null : reporter.build();
+			StringBuilder text = new StringBuilder(own == null ? "" : "This device\n" + DiagnosticsText.client(own));
+			if (hosting) {
+				text.append('\n').append(hostSharingDialog.deviceDiagnostics(own == null ? 0 : own.cacheCursor()));
+			}
+			return text.toString();
+		}).setVisible(true);
+	}
+
 	/** Shows durable drafts and explicit recovery actions without reading the journal on the event thread. */
 	private void showOutbox() {
 		if (!(controller.getStore() instanceof org.sarmanagement.icsforms.persistence.RemoteIncidentStore remote)) {
@@ -2546,6 +2575,10 @@ public class MainFrame extends JFrame {
 		workspaceQueueStatus = Map.of();
 		logQueueStatus = Map.of();
 		var monitoredGateway = remote.gateway();
+		ClientStateReporter reporter = new ClientStateReporter(controller, remote,
+				() -> connectionMonitor == null ? null : connectionMonitor.status(), UiSupport::getDateTimeDisplayZone);
+		monitoredGateway.setClientState(reporter::heartbeat);
+		clientReporter = reporter;
 		org.sarmanagement.icsforms.persistence.ConnectionMonitor monitor =
 				org.sarmanagement.icsforms.persistence.ConnectionMonitor.withDefaults(monitoredGateway,
 						remote.incident(), 0, () -> {
@@ -2556,6 +2589,7 @@ public class MainFrame extends JFrame {
 									publishOutbox(remote, remote.pendingOperations(), generation);
 								}
 							}
+							reporter.tick();
 						}, monitorChangeHandler(controller, newer -> remoteNewer = newer),
 						status -> {
 							RuntimeException cutoffFailure = null;
@@ -2617,6 +2651,7 @@ public class MainFrame extends JFrame {
 		monitorGeneration++;
 		org.sarmanagement.icsforms.persistence.ConnectionMonitor current = connectionMonitor;
 		connectionMonitor = null;
+		clientReporter = null;
 		if (current != null) {
 			current.close();
 		}
@@ -3684,28 +3719,53 @@ public class MainFrame extends JFrame {
 	 * @return true when replacing the document now could discard operator input.
 	 */
 	boolean hasPendingEditorInput() {
-		if (!pendingDraftComponents.isEmpty() || pendingEditorConflict) {
-			return true;
+		return !pendingEditorInputReason().isEmpty();
+	}
+
+	/**
+	 * Describes the first editor input that has not reached the model, naming the tab and component so a deferred
+	 * remote refresh can be diagnosed. Must run on the event thread.
+	 *
+	 * @return the description, or an empty string when no editor holds uncommitted input.
+	 */
+	String pendingEditorInputReason() {
+		if (!pendingDraftComponents.isEmpty()) {
+			return "a retained editor draft (" + pendingDraftComponents.size() + " component(s))";
 		}
-		for (JTextComponent text : descendants(tabs, JTextComponent.class)) {
-			if (isTableEditor(text)) {
+		if (pendingEditorConflict) {
+			return "a retained conflicting editor draft";
+		}
+		for (int index = 0; index < tabs.getTabCount(); index++) {
+			if (!(tabs.getComponentAt(index) instanceof java.awt.Container tab)) {
 				continue;
 			}
-			if (text instanceof javax.swing.JFormattedTextField formatted && formatted.isEditable()
-					&& hasUncommittedFormattedText(formatted)) {
-				return true;
+			String where = "tab \"" + tabs.getTitleAt(index) + "\"";
+			for (JTextComponent text : descendants(tab, JTextComponent.class)) {
+				if (isTableEditor(text)) {
+					continue;
+				}
+				if (text instanceof javax.swing.JFormattedTextField formatted && formatted.isEditable()
+						&& hasUncommittedFormattedText(formatted)) {
+					return "uncommitted formatted text \"" + formatted.getText() + "\" in " + where;
+				}
+				if (text.isEditable() && !java.util.Objects.equals(text.getText(),
+						editorTextBaselines.getOrDefault(text, text.getText()))) {
+					return "edited text in " + where + (text.getName() == null ? "" : " field " + text.getName());
+				}
 			}
-			if (text.isEditable() && !java.util.Objects.equals(text.getText(),
-					editorTextBaselines.getOrDefault(text, text.getText()))) {
-				return true;
+			for (JTable table : descendants(tab, JTable.class)) {
+				if (table.isEditing()) {
+					return "a table cell being edited in " + where;
+				}
 			}
 		}
-		for (JTable table : descendants(tabs, JTable.class)) {
-			if (table.isEditing()) {
-				return true;
-			}
+		java.util.List<java.awt.Window> windows = UiSupport.outstandingIncidentWindows(this, controller.getData());
+		if (!windows.isEmpty()) {
+			String title = windows.get(0) instanceof java.awt.Dialog dialog ? dialog.getTitle()
+					: windows.get(0) instanceof java.awt.Frame frame ? frame.getTitle() : "window";
+			return windows.size() + " open editor window(s), e.g. \"" + title + "\"";
 		}
-		return !UiSupport.outstandingIncidentWindows(this, controller.getData()).isEmpty();
+		return "";
 	}
 
 	/**

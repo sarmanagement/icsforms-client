@@ -75,6 +75,24 @@ public interface RemoteIncidentGateway extends AutoCloseable {
 	HostProbe probe();
 
 	/**
+	 * Sets the compact state description sent to the host with each change poll. The default ignores it.
+	 *
+	 * @param supplier supplies {@code key=value} pairs separated by semicolons
+	 */
+	default void setClientState(java.util.function.Supplier<String> supplier) {
+	}
+
+	/**
+	 * Sends the host a metadata-only account of this client's state for its diagnostics view. Best effort: the
+	 * default does nothing.
+	 *
+	 * @param incident shared incident
+	 * @param report this client's state
+	 */
+	default void reportState(IncidentId incident, ClientStateReport report) {
+	}
+
+	/**
 	 * Releases transport resources. Safe to call repeatedly.
 	 */
 	@Override

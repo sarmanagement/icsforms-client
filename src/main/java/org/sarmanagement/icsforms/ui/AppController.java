@@ -125,6 +125,8 @@ public class AppController implements AutoCloseable {
 	private IncidentChange pendingIncidentChange;
 	private boolean incidentChangeDeliveryScheduled;
 	private java.util.function.BooleanSupplier editorDraftProbe = () -> false;
+	private java.util.function.Supplier<String> editorDraftReason = () -> "";
+	private volatile RefreshReport lastRefresh;
 	private Runnable beforePlanReuse = () -> { };
 	private Runnable afterPlanReuse = () -> { };
 	private final Set<EditorCommitGuard> editorCommitGuards =
@@ -636,6 +638,19 @@ public class AppController implements AutoCloseable {
 	}
 
 	/**
+	 * What the controller last did with an offered remote snapshot, and why, for diagnostics.
+	 *
+	 * @param outcome what was done with the snapshot.
+	 * @param reason why the snapshot was not applied, or an empty string when it was applied or unchanged.
+	 * @param at when the snapshot was last offered.
+	 * @param since when this outcome and reason first occurred in the current run of identical results.
+	 * @param repeats how many consecutive offers produced this same outcome and reason.
+	 */
+	public record RefreshReport(RemoteRefreshOutcome outcome, String reason, java.time.Instant at,
+			java.time.Instant since, long repeats) {
+	}
+
+	/**
 	 * Result of offering a remote snapshot to the controller.
 	 */
 	public enum RemoteRefreshOutcome {
@@ -772,21 +787,18 @@ public class AppController implements AutoCloseable {
 	 */
 	private RemoteRefreshOutcome applyRemoteSnapshot(RemoteRefreshBinding binding, StoredIncident remote) {
 		if (closed || binding.source() != store || !binding.id().equals(activeIncidentId)) {
-			return RemoteRefreshOutcome.IGNORED;
+			return recordRefresh(RemoteRefreshOutcome.IGNORED, "controller closed or incident changed");
 		}
-		if (binding.generation() != incidentGeneration || binding.saveInFlight() || atomicSave || saves.isBusy()
-				|| binding.editVersion() != editVersion
-				|| binding.saveCompletionVersion() != saveCompletionVersion
-				|| !binding.revision().equals(storedRevision)) {
-			return RemoteRefreshOutcome.RETRY;
+		String race = raceReason(binding);
+		if (race != null) {
+			return recordRefresh(RemoteRefreshOutcome.RETRY, race);
 		}
 		if (remote.revision().equals(storedRevision)) {
-			return RemoteRefreshOutcome.UNCHANGED;
+			return recordRefresh(RemoteRefreshOutcome.UNCHANGED, "");
 		}
-		PersistenceStatus status = saves.status();
-		if (atomicSave || dirty || editorDraftProbe.getAsBoolean() || status.failure() != null || status.durability() != PersistenceStatus.Durability.SAVED
-				|| !saves.pendingChanges().isEmpty() || saves.isBusy()) {
-			return RemoteRefreshOutcome.DRAFT_PRESERVED;
+		String deferral = deferralReason();
+		if (deferral != null) {
+			return recordRefresh(RemoteRefreshOutcome.DRAFT_PRESERVED, deferral);
 		}
 		RevisionToken previous = storedRevision;
 		storedRevision = remote.revision();
@@ -795,9 +807,67 @@ public class AppController implements AutoCloseable {
 			deliverPendingIncidentChange();
 		} catch (RuntimeException failure) {
 			storedRevision = previous;
-			return RemoteRefreshOutcome.DRAFT_PRESERVED;
+			return recordRefresh(RemoteRefreshOutcome.DRAFT_PRESERVED,
+					"applying the snapshot failed: " + failure.getClass().getSimpleName());
 		}
-		return RemoteRefreshOutcome.REFRESHED;
+		return recordRefresh(RemoteRefreshOutcome.REFRESHED, "");
+	}
+
+	/**
+	 * Explains why a read must be retried because owner state changed while it was in flight.
+	 *
+	 * @param binding owner-thread state at the start of the read.
+	 * @return the reason, or {@code null} when the read is still current.
+	 */
+	private String raceReason(RemoteRefreshBinding binding) {
+		if (binding.generation() != incidentGeneration) {
+			return "another incident was opened during the read";
+		}
+		if (binding.saveInFlight() || atomicSave || saves.isBusy()) {
+			return "a save was in flight";
+		}
+		if (binding.editVersion() != editVersion) {
+			return "the document was edited during the read";
+		}
+		if (binding.saveCompletionVersion() != saveCompletionVersion) {
+			return "a save completed during the read";
+		}
+		if (!binding.revision().equals(storedRevision)) {
+			return "the loaded revision changed during the read";
+		}
+		return null;
+	}
+
+	/**
+	 * Explains why newer remote data must not replace the local view right now.
+	 *
+	 * @return the reason, or {@code null} when the remote snapshot may be applied.
+	 */
+	private String deferralReason() {
+		if (atomicSave) {
+			return "an atomic editor commit is pending";
+		}
+		if (dirty) {
+			return "there are unsaved local changes";
+		}
+		String editor = editorDraftReason.get();
+		if (editor != null && !editor.isEmpty()) {
+			return editor;
+		}
+		if (editorDraftProbe.getAsBoolean()) {
+			return "an editor holds input that has not reached the model";
+		}
+		PersistenceStatus status = saves.status();
+		if (status.failure() != null) {
+			return "the last save failed: " + status.failure().getClass().getSimpleName();
+		}
+		if (status.durability() != PersistenceStatus.Durability.SAVED) {
+			return "local work is not yet durable (" + status.durability() + ")";
+		}
+		if (!saves.pendingChanges().isEmpty() || saves.isBusy()) {
+			return "saves are pending";
+		}
+		return null;
 	}
 
 	/**
@@ -914,6 +984,52 @@ public class AppController implements AutoCloseable {
 	 */
 	public void setEditorDraftProbe(java.util.function.BooleanSupplier probe) {
 		editorDraftProbe = Objects.requireNonNull(probe);
+	}
+
+	/**
+	 * Installs the probe a remote refresh consults, on the event thread, to learn why an editor holds input that
+	 * has not reached the model. It replaces the boolean probe: any non-empty answer defers a remote snapshot and
+	 * is reported in diagnostics.
+	 *
+	 * @param probe describes the pending editor input, or answers an empty string when there is none; never
+	 *            flushes or alters editors.
+	 */
+	public void setEditorDraftReasonProbe(java.util.function.Supplier<String> probe) {
+		Objects.requireNonNull(probe);
+		editorDraftReason = probe;
+		editorDraftProbe = () -> {
+			String reason = probe.get();
+			return reason != null && !reason.isEmpty();
+		};
+	}
+
+	/**
+	 * Returns what the controller last did with an offered remote snapshot.
+	 *
+	 * @return the last refresh report, or {@code null} when no snapshot was offered yet.
+	 */
+	public RefreshReport lastRefreshReport() {
+		return lastRefresh;
+	}
+
+	/**
+	 * Records and logs the outcome of offering a remote snapshot, logging only when the outcome or reason changes.
+	 *
+	 * @param outcome what was done.
+	 * @param reason why the snapshot was not applied, or empty.
+	 * @return the outcome, for chaining.
+	 */
+	private RemoteRefreshOutcome recordRefresh(RemoteRefreshOutcome outcome, String reason) {
+		java.time.Instant now = java.time.Instant.now();
+		RefreshReport previous = lastRefresh;
+		boolean same = previous != null && previous.outcome() == outcome && previous.reason().equals(reason);
+		lastRefresh = new RefreshReport(outcome, reason, now, same ? previous.since() : now,
+				same ? previous.repeats() + 1 : 1);
+		if (!same && outcome != RemoteRefreshOutcome.UNCHANGED) {
+			LOGGER.log(outcome == RemoteRefreshOutcome.REFRESHED ? Level.INFO : Level.WARNING,
+					"Remote refresh {0}{1}", new Object[]{outcome, reason.isEmpty() ? "" : ": " + reason});
+		}
+		return outcome;
 	}
 
 	/**

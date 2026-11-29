@@ -147,6 +147,27 @@ about connected devices, reports the stopping state, drains in-flight
 operations and then closes both listeners. Do not terminate the process or
 remove host files during this drain.
 
+## Diagnostics
+
+**Sharing > Diagnostics...** (client and host) shows what this device believes:
+build, system and display time zone, connection state, loaded cursor and
+revision, the last remote-refresh result with the reason a newer host snapshot
+was held back (for example "uncommitted formatted text in tab ICS 204"),
+durability, outbox counts and the last error. **Copy** puts the text on the
+clipboard for a support message. The host window adds one entry per device with
+its last contact, reported cursor, how far it is behind the host and a STUCK
+flag for a device that is behind and deferring.
+
+Clients send a compact summary (`X-ICS-Client-State`) with each change poll and
+post a full report to `/v1/incidents/{id}/diagnostics` when the refresh result
+changes and about once a minute. Reports hold metadata only, never incident
+content; the host keeps the latest per device in memory and discards it on
+stop. Older clients simply show "no state reported yet".
+
+Both ends log refresh results that are not "unchanged", once per change, to the
+console and to a rolling file in `~/.icsforms/logs/icsforms-N.log` (2 MB, five
+files).
+
 ## Troubleshooting without exposing incident contents
 
 - **Host unreachable:** check host power, address, incident Wi-Fi and both

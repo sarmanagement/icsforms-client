@@ -42,6 +42,7 @@ public final class HostClient {
 	private final int port;
 	private final int enrollmentPort;
 	private final HttpClient http;
+	private volatile java.util.function.Supplier<String> clientState = () -> null;
 	private final String hostFingerprint;
 
 	/**
@@ -422,7 +423,32 @@ public final class HostClient {
 	 * @return changes document
 	 */
 	public JsonNode changesSince(String incidentId, long after) {
-		return get(dataUri("/v1/incidents/" + incidentId + "/changes?after=" + after));
+		HttpRequest.Builder builder = HttpRequest.newBuilder(
+				dataUri("/v1/incidents/" + incidentId + "/changes?after=" + after)).GET();
+		String state = clientState.get();
+		if (state != null && !state.isBlank() && state.chars().allMatch(c -> c >= 0x20 && c < 0x7f)) {
+			builder.header(HostProtocol.CLIENT_STATE_HEADER, state);
+		}
+		return exchange(builder, false);
+	}
+
+	/**
+	 * Sets the compact state description sent with each change poll.
+	 *
+	 * @param supplier supplies {@code key=value} pairs separated by semicolons, or null for none
+	 */
+	public void setClientState(java.util.function.Supplier<String> supplier) {
+		clientState = supplier == null ? () -> null : supplier;
+	}
+
+	/**
+	 * Sends the full state report to the host's diagnostics endpoint.
+	 *
+	 * @param incidentId incident identifier
+	 * @param json report JSON
+	 */
+	public void reportState(String incidentId, String json) {
+		post(dataUri("/v1/incidents/" + incidentId + "/diagnostics"), json);
 	}
 
 	/**

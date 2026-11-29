@@ -514,6 +514,16 @@ public final class HostSession implements AutoCloseable {
 	}
 
 	/**
+	 * Lists what each device last reported about its own state since the host started.
+	 *
+	 * @return reports and poll heartbeats; empty while the host is not running
+	 */
+	public List<ClientStateRegistry.Entry> clientStates() {
+		HostContext current = context;
+		return current == null ? List.of() : current.clientStates.all();
+	}
+
+	/**
 	 * Lists admitted devices through the administrator path.
 	 *
 	 * @return devices

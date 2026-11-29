@@ -884,3 +884,21 @@ Large dependent groups and safe recovery of an inaccessible existing journal are
 delivered in PR #76, as is provenance for resolved approved work and interrupted approvals; see the
 [issue status table](host-mode-plan.md#issue-72--closing-the-disconnected-entry-limits).
 Human platform verification remains unrun.
+
+### Field-data fixes and diagnostics (issue #72, PR #76)
+
+- T-cards are linked to a task or position, never owned by it: when a task goes
+  away the card is unlinked and kept.
+- A date spinner whose display zone differed from the system zone looked
+  permanently edited, so remote refresh was deferred forever on that client; the
+  text is now re-rendered after a zone change.
+- Leader, role, contact and canine edits made on a SAR task are written back to
+  the ICS 204 row so the next sync no longer reverts them.
+- Diagnostics: refresh outcomes carry a reason and are logged on change to the
+  console and `~/.icsforms/logs`; clients report metadata-only state to the host
+  (poll header plus a posted report); **Sharing > Diagnostics...** shows it on
+  client and host. See [host-operations.md](host-operations.md#diagnostics).
+- Still open: why a SAR task edit becomes remove-and-create of a task record,
+  the unexplained duplicate K9 card, and the client's yellow safety status
+  (expected to be the refresh deferral; confirm with diagnostics).
+

@@ -270,6 +270,24 @@ public final class HostGateway implements RemoteIncidentGateway {
 
 	/** {@inheritDoc} */
 	@Override
+	public void setClientState(java.util.function.Supplier<String> supplier) {
+		client.setClientState(supplier);
+	}
+
+	/** {@inheritDoc} */
+	@Override
+	public void reportState(IncidentId incident, org.sarmanagement.icsforms.persistence.ClientStateReport report) {
+		try {
+			client.reportState(incident.value(), HostHttp.MAPPER.writeValueAsString(report));
+		} catch (HostClientException failure) {
+			throw map(failure);
+		} catch (JsonProcessingException | RuntimeException failure) {
+			throw unreadable(failure);
+		}
+	}
+
+	/** {@inheritDoc} */
+	@Override
 	public IncidentService.SubmissionResult submit(IncidentService.RecordBatch batch) {
 		try {
 			ObjectNode request = HostHttp.MAPPER.createObjectNode();
