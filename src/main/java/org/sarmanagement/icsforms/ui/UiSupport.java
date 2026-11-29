@@ -259,7 +259,12 @@ final class UiSupport {
 		}
 		if (root instanceof JSpinner spinner) {
 			if (spinner.getEditor() instanceof JSpinner.DateEditor editor) {
+				boolean uncommitted = MainFrame.hasUncommittedFormattedText(editor.getTextField());
 				editor.getFormat().setTimeZone(java.util.TimeZone.getTimeZone(dateTimeDisplayZone));
+				if (!uncommitted) {
+					// The text keeps the old zone until re-rendered, and would then look like unsaved input.
+					editor.getTextField().setValue(spinner.getValue());
+				}
 			}
 			spinner.setToolTipText("Displayed in " + dateTimeDisplayZone + "; stored in UTC");
 		}

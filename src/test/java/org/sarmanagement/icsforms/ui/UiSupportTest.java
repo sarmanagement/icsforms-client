@@ -279,4 +279,23 @@ class UiSupportTest {
 		}
 		return null;
 	}
+
+	/** A display zone change must not make an untouched date spinner look like unsaved input. */
+	@Test
+	void zoneChangeDoesNotLeaveDateSpinnerLookingEdited() {
+		ZoneId previous = UiSupport.getDateTimeDisplayZone();
+		try {
+			UiSupport.setDateTimeDisplayZone(ZoneId.of("UTC"));
+			javax.swing.JSpinner spinner = UiSupport.dateTimeSpinner();
+			UiSupport.loadDateTime(spinner, LocalDateTime.of(2026, 11, 29, 0, 26));
+			UiSupport.setDateTimeDisplayZone(ZoneId.of("America/New_York"));
+			UiSupport.applyDateTimeDisplayZone(spinner);
+			javax.swing.JFormattedTextField field = ((javax.swing.JSpinner.DefaultEditor) spinner.getEditor())
+					.getTextField();
+			assertFalse(MainFrame.hasUncommittedFormattedText(field));
+			org.junit.jupiter.api.Assertions.assertEquals("2026-11-28 19:26", field.getText());
+		} finally {
+			UiSupport.setDateTimeDisplayZone(previous);
+		}
+	}
 }
