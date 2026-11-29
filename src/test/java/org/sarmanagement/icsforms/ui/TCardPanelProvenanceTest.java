@@ -7,9 +7,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.sarmanagement.icsforms.model.AppData;
+import org.sarmanagement.icsforms.model.Ics214Form;
 import org.sarmanagement.icsforms.model.OperatorContext;
 import org.sarmanagement.icsforms.model.Provenance;
+import org.sarmanagement.icsforms.model.ResourceAssignment;
 import org.sarmanagement.icsforms.model.ResourceStatus;
+import org.sarmanagement.icsforms.model.SarTaskAssignment;
+import org.sarmanagement.icsforms.model.SarTaskResource;
 import org.sarmanagement.icsforms.model.TCard;
 import org.sarmanagement.icsforms.model.TCardType;
 
@@ -290,13 +294,15 @@ class TCardPanelProvenanceTest {
 		runDuplicateMerges(panel, "Merge", "A-only Responder", "B-only Responder");
 
 		assertEquals(expectedAHistory, cardNamed(panelCards(panel), "A-only Responder").getCheckInOutEvents());
-		assertEquals(expectedBHistory, cardNamed(panelCards(panel), "B-only Responder").getCheckInOutEvents());
+		assertEquals(contents(expectedBHistory),
+				contents(cardNamed(panelCards(panel), "B-only Responder").getCheckInOutEvents()));
 		pushToModel(panel);
 		fixture.controller().save();
 		fixture.controller().save();
 		AppData restored = fixture.store().load(fixture.incidentId());
 		assertEquals(expectedAHistory, cardNamed(restored.getTCards(), "A-only Responder").getCheckInOutEvents());
-		assertEquals(expectedBHistory, cardNamed(restored.getTCards(), "B-only Responder").getCheckInOutEvents());
+		assertEquals(contents(expectedBHistory),
+				contents(cardNamed(restored.getTCards(), "B-only Responder").getCheckInOutEvents()));
 		for (TCard card : restored.getTCards()) {
 			for (TCard.CheckInOutEvent event : card.getCheckInOutEvents()) {
 				if (event.provenance() != null) {
@@ -335,7 +341,8 @@ class TCardPanelProvenanceTest {
 		runDuplicateMerges(panel, "Merge", "Shared History Responder");
 
 		TCard merged = cardNamed(panelCards(panel), "Shared History Responder");
-		assertEquals(expected, merged.getCheckInOutEvents());
+		assertEquals(contents(expected), contents(merged.getCheckInOutEvents()));
+		assertEquals(expected.subList(0, 3), merged.getCheckInOutEvents().subList(0, 3));
 		assertEquals("A phone", merged.getPhoneNumber());
 		assertNotEquals(sharedIdentified.eventId(), distinctSameTime.eventId());
 		assertNull(sharedLegacy.eventId());
@@ -346,7 +353,7 @@ class TCardPanelProvenanceTest {
 		fixture.controller().save();
 		AppData restored = fixture.store().load(fixture.incidentId());
 		TCard restoredCard = cardNamed(restored.getTCards(), "Shared History Responder");
-		assertEquals(expected, restoredCard.getCheckInOutEvents());
+		assertEquals(contents(expected), contents(restoredCard.getCheckInOutEvents()));
 		assertEquals(4, restoredCard.getCheckInOutEvents().size());
 		assertTrue(restoredCard.getCheckInOutEvents().stream()
 				.filter(event -> event.provenance() != null)
@@ -376,6 +383,64 @@ class TCardPanelProvenanceTest {
 		assertEquals(2, fixture.controller().getData().getTCards().size());
 		assertEquals(aHistory, fixture.controller().getData().getTCards().get(0).getCheckInOutEvents());
 		assertEquals(bHistory, fixture.controller().getData().getTCards().get(1).getCheckInOutEvents());
+	}
+
+	@Test
+	void duplicateMergeRepointsLinksRecordsProvenanceAndSecondMergeFindsNothing() throws Exception {
+		TCard cardA = personnelCard("Linked Responder");
+		TCard cardB = personnelCard("Linked Responder");
+		TCard bystander = personnelCard("Bystander");
+		String removedId = cardB.getResourceId();
+		AppData data = new AppData();
+		data.setTCards(List.of(cardA, cardB, bystander));
+		SarTaskAssignment task = new SarTaskAssignment();
+		ResourceAssignment assignment = new ResourceAssignment();
+		data.getForm204().getResourcesAssigned().add(assignment);
+		task.setAssignmentId(assignment.getAssignmentId());
+		SarTaskResource linked = new SarTaskResource();
+		linked.setResourceId(removedId);
+		task.getResourcesAssigned().add(linked);
+		task.setDebriefingSupervisorResourceId(removedId);
+		data.getSarTaskAssignments().add(task);
+		Ics214Form log = new Ics214Form();
+		log.setLinkedResourceId(removedId);
+		data.getActivityLogs().add(log);
+		IncidentStoreTestFixtures.Fixture fixture = IncidentStoreTestFixtures.create(data);
+		TCardPanel panel = createPanel(fixture.controller());
+
+		runDuplicateMerges(panel, "Merge", "Linked Responder");
+		runWithDialogs(panel, frame -> invokePanelMethod(panel, "mergeDuplicates"),
+				titleStep("Merge Duplicates", TCardPanelProvenanceTest::confirm));
+		pushToModel(panel);
+		fixture.controller().save();
+
+		AppData restored = fixture.store().load(fixture.incidentId());
+		assertEquals(1, restored.getTCards().stream()
+				.filter(card -> "Linked Responder".equals(card.getPersonName())).count());
+		TCard survivor = cardNamed(restored.getTCards(), "Linked Responder");
+		assertEquals(cardA.getResourceId(), survivor.getResourceId());
+		assertEquals(1, survivor.getMergedCards().size());
+		TCard.MergedCard record = survivor.getMergedCards().get(0);
+		assertEquals(removedId, record.id());
+		assertEquals("Linked Responder", record.name());
+		assertNotNull(record.provenance().enteredAt());
+		assertEquals(cardA.getResourceId(), restored.getSarTaskAssignments().get(0).getDebriefingSupervisorResourceId());
+		assertEquals(cardA.getResourceId(),
+				restored.getSarTaskAssignments().get(0).getResourcesAssigned().get(0).getResourceId());
+		assertEquals(cardA.getResourceId(), restored.getActivityLogs().get(0).getLinkedResourceId());
+		assertTrue(restored.getTCards().stream().noneMatch(card -> removedId.equals(card.getResourceId())));
+		assertTrue(cardNamed(restored.getTCards(), "Bystander").getMergedCards().isEmpty());
+	}
+
+	/**
+	 * Describes events without their identities; events moved from the removed card receive new ones.
+	 *
+	 * @param events events to describe.
+	 * @return action, time and attribution of each event, in order.
+	 */
+	private static List<String> contents(List<TCard.CheckInOutEvent> events) {
+		return events.stream().map(event -> event.action() + "|" + event.eventAt() + "|" + event.provenance())
+				.toList();
 	}
 
 	/**

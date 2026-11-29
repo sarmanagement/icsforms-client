@@ -10,6 +10,7 @@ import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import org.sarmanagement.icsforms.host.HostProtocol;
 import org.sarmanagement.icsforms.model.AppData;
 import org.sarmanagement.icsforms.model.Provenance;
 import org.sarmanagement.icsforms.model.RecordDiff;
@@ -56,10 +57,9 @@ import java.util.UUID;
  * Network and local journal operations are synchronized and must run off the Swing event-dispatch thread.
  *
  * <p>The store serves one shared incident. Creating, deleting and importing incidents are administrative actions on
- * the host and fail explicitly with {@link UnsupportedOperationException}. Records cannot be physically removed
- * through the service, so a save that removes a record fails with {@link StoreValidationException}; strike out
- * instead. Every method that talks to the host performs blocking network I/O and must not be called on the Swing
- * event-dispatch thread.
+ * the host and fail explicitly with {@link UnsupportedOperationException}. Removed records are submitted as
+ * record removals to the host. Every method that talks to the host performs blocking network I/O and must not be
+ * called on the Swing event-dispatch thread.
  */
 public final class RemoteIncidentStore implements IncidentStore {
 	/** Message of the validation failure raised when the host moved on after a conflict was recorded. */
@@ -73,6 +73,8 @@ public final class RemoteIncidentStore implements IncidentStore {
 			.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
 			.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)
 			.addMixIn(Provenance.class, Provenance.LocalStorageMixin.class);
+	private static final ObjectMapper WIRE_MAPPER = new ObjectMapper().registerModule(new JavaTimeModule())
+			.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
 
 	/**
 	 * The snapshot a token names: the document handed to the caller, the host records it was built from and the
@@ -125,10 +127,13 @@ public final class RemoteIncidentStore implements IncidentStore {
 	 * @param conflicts retained field conflicts
 	 * @param rejection rejection explanation, or null
 	 * @param reviewBase original operator-observed base for detecting unseen remote changes
+	 * @param definitivelyRejected a first-attempt validation rejection with no earlier ambiguous submission
+	 * @param derivedFrom identifiers of the earlier operations this one replaces, so recovered work keeps its
+	 *        original attribution after conflict resolution, replacement or splitting
 	 */
 	public record PendingOperation(String operationId, AppData before, AppData draft,
 			IncidentService.RecordBatch batch, PendingStatus status, List<IncidentService.FieldConflict> conflicts,
-			String rejection, AppData reviewBase) {
+			String rejection, AppData reviewBase, boolean definitivelyRejected, List<String> derivedFrom) {
 		/**
 		 * Detaches mutable documents and conflict collection.
 		 */
@@ -137,6 +142,38 @@ public final class RemoteIncidentStore implements IncidentStore {
 			draft = FullDocumentSnapshot.detach(draft);
 			reviewBase = FullDocumentSnapshot.detach(reviewBase == null ? before : reviewBase);
 			conflicts = List.copyOf(conflicts);
+			derivedFrom = derivedFrom == null ? List.of() : List.copyOf(derivedFrom);
+		}
+
+		/**
+		 * Creates an operation that does not replace an earlier one.
+		 *
+		 * @param operationId stable operation identifier
+		 * @param before document preceding the edit
+		 * @param draft edited document
+		 * @param batch materialized batch, or null
+		 * @param status replay status
+		 * @param conflicts retained conflicts
+		 * @param rejection rejection explanation, or null
+		 * @param reviewBase original operator-observed base
+		 * @param definitivelyRejected a first-attempt validation rejection
+		 */
+		public PendingOperation(String operationId, AppData before, AppData draft,
+				IncidentService.RecordBatch batch, PendingStatus status, List<IncidentService.FieldConflict> conflicts,
+				String rejection, AppData reviewBase, boolean definitivelyRejected) {
+			this(operationId, before, draft, batch, status, conflicts, rejection, reviewBase, definitivelyRejected,
+					List.of());
+		}
+
+		/**
+		 * Returns a copy of this operation that replaces the given earlier operations.
+		 *
+		 * @param lineage identifiers of replaced operations
+		 * @return copy with the lineage set
+		 */
+		PendingOperation derivedFrom(List<String> lineage) {
+			return new PendingOperation(operationId, before, draft, batch, status, conflicts, rejection, reviewBase,
+					definitivelyRejected, lineage);
 		}
 
 		/**
@@ -153,7 +190,25 @@ public final class RemoteIncidentStore implements IncidentStore {
 		public PendingOperation(String operationId, AppData before, AppData draft,
 				IncidentService.RecordBatch batch, PendingStatus status, List<IncidentService.FieldConflict> conflicts,
 				String rejection) {
-			this(operationId, before, draft, batch, status, conflicts, rejection, before);
+			this(operationId, before, draft, batch, status, conflicts, rejection, before, false);
+		}
+
+		/**
+		 * Creates an operation without a definitive first-attempt rejection.
+		 *
+		 * @param operationId stable operation identifier
+		 * @param before document preceding the edit
+		 * @param draft edited document
+		 * @param batch materialized batch, or null
+		 * @param status replay status
+		 * @param conflicts retained conflicts
+		 * @param rejection rejection explanation, or null
+		 * @param reviewBase original operator-observed base
+		 */
+		public PendingOperation(String operationId, AppData before, AppData draft,
+				IncidentService.RecordBatch batch, PendingStatus status, List<IncidentService.FieldConflict> conflicts,
+				String rejection, AppData reviewBase) {
+			this(operationId, before, draft, batch, status, conflicts, rejection, reviewBase, false);
 		}
 
 		/** @return detached document preceding the edit */
@@ -188,6 +243,7 @@ public final class RemoteIncidentStore implements IncidentStore {
 	private final IncidentId incident;
 	private DisconnectedStateFile stateFile;
 	private DisconnectedStateFile.State state;
+	private DisconnectedStateFile.Cutoff cutoff = new DisconnectedStateFile.Cutoff(null, List.of(), List.of());
 	private String authorityFingerprint;
 	private String storageNotice;
 	private final RecordDocumentBridge bridge = new RecordDocumentBridge();
@@ -226,8 +282,8 @@ public final class RemoteIncidentStore implements IncidentStore {
 	 * Enables durable disconnected operation, failing over between candidate cache locations. A location that
 	 * already holds this incident's journal is preferred; otherwise the first location whose file system can be
 	 * restricted to the owner is used, so that a FAT or exFAT drive does not cost the operator offline editing.
-	 * Only when no candidate can be secured does the store continue connected-only, with
-	 * {@link #disconnectedStorageNotice()} explaining why.
+	 * When a candidate cannot be secured, {@link #disconnectedStorageNotice()} reports use of a protected fallback.
+	 * Only when no candidate can be secured does the store continue connected-only.
 	 *
 	 * @param gateway authenticated host transport
 	 * @param incident shared incident
@@ -243,7 +299,17 @@ public final class RemoteIncidentStore implements IncidentStore {
 		StorageNotSecurableException last = null;
 		for (Path root : ordered) {
 			try {
-				return new RemoteIncidentStore(gateway, incident, root);
+				RemoteIncidentStore store = new RemoteIncidentStore(gateway, incident, root);
+				boolean fallback = !root.toAbsolutePath().normalize()
+						.equals(roots.get(0).toAbsolutePath().normalize());
+				if (fallback) {
+					store.storageNotice = "Offline storage is using a protected fallback location instead of the "
+							+ "preferred location.";
+				} else if (last != null) {
+					store.storageNotice = "Another offline storage location could not be secured; a different "
+							+ "protected location is in use.";
+				}
+				return store;
 			} catch (StorageNotSecurableException failure) {
 				last = failure;
 			}
@@ -311,7 +377,7 @@ public final class RemoteIncidentStore implements IncidentStore {
 	}
 
 	/**
-	 * Explains why disconnected storage was not enabled, if it was refused.
+	 * Explains a storage fallback or why disconnected storage was not enabled, if applicable.
 	 *
 	 * @return operator-facing notice, or empty
 	 */
@@ -388,13 +454,76 @@ public final class RemoteIncidentStore implements IncidentStore {
 	public synchronized void attachGateway(RemoteIncidentGateway replacement) {
 		ensureOpen();
 		Objects.requireNonNull(replacement, "replacement");
-		if (stateFile == null || !authorityFingerprint.equals(replacement.authorityFingerprint().orElse(""))) {
+		String expectedAuthority = stateFile == null
+				? gateway == null ? "" : gateway.authorityFingerprint().orElse("")
+				: authorityFingerprint;
+		if (expectedAuthority.isEmpty() || !expectedAuthority.equals(replacement.authorityFingerprint().orElse(""))) {
 			throw new StoreValidationException("Gateway authority does not match the disconnected cache");
 		}
 		if (gateway != null && gateway != replacement) {
 			gateway.close();
 		}
 		gateway = replacement;
+	}
+
+	/**
+	 * Records an observed credential cutoff without changing or discarding local work.
+	 *
+	 * @param reason observed access failure
+	 */
+	public synchronized void recordCredentialCutoff(RemoteAccessException.Reason reason) {
+		ensureOpen();
+		if (reason != RemoteAccessException.Reason.CREDENTIAL_EXPIRED
+				&& reason != RemoteAccessException.Reason.CREDENTIAL_REVOKED) {
+			return;
+		}
+		if (cutoff.reason() == reason) {
+			return;
+		}
+		DisconnectedStateFile.Cutoff next = new DisconnectedStateFile.Cutoff(reason, cutoff.blocked(),
+				cutoff.reviewed());
+		cutoff = next;
+		if (stateFile != null) {
+			stateFile.saveCutoff(next);
+		}
+	}
+
+	/**
+	 * Freezes replay and snapshots the operations presented for administrator approval.
+	 *
+	 * @param reason expired or revoked credential
+	 * @return detached operations in order
+	 */
+	public synchronized List<PendingOperation> beginReauthorization(RemoteAccessException.Reason reason) {
+		if (reason != RemoteAccessException.Reason.CREDENTIAL_EXPIRED
+				&& reason != RemoteAccessException.Reason.CREDENTIAL_REVOKED) {
+			throw new IllegalArgumentException("Expected an expired or revoked credential");
+		}
+		recordCredentialCutoff(reason);
+		return pendingOperations();
+	}
+
+	/**
+	 * Attaches an approved credential and releases only work included in the approval request.
+	 * Edits made while the administrator was reviewing remain locally blocked and exportable.
+	 *
+	 * @param replacement approved replacement transport
+	 * @param reviewed operation identifiers submitted for approval
+	 */
+	public synchronized void completeReauthorization(RemoteIncidentGateway replacement, List<String> reviewed) {
+		ensureOpen();
+		if (cutoff.reason() == null) {
+			throw new StoreValidationException("No credential cutoff awaits approval");
+		}
+		Objects.requireNonNull(reviewed, "reviewed");
+		List<String> blocked = state == null ? List.of() : state.pending().stream()
+				.map(PendingOperation::operationId).filter(id -> !reviewed.contains(id)).toList();
+		attachGateway(replacement);
+		DisconnectedStateFile.Cutoff next = new DisconnectedStateFile.Cutoff(null, blocked, reviewed);
+		if (stateFile != null) {
+			stateFile.saveCutoff(next);
+		}
+		cutoff = next;
 	}
 
 	/**
@@ -431,6 +560,16 @@ public final class RemoteIncidentStore implements IncidentStore {
 	}
 
 	/**
+	 * Returns durable attribution from exact applied host receipts.
+	 *
+	 * @return latest receipt for each changed property, historical field and log
+	 */
+	public synchronized AcceptedChanges acceptedChanges() {
+		ensureOpen();
+		return state == null ? AcceptedChanges.empty() : state.acceptedChanges();
+	}
+
+	/**
 	 * Opens and verifies the local journal namespace.
 	 *
 	 * @param root cache root
@@ -444,6 +583,7 @@ public final class RemoteIncidentStore implements IncidentStore {
 		stateFile = new DisconnectedStateFile(root, fingerprint, incident);
 		try {
 			state = stateFile.load();
+			cutoff = stateFile.loadCutoff();
 		} catch (RuntimeException failure) {
 			stateFile.close();
 			throw failure;
@@ -544,9 +684,11 @@ public final class RemoteIncidentStore implements IncidentStore {
 				AppData built = build(read);
 				RevisionToken revision = token(read.cursor(), recordMap(read));
 				commitState(new DisconnectedStateFile.State(built, read.records(), read.cursor(), built, revision,
-						Instant.now(), state == null ? 0 : state.acceptedReceipts(), List.of()));
+						Instant.now(), state == null ? 0 : state.acceptedReceipts(),
+						state == null ? AcceptedChanges.empty() : state.acceptedChanges(), List.of()));
 				return localSnapshot();
 			} catch (RemoteAccessException failure) {
+				recordCredentialCutoff(failure.reason());
 				throw failure;
 			} catch (StoreUnavailableException failure) {
 				if (state == null) {
@@ -563,6 +705,22 @@ public final class RemoteIncidentStore implements IncidentStore {
 	}
 
 	/**
+	 * Loads the durable local snapshot without contacting the host.
+	 *
+	 * @param id identity of the shared incident
+	 * @return detached cached document and local revision
+	 * @throws StoreValidationException when no durable cached state is available
+	 */
+	public synchronized StoredIncident loadCachedSnapshot(IncidentId id) {
+		ensureOpen();
+		requireShared(id);
+		if (stateFile == null || state == null) {
+			throw new StoreValidationException("No disconnected incident snapshot is available");
+		}
+		return localSnapshot();
+	}
+
+	/**
 	 * Saves an edited document by submitting changed records with their base versions.
 	 *
 	 * @param id incident identity
@@ -570,7 +728,7 @@ public final class RemoteIncidentStore implements IncidentStore {
 	 * @param expected token of the snapshot the edit was based on
 	 * @return token of the state the caller now holds
 	 * @throws StoreConflictException when the host holds conflicting or newer data for the edit
-	 * @throws StoreValidationException when the document or token is invalid, or records were removed
+	 * @throws StoreValidationException when the document or token is invalid
 	 * @throws StoreUnavailableException when the host cannot be reached
 	 */
 	@Override
@@ -706,6 +864,26 @@ public final class RemoteIncidentStore implements IncidentStore {
 					snapshot.data());
 		} catch (IOException failure) {
 			throw new StorePersistenceException("Cannot export incident: " + id, failure);
+		}
+	}
+
+	/**
+	 * Preserves the complete outbox in an owner-only export beside its protected journal.
+	 *
+	 * @return the retained export path, or null if no work is pending
+	 */
+	public synchronized Path exportCutoffOutbox() {
+		ensureOpen();
+		if (state == null || state.pending().isEmpty()) {
+			return null;
+		}
+		if (stateFile == null) {
+			throw new StorePersistenceException("Cannot preserve the cutoff outbox without a journal", null);
+		}
+		try {
+			return stateFile.exportCutoff(state.pending());
+		} catch (IOException failure) {
+			throw new StorePersistenceException("Cannot preserve the cutoff outbox export", failure);
 		}
 	}
 
@@ -871,19 +1049,70 @@ public final class RemoteIncidentStore implements IncidentStore {
 	}
 
 	/**
+	 * Reports whether edits made during an approval request remain locally blocked.
+	 *
+	 * @return true when unreviewed work remains in the queue
+	 */
+	public synchronized boolean hasUnreviewedPending() {
+		ensureOpen();
+		return state != null && state.pending().stream()
+				.anyMatch(operation -> cutoff.blocked().contains(operation.operationId()));
+	}
+
+	/**
+	 * Prevents edits to the submitted approval snapshot while a decision is pending.
+	 */
+	private void requireApprovalNotPending() {
+		if (cutoff.reason() != null) {
+			throw new StoreValidationException("Approval is required before changing queued operations; export "
+					+ "the outbox for recovery");
+		}
+	}
+
+	/**
+	 * Prevents a rewrite from assigning unapproved identifiers to held work.
+	 */
+	private void requireSafeQueueRewrite() {
+		requireApprovalNotPending();
+		if (hasUnreviewedPending()) {
+			throw new StoreValidationException("This queue contains held work and cannot be rewritten "
+					+ "safely; export the outbox for manual recovery");
+		}
+	}
+
+	/**
+	 * Protects an unreviewed head while allowing reviewed conflicts to be resolved.
+	 */
+	private void requireSafeHeadRewrite() {
+		requireApprovalNotPending();
+		if (state != null && !state.pending().isEmpty()
+				&& cutoff.blocked().contains(state.pending().get(0).operationId())) {
+			throw new StoreValidationException("This work was not reviewed; export it for manual recovery");
+		}
+	}
+
+	/**
 	 * Submits pending work in order. This method performs blocking I/O and must not run on the Swing event thread.
 	 * A conflict or rejection remains durable and blocks later operations. Ambiguous failures leave the exact batch
 	 * and operation ID intact for the next replay.
 	 */
 	public synchronized void replayPending() {
 		ensureOpen();
+		if (state != null && !state.pending().isEmpty() && cutoff.reason() != null) {
+			throw new RemoteAccessException(cutoff.reason(),
+					"Credential requires administrator approval; pending work is retained for export", null);
+		}
 		RemoteIncidentGateway transport = requireGateway();
 		while (state != null && !state.pending().isEmpty()) {
 			PendingOperation operation = state.pending().get(0);
+			if (cutoff.blocked().contains(operation.operationId())) {
+				return;
+			}
 			if (operation.status() != PendingStatus.PENDING) {
 				return;
 			}
-			if (operation.batch() == null) {
+			boolean firstAttempt = operation.batch() == null;
+			if (firstAttempt) {
 				List<IncidentService.RecordSubmission> edits;
 				IncidentService.RecordBatch exact = null;
 				List<IncidentService.FieldConflict> conflicts = List.of();
@@ -894,21 +1123,21 @@ public final class RemoteIncidentStore implements IncidentStore {
 					if (!edits.isEmpty()) {
 						IncidentService.RecordBatch validated = batch(state.revision(), edits);
 						exact = new IncidentService.RecordBatch(incident, operation.operationId(),
-								validated.records());
+								validated.records(), operation.derivedFrom());
 						conflicts = dependentConflicts(operation, edits, state.records());
 					}
 				} catch (StoreValidationException failure) {
 					replaceHead(new PendingOperation(operation.operationId(), operation.before(), operation.draft(),
-							null, PendingStatus.REJECTED, List.of(), failure.getMessage(), operation.reviewBase()));
+							null, PendingStatus.REJECTED, List.of(), failure.getMessage(), operation.reviewBase()).derivedFrom(operation.derivedFrom()));
 					return;
 				}
 				if (edits.isEmpty()) {
-					removeAcknowledged(operation, state.records(), state.cursor(), false);
+					removeAcknowledged(operation, state.records(), state.cursor(), null);
 					continue;
 				}
 				operation = new PendingOperation(operation.operationId(), operation.before(), operation.draft(), exact,
 						conflicts.isEmpty() ? PendingStatus.PENDING : PendingStatus.CONFLICT, conflicts, null,
-						operation.reviewBase());
+						operation.reviewBase()).derivedFrom(operation.derivedFrom());
 				replaceHead(operation);
 				if (!conflicts.isEmpty()) {
 					return;
@@ -918,11 +1147,12 @@ public final class RemoteIncidentStore implements IncidentStore {
 			try {
 				result = transport.submit(operation.batch());
 			} catch (RemoteAccessException failure) {
+				recordCredentialCutoff(failure.reason());
 				throw failure;
 			} catch (StoreValidationException failure) {
 				replaceHead(new PendingOperation(operation.operationId(), operation.before(), operation.draft(),
 						operation.batch(), PendingStatus.REJECTED, List.of(), failure.getMessage(),
-						operation.reviewBase()));
+						operation.reviewBase(), firstAttempt).derivedFrom(operation.derivedFrom()));
 				return;
 			}
 			if (!operation.operationId().equals(result.operationId())) {
@@ -930,11 +1160,20 @@ public final class RemoteIncidentStore implements IncidentStore {
 			}
 			if (!result.applied()) {
 				replaceHead(new PendingOperation(operation.operationId(), operation.before(), operation.draft(),
-						operation.batch(), PendingStatus.CONFLICT, result.conflicts(), null, operation.reviewBase()));
+						operation.batch(), PendingStatus.CONFLICT, result.conflicts(), null, operation.reviewBase()).derivedFrom(operation.derivedFrom()));
 				return;
 			}
-			List<IncidentService.VersionedRecord> accepted = acceptedRecords(operation, result, transport);
-			removeAcknowledged(operation, accepted, result.cursor(), true);
+			List<IncidentService.VersionedRecord> accepted;
+			try {
+				accepted = acceptedRecords(operation, result, transport);
+			} catch (RemoteAccessException failure) {
+				recordCredentialCutoff(failure.reason());
+				throw failure;
+			}
+			if (result.receivedAt() == null) {
+				throw new StorePersistenceException("Host receipt has no receipt time", null);
+			}
+			removeAcknowledged(operation, accepted, result.cursor(), result.receivedAt());
 		}
 	}
 
@@ -981,6 +1220,10 @@ public final class RemoteIncidentStore implements IncidentStore {
 			JsonNode operatorBase = RootSettings.isRoot(edit.key()) ? RootSettings.snapshot(operation.reviewBase())
 					: observed.record(edit.key());
 			JsonNode theirs = current.content();
+			if (operatorBase == null) {
+				// The record was created by an earlier operation of this queue, so that operation's result is the base.
+				operatorBase = prior;
+			}
 			if (prior == null || mine == null || operatorBase == null) {
 				throw new StoreValidationException("A dependent edit has no original record");
 			}
@@ -1011,6 +1254,7 @@ public final class RemoteIncidentStore implements IncidentStore {
 	 */
 	public synchronized PendingOperation refreshConflict(String operationId) {
 		ensureOpen();
+		requireSafeHeadRewrite();
 		if (state == null || state.pending().isEmpty()) {
 			throw new StoreValidationException("No conflicting operation exists");
 		}
@@ -1022,14 +1266,15 @@ public final class RemoteIncidentStore implements IncidentStore {
 		IncidentService.ReadResult read = requireGateway().read(incident);
 		List<IncidentService.FieldConflict> conflicts = dependentConflicts(operation, operation.batch().records(),
 				read.records());
+		archivePending(operationId);
 		if (conflicts.isEmpty()) {
 			replaceHead(new PendingOperation(operation.operationId(), operation.before(), operation.draft(),
-					operation.batch(), PendingStatus.CONFLICT, List.of(), null, operation.reviewBase()));
+					operation.batch(), PendingStatus.CONFLICT, List.of(), null, operation.reviewBase()).derivedFrom(operation.derivedFrom()));
 			resolvePending(operationId, Map.of(), true);
 			return state.pending().get(0);
 		}
 		PendingOperation updated = new PendingOperation(operation.operationId(), operation.before(), operation.draft(),
-				operation.batch(), PendingStatus.CONFLICT, conflicts, null, operation.reviewBase());
+				operation.batch(), PendingStatus.CONFLICT, conflicts, null, operation.reviewBase()).derivedFrom(operation.derivedFrom());
 		replaceHead(updated);
 		return updated;
 	}
@@ -1041,6 +1286,7 @@ public final class RemoteIncidentStore implements IncidentStore {
 	 */
 	public synchronized void confirmPending(String operationId) {
 		ensureOpen();
+		requireApprovalNotPending();
 		if (state == null || state.pending().isEmpty()) {
 			throw new StoreValidationException("No operation awaits confirmation");
 		}
@@ -1049,7 +1295,7 @@ public final class RemoteIncidentStore implements IncidentStore {
 			throw new StoreValidationException("The selected operation does not await confirmation");
 		}
 		replaceHead(new PendingOperation(operation.operationId(), operation.before(), operation.draft(),
-				operation.batch(), PendingStatus.PENDING, List.of(), null, operation.reviewBase()));
+				operation.batch(), PendingStatus.PENDING, List.of(), null, operation.reviewBase()).derivedFrom(operation.derivedFrom()));
 	}
 
 	/**
@@ -1074,6 +1320,10 @@ public final class RemoteIncidentStore implements IncidentStore {
 			if (item == null) {
 				throw new StorePersistenceException("Host receipt contains unexpected record versions", null);
 			}
+			if (item.operation() == IncidentService.Operation.REMOVE) {
+				records.remove(item.key());
+				continue;
+			}
 			IncidentService.VersionedRecord existing = records.get(assignment.key());
 			if (existing != null && existing.version() == assignment.version()) {
 				continue;
@@ -1090,22 +1340,26 @@ public final class RemoteIncidentStore implements IncidentStore {
 	}
 
 	/**
-	 * Discards the sole pending edit after explicit user confirmation.
+	 * Archives and discards the sole pending edit after explicit user confirmation.
 	 *
 	 * @param operationId identifier of the edit to discard
 	 */
 	public synchronized void discardPending(String operationId) {
 		ensureOpen();
+		requireApprovalNotPending();
 		if (state == null || state.pending().size() != 1
 				|| !state.pending().get(0).operationId().equals(operationId)) {
 			throw new StoreValidationException("Only a sole pending edit can be discarded safely");
 		}
-		if (state.pending().get(0).batch() != null) {
+		PendingOperation operation = state.pending().get(0);
+		if (operation.batch() != null && !(operation.status() == PendingStatus.REJECTED
+				&& operation.definitivelyRejected())) {
 			throw new StoreValidationException("An ambiguously submitted edit cannot be discarded");
 		}
+		archivePending(operationId);
 		RevisionToken revision = new RevisionToken("local/" + UUID.randomUUID());
 		commitState(new DisconnectedStateFile.State(state.base(), state.records(), state.cursor(), state.base(),
-				revision, state.confirmedAt(), state.acceptedReceipts(), List.of()));
+				revision, state.confirmedAt(), state.acceptedReceipts(), state.acceptedChanges(), List.of()));
 	}
 
 	/**
@@ -1115,6 +1369,7 @@ public final class RemoteIncidentStore implements IncidentStore {
 	 */
 	public synchronized void retryRejected(String operationId) {
 		ensureOpen();
+		requireApprovalNotPending();
 		if (state == null || state.pending().isEmpty()) {
 			throw new StoreValidationException("No rejected operation exists");
 		}
@@ -1123,16 +1378,16 @@ public final class RemoteIncidentStore implements IncidentStore {
 			throw new StoreValidationException("The selected operation is not rejected");
 		}
 		replaceHead(new PendingOperation(operation.operationId(), operation.before(), operation.draft(),
-				operation.batch(), PendingStatus.PENDING, List.of(), null, operation.reviewBase()));
+				operation.batch(), PendingStatus.PENDING, List.of(), null, operation.reviewBase()).derivedFrom(operation.derivedFrom()));
 	}
 
 	/**
 	 * Replaces a rejected queue with one new edit built from the current local draft, so that an operator who has
 	 * corrected the cause in the editors can unblock synchronization. The rejected operations are first archived,
 	 * exactly, in owner-only storage next to the journal, and remain available through {@link #exportOutbox(Path)}
-	 * until then. The host's explicit rejection means the head was not applied; if the host had in fact applied
-	 * it, the replacement is detected as a conflict or creation collision rather than duplicated. At least one
-	 * later edit (the correction) must exist. The new operation has a fresh identity and the head's original base.
+	 * until then. A materialized head can be replaced only after a definitive first-attempt rejection; otherwise an
+	 * earlier submission may have succeeded. At least one later edit (the correction) must exist. The new operation
+	 * has a fresh identity and the head's original base.
 	 *
 	 * @param operationId identifier of the rejected head operation
 	 * @return identifier of the replacement operation
@@ -1140,6 +1395,7 @@ public final class RemoteIncidentStore implements IncidentStore {
 	 */
 	public synchronized String replaceRejected(String operationId) {
 		ensureOpen();
+		requireSafeQueueRewrite();
 		if (state == null || state.pending().isEmpty()) {
 			throw new StoreValidationException("No rejected operation exists");
 		}
@@ -1147,25 +1403,449 @@ public final class RemoteIncidentStore implements IncidentStore {
 		if (!head.operationId().equals(operationId) || head.status() != PendingStatus.REJECTED) {
 			throw new StoreValidationException("The selected operation is not rejected");
 		}
+		if (head.batch() != null && !head.definitivelyRejected()) {
+			throw new StoreValidationException("An ambiguously submitted edit cannot be replaced");
+		}
 		if (state.pending().size() < 2) {
 			throw new StoreValidationException("Correct the cause in the editors and save before replacing the "
 					+ "rejected edit");
 		}
-		try {
-			stateFile.archive(operationId, state.pending());
-		} catch (IOException failure) {
-			throw new StorePersistenceException("Cannot archive the rejected operations", failure);
-		}
+		archivePending(operationId);
 		String replacementId = "offline-" + UUID.randomUUID();
 		PendingOperation replacement = new PendingOperation(replacementId, head.before(), state.draft(), null,
-				PendingStatus.PENDING, List.of(), null, head.reviewBase());
+				PendingStatus.PENDING, List.of(), null, head.reviewBase())
+				.derivedFrom(lineage(state.pending()));
 		commitState(new DisconnectedStateFile.State(state.base(), state.records(), state.cursor(), state.draft(),
-				state.revision(), state.confirmedAt(), state.acceptedReceipts(), List.of(replacement)));
+				state.revision(), state.confirmedAt(), state.acceptedReceipts(), state.acceptedChanges(),
+				List.of(replacement)));
 		return replacementId;
 	}
 
 	/**
+	 * Splits a safely rejected head into independently bounded operations, preserving dependent edits.
+	 * Records related through changed parents or explicit record IDs remain together. If the original edit cannot
+	 * be projected exactly, a single record exceeds a limit, or an oversized dependency group has circular
+	 * references, the queue is left untouched for correction or export. A dependency group that is too large for one
+	 * batch is split in dependency order: containing and referenced records first, and for removals the dependents
+	 * first.
+	 *
+	 * @param operationId identifier of the rejected head
+	 * @return identifiers of the replacement operations in replay order
+	 * @throws StoreValidationException when the head is unsafe to split or cannot be split without loss
+	 */
+	public synchronized List<String> splitRejected(String operationId) {
+		ensureOpen();
+		requireSafeHeadRewrite();
+		if (state == null || state.pending().isEmpty()) {
+			throw new StoreValidationException("No rejected operation exists");
+		}
+		PendingOperation head = state.pending().get(0);
+		if (!head.operationId().equals(operationId) || head.status() != PendingStatus.REJECTED
+				|| (head.batch() != null && !head.definitivelyRejected())) {
+			throw new StoreValidationException("Only a safely rejected edit can be split");
+		}
+		AppData before = head.before();
+		AppData target = head.draft();
+		RecordIndex oldIndex = RecordIndex.of(before);
+		RecordIndex newIndex = RecordIndex.of(target);
+		RecordDiff diff = RecordDiff.between(before, target);
+		java.util.Set<RecordKey> changed = new java.util.TreeSet<>(diff.created());
+		changed.addAll(diff.changed().keySet());
+		changed.addAll(diff.removed());
+		if (!RecordJson.same(RootSettings.snapshot(before), RootSettings.snapshot(target))) {
+			changed.add(RootSettings.key());
+		}
+		Map<String, java.util.Set<RecordKey>> byId = new HashMap<>();
+		for (RecordKey key : changed) {
+			byId.computeIfAbsent(key.id(), ignored -> new java.util.HashSet<>()).add(key);
+		}
+		Map<RecordKey, java.util.Set<RecordKey>> references = new HashMap<>();
+		for (RecordKey key : changed) {
+			java.util.Set<RecordKey> linked = new java.util.HashSet<>();
+			collectSplitReferences(RootSettings.isRoot(key) ? RootSettings.snapshot(before) : oldIndex.record(key),
+					byId, linked);
+			collectSplitReferences(RootSettings.isRoot(key) ? RootSettings.snapshot(target) : newIndex.record(key),
+					byId, linked);
+			linked.remove(key);
+			references.put(key, linked);
+		}
+		Map<RecordKey, java.util.Set<RecordKey>> groups = new TreeMap<>();
+		for (RecordKey key : changed) {
+			RecordKey group = key;
+			for (RecordIndex index : List.of(oldIndex, newIndex)) {
+				RecordKey parent = index.parentOf(key);
+				while (parent != null) {
+					if (changed.contains(parent) && parent.compareTo(group) < 0) {
+						group = parent;
+					}
+					parent = index.parentOf(parent);
+				}
+			}
+			groups.computeIfAbsent(group, ignored -> new java.util.TreeSet<>()).add(key);
+		}
+		// Merge transitively related groups, including cases where lexical ordering differs from the tree.
+		boolean merged;
+		do {
+			merged = false;
+			List<java.util.Set<RecordKey>> values = new ArrayList<>(groups.values());
+			outer: for (int i = 0; i < values.size(); i++) {
+				for (int j = i + 1; j < values.size(); j++) {
+					if (relatedGroups(values.get(i), values.get(j), oldIndex, newIndex, references)) {
+						values.get(i).addAll(values.get(j));
+						groups.values().remove(values.get(j));
+						merged = true;
+						break outer;
+					}
+				}
+			}
+		} while (merged);
+
+		List<PendingOperation> replacements = new ArrayList<>();
+		AppData chunkBefore = before;
+		AppData projected = before;
+		int groupIndex = 0;
+		List<java.util.Set<RecordKey>> units = new ArrayList<>();
+		for (java.util.Set<RecordKey> group : groups.values()) {
+			if (group.size() > 1 && !splitFits(projected, projectSplit(projected, target, group, newIndex))) {
+				dependencyOrder(group, oldIndex, newIndex, references).forEach(key -> units.add(java.util.Set.of(key)));
+			} else {
+				units.add(group);
+			}
+		}
+		for (java.util.Set<RecordKey> group : units) {
+			AppData candidate = projectSplit(projected, target, group, newIndex);
+			boolean lastGroup = ++groupIndex == units.size();
+			boolean forceSplit = lastGroup && replacements.isEmpty()
+					&& !changedKeys(chunkBefore, projected).isEmpty();
+			if (forceSplit || !splitFits(chunkBefore, candidate)) {
+				if (changedKeys(chunkBefore, projected).isEmpty()) {
+					throw new StoreValidationException("A record or dependent group exceeds the batch limits");
+				}
+				replacements.add(splitOperation(chunkBefore, projected, head.reviewBase(), lineage(List.of(head))));
+				chunkBefore = projected;
+				if (!splitFits(chunkBefore, candidate)) {
+					throw new StoreValidationException("A record or dependent group exceeds the batch limits");
+				}
+			}
+			projected = candidate;
+		}
+		if (!changedKeys(projected, target).isEmpty() || !sameParents(projected, target)) {
+			throw new StoreValidationException("This edit cannot be split without changing its records");
+		}
+		if (!changedKeys(chunkBefore, projected).isEmpty()) {
+			replacements.add(splitOperation(chunkBefore, target, head.reviewBase(), lineage(List.of(head))));
+		}
+		if (replacements.size() < 2) {
+			throw new StoreValidationException("This rejected edit cannot be split into smaller batches");
+		}
+		archivePending(operationId);
+		List<PendingOperation> pending = new ArrayList<>(replacements);
+		pending.addAll(state.pending().subList(1, state.pending().size()));
+		commitState(new DisconnectedStateFile.State(state.base(), state.records(), state.cursor(), state.draft(),
+				state.revision(), state.confirmedAt(), state.acceptedReceipts(), state.acceptedChanges(), pending));
+		return replacements.stream().map(PendingOperation::operationId).toList();
+	}
+
+	/**
+	 * Orders the records of a dependent group that is too large for one batch so that every prefix is a valid
+	 * document: containing and referenced records are submitted before the records that depend on them, and for
+	 * removals the dependents are removed before the records they depend on.
+	 *
+	 * @param group changed records that form one dependent group
+	 * @param oldIndex index before the edit
+	 * @param newIndex index after the edit
+	 * @param references explicit links from each changed record to other changed records
+	 * @return the records in submission order
+	 * @throws StoreValidationException when the dependencies are circular
+	 */
+	private static List<RecordKey> dependencyOrder(java.util.Set<RecordKey> group, RecordIndex oldIndex,
+			RecordIndex newIndex, Map<RecordKey, java.util.Set<RecordKey>> references) {
+		Map<RecordKey, java.util.Set<RecordKey>> before = new TreeMap<>();
+		for (RecordKey key : group) {
+			before.put(key, new java.util.TreeSet<>());
+		}
+		for (RecordKey key : group) {
+			boolean removed = !RootSettings.isRoot(key) && newIndex.record(key) == null;
+			RecordKey parent = removed ? oldIndex.parentOf(key) : newIndex.parentOf(key);
+			if (parent != null && group.contains(parent)) {
+				if (removed) {
+					before.get(parent).add(key);
+				} else {
+					before.get(key).add(parent);
+				}
+			}
+			for (RecordKey linked : references.getOrDefault(key, java.util.Set.of())) {
+				if (!group.contains(linked) || isAncestor(linked, key, oldIndex, newIndex)
+						|| isAncestor(key, linked, oldIndex, newIndex)) {
+					continue;
+				}
+				boolean linkedRemoved = !RootSettings.isRoot(linked) && newIndex.record(linked) == null;
+				if (linkedRemoved) {
+					before.get(linked).add(key);
+				} else if (!removed) {
+					before.get(key).add(linked);
+				}
+			}
+		}
+		List<RecordKey> ordered = new ArrayList<>();
+		java.util.Set<RecordKey> remaining = new java.util.TreeSet<>(group);
+		while (!remaining.isEmpty()) {
+			RecordKey next = null;
+			for (RecordKey candidate : remaining) {
+				if (before.get(candidate).stream().noneMatch(remaining::contains)) {
+					next = candidate;
+					break;
+				}
+			}
+			if (next == null) {
+				throw new StoreValidationException("This edit has circular dependencies that cannot be split safely");
+			}
+			remaining.remove(next);
+			ordered.add(next);
+		}
+		return ordered;
+	}
+
+	/**
+	 * Reports whether one record contains another in either document, in which case containment decides order.
+	 *
+	 * @param ancestor candidate containing record
+	 * @param descendant candidate contained record
+	 * @param oldIndex index before the edit
+	 * @param newIndex index after the edit
+	 * @return true when the ancestor contains the descendant before or after the edit
+	 */
+	private static boolean isAncestor(RecordKey ancestor, RecordKey descendant, RecordIndex oldIndex,
+			RecordIndex newIndex) {
+		for (RecordIndex index : java.util.Arrays.asList(oldIndex, newIndex)) {
+			if (index == null) {
+				continue;
+			}
+			RecordKey parent = index.parentOf(descendant);
+			while (parent != null) {
+				if (parent.equals(ancestor)) {
+					return true;
+				}
+				parent = index.parentOf(parent);
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Archives the complete current queue before superseding any work.
+	 *
+	 * @param operationId safe operation identifier used as archive label
+	 */
+	private void archivePending(String operationId) {
+		try {
+			stateFile.archive(operationId + "-" + UUID.randomUUID(), state.pending());
+		} catch (IOException failure) {
+			throw new StorePersistenceException("Cannot archive the pending operations", failure);
+		}
+	}
+
+	/**
+	 * Checks whether two sets contain related records in either document.
+	 *
+	 * @param first first group
+	 * @param second second group
+	 * @param oldIndex index before the edit
+	 * @param newIndex index after the edit
+	 * @param references explicit links between changed records
+	 * @return true when the groups must remain together
+	 */
+	private static boolean relatedGroups(java.util.Set<RecordKey> first, java.util.Set<RecordKey> second,
+			RecordIndex oldIndex, RecordIndex newIndex, Map<RecordKey, java.util.Set<RecordKey>> references) {
+		for (RecordKey key : first) {
+			if (references.get(key).stream().anyMatch(second::contains)) {
+				return true;
+			}
+			for (RecordIndex index : List.of(oldIndex, newIndex)) {
+				RecordKey parent = index.parentOf(key);
+				while (parent != null) {
+					if (second.contains(parent)) {
+						return true;
+					}
+					parent = index.parentOf(parent);
+				}
+			}
+		}
+		for (RecordKey key : second) {
+			if (references.get(key).stream().anyMatch(first::contains)) {
+				return true;
+			}
+			for (RecordIndex index : List.of(oldIndex, newIndex)) {
+				RecordKey parent = index.parentOf(key);
+				while (parent != null) {
+					if (first.contains(parent)) {
+						return true;
+					}
+					parent = index.parentOf(parent);
+				}
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Finds textual record IDs anywhere in a record snapshot, conservatively treating each as a dependency.
+	 *
+	 * @param value snapshot subtree
+	 * @param byId changed keys indexed by ID
+	 * @param result receives referenced keys
+	 */
+	private static void collectSplitReferences(JsonNode value, Map<String, java.util.Set<RecordKey>> byId,
+			java.util.Set<RecordKey> result) {
+		if (value == null) {
+			return;
+		}
+		if (value.isTextual()) {
+			result.addAll(byId.getOrDefault(value.textValue(), java.util.Set.of()));
+		} else if (value.isContainerNode()) {
+			value.elements().forEachRemaining(child -> collectSplitReferences(child, byId, result));
+		}
+	}
+
+	/**
+	 * Projects one dependent group into a detached intermediate document.
+	 *
+	 * @param source preceding intermediate document
+	 * @param target original edited document
+	 * @param group record keys to apply together
+	 * @param targetIndex indexed target
+	 * @return intermediate document
+	 */
+	private AppData projectSplit(AppData source, AppData target, java.util.Set<RecordKey> group,
+			RecordIndex targetIndex) {
+		AppData result = FullDocumentSnapshot.detach(source);
+		java.util.Set<RecordKey> removed = new java.util.HashSet<>();
+		List<RecordVersionStore.RecordHistory> histories = new ArrayList<>();
+		for (RecordKey key : group) {
+			if (RootSettings.isRoot(key)) {
+				RootSettings.apply(result, RootSettings.snapshot(target));
+			} else if (targetIndex.record(key) == null) {
+				removed.add(key);
+			} else {
+				histories.add(new RecordVersionStore.RecordHistory(key, targetIndex.parentOf(key),
+						targetIndex.parentFieldOf(key), List.of(new RecordVersionStore.RecordVersion(1, 0,
+								Instant.EPOCH, targetIndex.record(key)))));
+			}
+		}
+		bridge.remove(result, removed);
+		bridge.apply(result, histories, true);
+		java.util.Set<RecordKey> actual = changedKeys(source, result);
+		// Attaching a child also updates the record that contains it, so containing records may change as well.
+		actual.removeIf(key -> !group.contains(key)
+				&& group.stream().anyMatch(member -> isAncestor(key, member, null, targetIndex)));
+		if (!actual.equals(group)) {
+			throw new StoreValidationException("This edit has dependencies that cannot be split safely");
+		}
+		return result;
+	}
+
+	/**
+	 * Returns record and root-setting differences between two intermediate documents.
+	 *
+	 * @param before preceding document
+	 * @param after subsequent document
+	 * @return changed keys
+	 */
+	private static java.util.Set<RecordKey> changedKeys(AppData before, AppData after) {
+		RecordDiff diff = RecordDiff.between(before, after);
+		java.util.Set<RecordKey> keys = new java.util.TreeSet<>(diff.created());
+		keys.addAll(diff.changed().keySet());
+		keys.addAll(diff.removed());
+		if (!RecordJson.same(RootSettings.snapshot(before), RootSettings.snapshot(after))) {
+			keys.add(RootSettings.key());
+		}
+		return keys;
+	}
+
+	/**
+	 * Checks that projection retained every record's containing relationship.
+	 *
+	 * @param first projected document
+	 * @param second original draft
+	 * @return true when all parent keys and fields match
+	 */
+	private static boolean sameParents(AppData first, AppData second) {
+		RecordIndex left = RecordIndex.of(first);
+		RecordIndex right = RecordIndex.of(second);
+		if (!left.records().keySet().equals(right.records().keySet())) {
+			return false;
+		}
+		for (RecordKey key : left.records().keySet()) {
+			if (!Objects.equals(left.parentOf(key), right.parentOf(key))
+					|| !Objects.equals(left.parentFieldOf(key), right.parentFieldOf(key))) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * Tests the same count and byte limits used by replay for a projected chunk.
+	 *
+	 * @param before chunk base
+	 * @param after chunk draft
+	 * @return whether the chunk fits
+	 */
+	private boolean splitFits(AppData before, AppData after) {
+		try {
+			Map<RecordKey, IncidentService.VersionedRecord> known = indexRecords(state.records());
+			// Records created by an earlier chunk are on the host by the time a later chunk replays.
+			RecordIndex earlier = RecordIndex.of(before);
+			for (RecordKey key : earlier.records().keySet()) {
+				known.putIfAbsent(key, new IncidentService.VersionedRecord(key, 1, state.cursor(), Instant.EPOCH,
+						earlier.record(key), earlier.parentOf(key), earlier.parentFieldOf(key)));
+			}
+			List<IncidentService.RecordSubmission> edits = submissions(new Base(before, known, state.cursor()),
+					after, RecordDiff.between(before, after));
+			batch(state.revision(), edits);
+			ObjectNode request = WIRE_MAPPER.createObjectNode();
+			request.put("operationId", "offline-" + "0".repeat(36));
+			ArrayNode records = request.putArray("records");
+			edits.forEach(edit -> records.add(WIRE_MAPPER.valueToTree(edit)));
+			return request.toString().getBytes(StandardCharsets.UTF_8).length <= HostProtocol.MAX_REQUEST_BYTES;
+		} catch (StoreValidationException failure) {
+			return false;
+		}
+	}
+
+	/**
+	 * Creates one unmaterialized replacement while retaining the operator's original conflict base.
+	 *
+	 * @param before preceding document
+	 * @param after projected document
+	 * @param reviewBase original observed document
+	 * @param lineage identifiers of the operations the replacement carries forward
+	 * @return new pending operation
+	 */
+	private static PendingOperation splitOperation(AppData before, AppData after, AppData reviewBase,
+			List<String> lineage) {
+		return new PendingOperation("offline-" + UUID.randomUUID(), before, after, null,
+				PendingStatus.PENDING, List.of(), null, reviewBase).derivedFrom(lineage);
+	}
+
+	/**
+	 * Lists the operations that a replacement carries forward, so recovered work keeps its attribution.
+	 *
+	 * @param replaced operations being replaced
+	 * @return identifiers of the replaced operations and of the operations they in turn replaced, without repeats
+	 */
+	private static List<String> lineage(List<PendingOperation> replaced) {
+		java.util.LinkedHashSet<String> ids = new java.util.LinkedHashSet<>();
+		for (PendingOperation operation : replaced) {
+			ids.addAll(operation.derivedFrom());
+			ids.add(operation.operationId());
+		}
+		return List.copyOf(ids);
+	}
+
+	/**
 	 * Resolves the head conflict against a freshly read host state and preserves dependent local edits.
+	 * The original queue is archived before any local values are superseded.
 	 * Each recorded conflict must have an explicit choice. If a reviewed field has changed since the conflict,
 	 * or another locally edited field now conflicts, resolution fails without changing the journal.
 	 * This method performs blocking host I/O and must not run on the Swing event thread.
@@ -1187,6 +1867,7 @@ public final class RemoteIncidentStore implements IncidentStore {
 	private void resolvePending(String operationId, Map<ConflictField, ConflictChoice> choices,
 			boolean requireConfirmation) {
 		ensureOpen();
+		requireSafeHeadRewrite();
 		Objects.requireNonNull(choices, "choices");
 		if (state == null || state.pending().isEmpty()) {
 			throw new StoreValidationException("No conflicting operation exists");
@@ -1283,7 +1964,8 @@ public final class RemoteIncidentStore implements IncidentStore {
 		AppData draft = applyLocal(base, resolved);
 		List<PendingOperation> pending = new ArrayList<>();
 		pending.add(new PendingOperation("offline-" + UUID.randomUUID(), base, draft, null,
-				requireConfirmation ? PendingStatus.REVIEW_REQUIRED : PendingStatus.PENDING, List.of(), null));
+				requireConfirmation ? PendingStatus.REVIEW_REQUIRED : PendingStatus.PENDING, List.of(), null)
+				.derivedFrom(lineage(List.of(head))));
 		Map<RecordKey, IncidentService.VersionedRecord> working = new HashMap<>(remote);
 		updateWorkingRecords(working, resolved, read.cursor());
 		for (int index = 1; index < state.pending().size(); index++) {
@@ -1296,12 +1978,14 @@ public final class RemoteIncidentStore implements IncidentStore {
 					read.cursor()), later.draft(), diff);
 			AppData next = applyLocal(draft, edits);
 			pending.add(new PendingOperation(later.operationId(), draft, next, null, PendingStatus.PENDING,
-					List.of(), null, later.reviewBase()));
+					List.of(), null, later.reviewBase()).derivedFrom(later.derivedFrom()));
 			updateWorkingRecords(working, edits, read.cursor());
 			draft = next;
 		}
+		archivePending(operationId);
 		commitState(new DisconnectedStateFile.State(base, read.records(), read.cursor(), draft,
-				new RevisionToken("local/" + UUID.randomUUID()), Instant.now(), state.acceptedReceipts(), pending));
+				new RevisionToken("local/" + UUID.randomUUID()), Instant.now(), state.acceptedReceipts(),
+				state.acceptedChanges(), pending));
 	}
 
 	/**
@@ -1392,10 +2076,20 @@ public final class RemoteIncidentStore implements IncidentStore {
 		}
 		List<PendingOperation> pending = new ArrayList<>(state.pending());
 		RevisionToken revision = new RevisionToken("local/" + UUID.randomUUID());
-		pending.add(new PendingOperation("offline-" + UUID.randomUUID(), before, data, null,
+		String operationId = "offline-" + UUID.randomUUID();
+		if (hasUnreviewedPending()) {
+			List<String> blocked = new ArrayList<>(cutoff.blocked());
+			blocked.add(operationId);
+			DisconnectedStateFile.Cutoff next = new DisconnectedStateFile.Cutoff(cutoff.reason(), blocked,
+					cutoff.reviewed());
+			stateFile.saveCutoff(next);
+			cutoff = next;
+		}
+		pending.add(new PendingOperation(operationId, before, data, null,
 				PendingStatus.PENDING, List.of(), null));
 		commitState(new DisconnectedStateFile.State(state.base(), state.records(), state.cursor(),
-				FullDocumentSnapshot.detach(data), revision, state.confirmedAt(), state.acceptedReceipts(), pending));
+				FullDocumentSnapshot.detach(data), revision, state.confirmedAt(), state.acceptedReceipts(),
+				state.acceptedChanges(), pending));
 		synchronized (cacheLock) {
 			latestSavedRevision = revision;
 			cacheBase(revision, new Base(FullDocumentSnapshot.detach(data), indexRecords(state.records()),
@@ -1443,7 +2137,7 @@ public final class RemoteIncidentStore implements IncidentStore {
 		List<PendingOperation> pending = new ArrayList<>(state.pending());
 		pending.set(0, operation);
 		commitState(new DisconnectedStateFile.State(state.base(), state.records(), state.cursor(), state.draft(),
-				state.revision(), state.confirmedAt(), state.acceptedReceipts(), pending));
+				state.revision(), state.confirmedAt(), state.acceptedReceipts(), state.acceptedChanges(), pending));
 	}
 
 	/**
@@ -1452,15 +2146,17 @@ public final class RemoteIncidentStore implements IncidentStore {
 	 * @param operation acknowledged edit
 	 * @param records accepted record versions
 	 * @param cursor receipt cursor
-	 * @param confirmed whether the host acknowledged this operation
+	 * @param receivedAt host receipt time, or null when no host submission was necessary
 	 */
 	private void removeAcknowledged(PendingOperation operation, List<IncidentService.VersionedRecord> records,
-			long cursor, boolean confirmed) {
+			long cursor, Instant receivedAt) {
 		List<PendingOperation> pending = new ArrayList<>(state.pending());
 		pending.remove(0);
+		Instant confirmedAt = receivedAt != null ? Instant.now() : state.confirmedAt();
 		commitState(new DisconnectedStateFile.State(operation.draft(), records, cursor, state.draft(),
-				state.revision(), confirmed ? Instant.now() : state.confirmedAt(),
-				state.acceptedReceipts() + (confirmed ? 1 : 0), pending));
+				state.revision(), confirmedAt, state.acceptedReceipts() + (receivedAt != null ? 1 : 0),
+				receivedAt != null ? state.acceptedChanges().withReceipt(operation, receivedAt) : state.acceptedChanges(),
+				pending));
 	}
 
 	/**

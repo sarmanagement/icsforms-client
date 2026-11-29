@@ -749,9 +749,13 @@ public final class DeviceRegistry {
 		java.util.LinkedHashSet<String> ids = new java.util.LinkedHashSet<>();
 		try {
 			for (com.fasterxml.jackson.databind.JsonNode entry : MAPPER.readTree(outboxJson)) {
-				String id = entry.path("operationId").asText("");
-				if (!id.isBlank() && ids.size() < MAX_RECOVERED_OPERATIONS) {
-					ids.add(id);
+				List<String> listed = new ArrayList<>();
+				listed.add(entry.path("operationId").asText(""));
+				entry.path("derivedFrom").forEach(derived -> listed.add(derived.asText("")));
+				for (String id : listed) {
+					if (!id.isBlank() && ids.size() < MAX_RECOVERED_OPERATIONS) {
+						ids.add(id);
+					}
 				}
 			}
 		} catch (IOException exception) {

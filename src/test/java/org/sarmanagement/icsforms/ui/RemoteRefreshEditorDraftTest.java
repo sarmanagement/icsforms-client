@@ -172,6 +172,63 @@ class RemoteRefreshEditorDraftTest {
 	}
 
 	@Test
+	void openRolePanelNeverDefersRefreshAndFollowsTheReplacedDocument() throws Exception {
+		scenario((frame, controller, remote, host) -> {
+			AtomicReference<javax.swing.JFrame> window = new AtomicReference<>();
+			SwingUtilities.invokeAndWait(() -> window.set(RolePanelWindows.openSafety(frame, controller, ignored -> {
+			})));
+			try {
+				var before = controller.getData();
+				changeRemotely(remote, host);
+
+				assertEquals(AppController.RemoteRefreshOutcome.REFRESHED, controller.refreshFromRemote());
+				SwingUtilities.invokeAndWait(() -> { });
+
+				assertTrue(controller.getData() != before);
+				assertEquals(IapPhase.DURING_OP, controller.getData().getIapPhase());
+				assertTrue(onEdt(() -> RolePanelWindows.openSafety(frame, controller, ignored -> {
+				}) == window.get()), "the open window is reused, not duplicated");
+				assertEquals(1, UiSupport.outstandingIncidentWindows(frame, controller.getData()).size());
+			} finally {
+				SwingUtilities.invokeAndWait(() -> window.get().dispose());
+			}
+		});
+	}
+
+	@Test
+	void openActivityLogWindowFollowsRefreshAndDefersOnlyForTypedInput() throws Exception {
+		scenario((frame, controller, remote, host) -> {
+			var log = new org.sarmanagement.icsforms.model.Ics214Form();
+			log.setName("Original");
+			SwingUtilities.invokeAndWait(() -> {
+				controller.getData().getActivityLogs().add(log);
+				controller.markDirty();
+			});
+			controller.save();
+			AtomicReference<javax.swing.JFrame> window = new AtomicReference<>();
+			SwingUtilities.invokeAndWait(() -> window.set(
+					Ics214Panel.openInNewWindow(controller, log, controller.getData(), () -> { })));
+			try {
+				changeRemotely(remote, host);
+				assertEquals(AppController.RemoteRefreshOutcome.REFRESHED, controller.refreshFromRemote());
+				SwingUtilities.invokeAndWait(() -> { });
+				assertEquals(1, UiSupport.outstandingIncidentWindows(frame, controller.getData()).size());
+				assertTrue(window.get().isDisplayable());
+
+				var typed = onEdt(() -> descendants(window.get(), javax.swing.JTextField.class).stream()
+						.filter(JTextComponent::isEditable).findFirst().orElseThrow());
+				SwingUtilities.invokeAndWait(() -> typed.setText("typing in progress"));
+				var snapshot = remote.loadSnapshot(host.incident());
+				snapshot.data().setIapPhase(IapPhase.INITIAL_RESPONSE);
+				remote.save(host.incident(), snapshot.data(), snapshot.revision());
+				assertEquals(AppController.RemoteRefreshOutcome.DRAFT_PRESERVED, controller.refreshFromRemote());
+			} finally {
+				SwingUtilities.invokeAndWait(() -> window.get().dispose());
+			}
+		});
+	}
+
+	@Test
 	void keptDraftIsNeverSavedOverTheRemoteChange() throws Exception {
 		scenario((frame, controller, remote, host) -> {
 			JTextComponent text = onEdt(() -> firstEditableText(frame));

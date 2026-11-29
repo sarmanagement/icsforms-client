@@ -116,7 +116,7 @@ public final class HostSession implements AutoCloseable {
 		try {
 			return new HostStorage(Path.of(descriptor.location()), config.clock());
 		} catch (HostStorageException failure) {
-			LOGGER.log(Level.WARNING, "Host storage unavailable: {0}", failure.getMessage());
+			LOGGER.log(Level.WARNING, "Host storage unavailable: " + failure.getMessage(), failure);
 			return null;
 		}
 	}
@@ -514,6 +514,35 @@ public final class HostSession implements AutoCloseable {
 	}
 
 	/**
+	 * Returns the lowest client version this host accepts.
+	 *
+	 * @return the configured minimum client version
+	 */
+	public String minimumClientVersion() {
+		return config.minimumClientVersion();
+	}
+
+	/**
+	 * Returns the host's authoritative change cursor, independent of any window's loaded view.
+	 *
+	 * @return the current cursor, or -1 while the host is not running
+	 */
+	public long hostCursor() {
+		HostContext current = context;
+		return current == null ? -1 : current.service.changesSince(current.incident, 0).cursor();
+	}
+
+	/**
+	 * Lists what each device last reported about its own state since the host started.
+	 *
+	 * @return reports and poll heartbeats; empty while the host is not running
+	 */
+	public List<ClientStateRegistry.Entry> clientStates() {
+		HostContext current = context;
+		return current == null ? List.of() : current.clientStates.all();
+	}
+
+	/**
 	 * Lists admitted devices through the administrator path.
 	 *
 	 * @return devices
@@ -555,9 +584,17 @@ public final class HostSession implements AutoCloseable {
 	 *
 	 * @param deviceId device to revoke
 	 * @throws HostClientException when the host rejects the request
+	 * @throws IllegalStateException when the host accepted the request but the device is not listed as revoked
 	 */
 	public void revoke(String deviceId) {
-		requireAdmin().revoke(deviceId);
+		HostClient adminClient = requireAdmin();
+		adminClient.revoke(deviceId);
+		boolean revoked = adminClient.listDevices().stream()
+				.anyMatch(device -> device.deviceId().equals(deviceId) && device.state() == CredentialState.REVOKED);
+		LOGGER.log(Level.INFO, "Revoke of device {0}: {1}", new Object[] {deviceId, revoked ? "recorded" : "NOT recorded"});
+		if (!revoked) {
+			throw new IllegalStateException("The host accepted the revocation but the device is still listed as active.");
+		}
 	}
 
 	/**

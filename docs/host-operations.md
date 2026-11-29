@@ -64,9 +64,13 @@ not require internet access.
    out of band.
 2. The device operator pairs the workstation. Confirm the new device appears
    in the host's paired-device list before treating it as admitted.
-3. If a device is lost or compromised, select it and choose **Revoke selected
-   device**. The host rejects that identity immediately and after restart.
-   Never attempt to make a revoked key valid again.
+3. If a device is demobilised, lost or compromised, select it and choose
+   **Revoke / demobilise selected device**. This immediately and persistently
+   revokes its credential, not other devices or the incident. Ask the device
+   operator to export its outbox via **Review outbox…** before release, and
+   retain the device's private cache until its work has been reconciled. The
+   host cannot see or export work that remains offline on the device. Never
+   attempt to make a revoked key valid again.
 
 ## Re-authorization
 
@@ -86,9 +90,23 @@ not replayed. Keep the client open until it reports the decision.
   new identity; replay occurs only after approval. Accepted record provenance
   identifies both the submitting device and the revoked device on which the
   work was queued.
+- Before requesting repair and again before approved replay, the client exports
+  any pending work to a uniquely named owner-only `.cutoff-` file beside the
+  journal in its actual protected cache location, including a fallback cache.
+  The files remain after replay and contain incident data; protect them,
+  transfer them only through trusted channels and manage deletion explicitly.
+  They share the journal's storage and are not an independent backup: export
+  another copy via **Review outbox…** before releasing or clearing the device.
+  If a protected export cannot be written, repair or replay stops and the outbox
+  stays on the device. Resolve the storage problem and retry. A failed replay
+  after approval may require a new invitation and approval.
 - A denial does not delete the client's outbox. The operator can export it from
   **Review outbox…** for recovery. Resolve the cause and submit a new request
   only after the pending request has been decided.
+- When a client detects expiry or revocation with queued work, it offers an
+  outbox export. Cancelling the export leaves the work in its protected
+  journal. Edits saved while an approval is pending are held for manual
+  recovery rather than replayed as if the administrator had reviewed them.
 
 Accepted work from a repaired device carries both the replacement and revoked
 device IDs only for operations the administrator saw queued in the approved
@@ -129,6 +147,34 @@ about connected devices, reports the stopping state, drains in-flight
 operations and then closes both listeners. Do not terminate the process or
 remove host files during this drain.
 
+## Diagnostics
+
+**Sharing > Diagnostics...** (client and host) shows what this device believes:
+build, system and display time zone, connection state, loaded cursor and
+revision, the last remote-refresh result with the reason a newer host snapshot
+was held back (for example "uncommitted formatted text in tab ICS 204"),
+durability, outbox counts and the last error. **Copy** puts the text on the
+clipboard for a support message. The host window adds one entry per device with
+its last contact, reported cursor, how far it is behind the host and a STUCK
+flag for a device that is behind and deferring.
+Revoked devices are hidden by default (a count is shown); tick **Show revoked
+devices** to list them.
+
+A refresh is held back only by a modal unit-edit dialog (for example the T-card
+add/edit dialog) or by uncommitted typed input. Open role-panel windows and
+activity-log windows observe: they never delay a refresh and follow the
+refreshed data.
+
+Clients send a compact summary (`X-ICS-Client-State`) with each change poll and
+post a full report to `/v1/incidents/{id}/diagnostics` when the refresh result
+changes and about once a minute. Reports hold metadata only, never incident
+content; the host keeps the latest per device in memory and discards it on
+stop. Older clients simply show "no state reported yet".
+
+Both ends log refresh results that are not "unchanged", once per change, to the
+console and to a rolling file in `~/.icsforms/logs/icsforms-N.log` (2 MB, five
+files).
+
 ## Troubleshooting without exposing incident contents
 
 - **Host unreachable:** check host power, address, incident Wi-Fi and both
@@ -146,7 +192,10 @@ remove host files during this drain.
 - **Expired credential:** submit renewal and wait for an administrator
   decision; do not delete the outbox.
 - **Revoked credential:** ask the administrator for a new invitation and submit
-  a repair request; the old identity remains revoked.
+  a repair request; the old identity remains revoked. A device that is offline
+  cannot learn of the cutoff until it reconnects. An offline cache opened
+  without the original device session cannot request repair; export its outbox
+  for manual recovery and preserve the cache.
 - **Waiting or denied:** ask an available administrator to inspect the queue.
   A denial leaves the local outbox available for export; do not send its
   contents through an untrusted channel.

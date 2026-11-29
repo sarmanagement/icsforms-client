@@ -58,7 +58,9 @@ final class RecordDocumentBridge {
 			if (Modifier.isAbstract(recordType.getModifiers())) {
 				throw new StoreValidationException("Cannot create an abstract record type");
 			}
-			recordType.getDeclaredConstructor();
+			if (!recordType.isRecord()) {
+				recordType.getDeclaredConstructor();
+			}
 			Field identity = identityField(recordType);
 			Field relation = field(parentType, parentField);
 			if (identity == null || relation == null || !accepts(relation, recordType)) {
@@ -160,7 +162,7 @@ final class RecordDocumentBridge {
 				continue;
 			}
 			Object target = values.get(history.key());
-			if (target != null) {
+			if (target != null && !target.getClass().isRecord()) {
 				update(target, latest(history).content());
 			}
 		}
@@ -309,11 +311,20 @@ final class RecordDocumentBridge {
 			if (Modifier.isAbstract(type.getModifiers())) {
 				throw new StoreValidationException("Cannot create an abstract record type");
 			}
+			if (type.isRecord()) {
+				// Immutable records, such as check-in events, are rebuilt whole from their snapshot.
+				Object immutable = MAPPER.treeToValue(content, type);
+				if (!(immutable instanceof org.sarmanagement.icsforms.model.Identified identified)
+						|| !key.id().equals(identified.getId())) {
+					throw new StoreValidationException("Record snapshot does not match its identity");
+				}
+				return immutable;
+			}
 			Object value = type.getDeclaredConstructor().newInstance();
 			setIdentity(value, key.id());
 			update(value, content);
 			return value;
-		} catch (ReflectiveOperationException | RuntimeException exception) {
+		} catch (ReflectiveOperationException | RuntimeException | com.fasterxml.jackson.core.JsonProcessingException exception) {
 			throw new StoreValidationException("Cannot construct record: " + key, exception);
 		}
 	}

@@ -549,4 +549,47 @@ focused `ReauthorizationTest` covers approval, denial, same-key renewal,
 revoked-key rejection, identity attribution, request rate limiting and backup
 restore; `ReauthorizationFlowTest` and `HostReleaseExerciseTest` add the client
 flow and a multi-instance scenario. Neither replaces the multi-window, real
-disk-exhaustion and platform validation still outstanding.
+disk-exhaustion validation still outstanding.
+
+## Issue #72 — closing the disconnected-entry limits
+
+Status audited on `master` after PR #75. #61 (PR #71) and #62 are merged.
+The follow-up implementation is in progress; the entries below distinguish
+implemented coverage from outstanding acceptance.
+
+| # | Item | Status in this follow-up |
+|---|---|---|
+| 1 | Correct oversized rejected edits | Done. Rejected heads can be corrected and replaced, or split automatically into bounded edits; the original queue is archived first. Oversized dependent groups are split in dependency order (parents and referenced records first) and replay as a chain. Only a single oversized record or a circular reference inside an oversized group stays intact; those are corrected in the editors, exported, or discarded after the archive. |
+| 2 | Rejected-edit controls in the UI | Implemented and tested: retry, archive-before-discard (the queue is rechecked after editor drafts are saved) and split; ambiguous submissions remain protected. |
+| 3 | Persist the per-view "accepted" label | Implemented and validated. Receipt-backed attribution is persisted in the disconnected state file (`AcceptedChangesTest`, `DisconnectedStateFileTest`) and the labels survive a restart without marking other workspaces (`MainFrameSyncIndicatorsTest`). |
+| 4 | Degraded-storage notice in `HostSharingDialog` | Implemented and validated. The dialog shows and clears the loopback store's notice through refresh and stop (`HostSharingDialogTest`); real fallback and notice creation are covered by `RemoteIncidentStoreRejectionTest`, `CutoffExportFallbackTest` and the platform matrix. |
+| 5 | Real-process acceptance tests | Implemented and validated in the headless and displayed lanes (`ChildJvmOfflineAcceptanceTest`). Killed-client restart covers dependent edits, clues, activity logs, T-cards, ICS planning data and a lost response. Two killed clients editing the same clue field also keep the conflict across restart, and choosing the local value after restart updates the host. |
+| 6 | Automated platform verification | Done for hosted runners. All eight cases pass (run 46153305646); physical media remain a manual check. |
+| 7 | Duplicate review end to end | Implemented and validated. Two clients enter the same clue offline, both replay, review flags the pair, and confirmation strikes one out with provenance while both records are retained (`ConnectedWorkflowAcceptanceTest`, and across killed child JVMs in `ChildJvmOfflineAcceptanceTest`). |
+| 8 | T-card merge end to end | Done. Links are repointed (SAR task resources, debriefing supervisor, ICS 214, canine vet personnel, ICS 215 worksheets); the surviving card records a `MergedCard` entry (id, name, who, when); B-only check-in/out events get fresh ids so they survive removal of B on the host. `RecordDocumentBridge` now accepts Java-record children, and `RecordJson` compares epoch seconds and ISO text as the same instant. A two-client offline merge acceptance test covers propagation. Model-only pilot, operator and handler ids are not repointed because nothing sets them. |
+| 9 | Demobilisation credential cutoff | In progress. Revocation retains an owner-only outbox export at the journal location before repair and again before replay; edits saved while an approval is pending are held for manual recovery. Done: operations replacing recovered work (conflict resolution, rejected-edit replacement, splitting) carry `derivedFrom` lineage to the host, which records the revoked `originalDeviceId` only when it saw those operations queued on the revoked identity (forged lineage is ignored); a repair request re-made after an interrupted approval lists lineage identifiers in its outbox, so work replaced since the first request keeps its attribution. When a replacement merges recovered and new edits, all of it carries the original identity. |
+
+### Platform verification results (item 6)
+
+The cases are run by an opt-in workflow on GitHub-hosted runners using disk
+images (not physical drives). Record each case with date, runner image,
+filesystem, whether the journal was created owner-only or failed over (with the
+notice shown), and whether offline edits survived a restart. Open a bug for any
+failure instead of expanding #72.
+Disk images approximate removable drives; physical devices and the Linux
+kernel NTFS driver where unavailable remain manual checks.
+The first runs found and fixed three defects: host storage could not be
+secured on Windows (it now uses an owner-only ACL), and two workflow script
+issues. Linux `vfat` rejects `gmask`; the restrictive FAT case instead uses supported
+`uid`, `gid`, `dmask` and `fmask` options and checks permission read-back.
+
+| Case | Result | Run and date |
+|---|---|---|
+| Windows, NTFS (owner-only ACL, inherited entries removed) | Pass: owner-only; offline edit survived reopening (windows-2025, NTFS) | [run 46153305646](https://github.com/sarmanagement/icsforms-client/actions/runs/46153305646), 2026-11-28 |
+| Windows, FAT32/exFAT removable drive as cache location (failover to per-user location) | Pass: notified fallback; offline edit survived reopening (exFAT image, `R:`) | [run 46153305646](https://github.com/sarmanagement/icsforms-client/actions/runs/46153305646), 2026-11-28 |
+| macOS, APFS (owner-only modes) | Pass: owner-only; offline edit survived reopening (macOS 26, arm64) | [run 46153305646](https://github.com/sarmanagement/icsforms-client/actions/runs/46153305646), 2026-11-28 |
+| macOS, FAT32/exFAT volume (failover) | Pass: notified fallback; offline edit survived reopening (exFAT RAM disk) | [run 46153305646](https://github.com/sarmanagement/icsforms-client/actions/runs/46153305646), 2026-11-28 |
+| Linux, FAT32/exFAT mount with default `umask`/`fmask` (read-back detects ignored `chmod`, fails over) | Pass: notified fallback; offline edit survived reopening (vfat) | [run 46153305646](https://github.com/sarmanagement/icsforms-client/actions/runs/46153305646), 2026-11-28 |
+| Linux, FAT32/exFAT mount with explicit `uid`/`gmask` that yields owner-only modes | Pass: notified fallback (vfat reports `rwx------` after `chmod 0600`, still treated as unsecured); offline edit survived reopening | [run 46153305646](https://github.com/sarmanagement/icsforms-client/actions/runs/46153305646), 2026-11-28 |
+| Linux, NTFS via ntfs-3g or the kernel driver | Pass: notified fallback (ntfs-3g without a user mapping ignores `chmod`); offline edit survived reopening | [run 46153305646](https://github.com/sarmanagement/icsforms-client/actions/runs/46153305646), 2026-11-28 |
+| Linux, network mount (NFS/SMB) | Pass: owner-only; offline edit survived reopening (NFSv4 loopback; SMB not covered) | [run 46153305646](https://github.com/sarmanagement/icsforms-client/actions/runs/46153305646), 2026-11-28 |

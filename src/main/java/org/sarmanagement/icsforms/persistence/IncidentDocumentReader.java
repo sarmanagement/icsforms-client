@@ -597,12 +597,7 @@ final class IncidentDocumentReader {
 				.toList().toString();
 		String message = "Incident read path=" + safe(path.toString()) + " schema=" + schema + " outcome=" + outcome
 				+ " count=" + problems.size() + " first=" + first;
-		if ("rejected".equals(outcome) || "stored-warning".equals(outcome) || "import-failed".equals(outcome)
-				|| problems.stream().anyMatch(problem -> problem.severity() == Severity.WARNING)) {
-			LOGGER.warning(message);
-		} else {
-			LOGGER.info(message);
-		}
+		LOGGER.info(message);
 	}
 
 	/**

@@ -82,6 +82,24 @@ class HostSessionTest {
 	}
 
 	@Test
+	void hostKeepsWhatADeviceReportsAboutItself() {
+		try (HostFixture fixture = new HostFixture(directory)) {
+			fixture.start();
+			DeviceCredential device = fixture.pair("Toughbook");
+			HostClient client = fixture.client(device);
+			client.setClientState(() -> "outcome=DRAFT_PRESERVED;cursor=7");
+			client.changesSince(fixture.incident.value(), 0);
+			client.reportState(fixture.incident.value(), "{\"build\":\"9\",\"refreshOutcome\":\"DRAFT_PRESERVED\","
+					+ "\"refreshReason\":\"a table cell being edited\",\"future\":1}");
+
+			ClientStateRegistry.Entry entry = fixture.session.clientStates().get(0);
+			assertEquals("DRAFT_PRESERVED", entry.heartbeatOutcome());
+			assertEquals(7, entry.heartbeatCursor());
+			assertEquals("a table cell being edited", entry.report().refreshReason());
+		}
+	}
+
+	@Test
 	void preparedStopRejectsRequestsAndCanResumeAfterFailedSwitch() {
 		try (HostFixture fixture = new HostFixture(directory)) {
 			fixture.start();

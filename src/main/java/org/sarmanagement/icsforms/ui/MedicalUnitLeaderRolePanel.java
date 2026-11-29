@@ -38,7 +38,7 @@ public class MedicalUnitLeaderRolePanel extends JPanel {
 	private final UiRefreshState refreshState = new UiRefreshState();
 	private boolean refreshingWorklist;
 	private final Consumer<WorkspaceDestination> navigator;
-	private final AppController.IncidentBinding binding;
+	private volatile AppController.IncidentBinding binding;
 	private final DefaultListModel<String> workModel = new DefaultListModel<>();
 	private final JList<String> worklist = new JList<>(workModel);
 	private final JCheckBox showAll = new JCheckBox("Show all incident items");
@@ -90,6 +90,9 @@ public class MedicalUnitLeaderRolePanel extends JPanel {
 		});
 		refreshFromModel();
 		subscription = controller.addIncidentChangeListener(change -> {
+			if (controller.isCurrent(change.binding())) {
+				binding = change.binding();
+			}
 			refreshFromModel();
 		});
 	}

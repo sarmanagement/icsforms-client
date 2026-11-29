@@ -63,6 +63,12 @@ final class UiSupport {
 	private static final String FORM_SPACER_PROPERTY = "uiSupport.formSpacer";
 	private static ZoneId dateTimeDisplayZone = ZoneId.systemDefault();
 	private static final java.util.Map<Window, AppData> INCIDENT_WINDOWS = new java.util.WeakHashMap<>();
+	private static final java.util.Set<Window> OBSERVING_WINDOWS =
+			java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+	private static final java.util.Map<Window, java.util.function.BooleanSupplier> OBSERVING_DRAFT_PROBES =
+			new java.util.WeakHashMap<>();
+	private static final java.util.Map<Window, java.util.function.BiConsumer<AppData, AppData>> WINDOW_REBINDERS =
+			new java.util.WeakHashMap<>();
 	private static final java.util.Map<Window, Boolean> INCIDENT_WINDOW_BLOCKING = new java.util.WeakHashMap<>();
 	private static final java.util.Map<Window, java.util.function.BooleanSupplier> INCIDENT_WINDOW_FLUSH = new java.util.WeakHashMap<>();
 
@@ -259,7 +265,12 @@ final class UiSupport {
 		}
 		if (root instanceof JSpinner spinner) {
 			if (spinner.getEditor() instanceof JSpinner.DateEditor editor) {
+				boolean uncommitted = MainFrame.hasUncommittedFormattedText(editor.getTextField());
 				editor.getFormat().setTimeZone(java.util.TimeZone.getTimeZone(dateTimeDisplayZone));
+				if (!uncommitted) {
+					// The text keeps the old zone until re-rendered, and would then look like unsaved input.
+					editor.getTextField().setValue(spinner.getValue());
+				}
 			}
 			spinner.setToolTipText("Displayed in " + dateTimeDisplayZone + "; stored in UTC");
 		}
@@ -1026,6 +1037,75 @@ final class UiSupport {
 	static void registerIncidentWindow(Window window, AppData data, boolean blocksSwitch) {
 		INCIDENT_WINDOWS.put(window, data);
 		INCIDENT_WINDOW_BLOCKING.put(window, blocksSwitch);
+	}
+
+	/**
+	 * Registers a window that stays open to follow the incident, such as a role panel. It still protects against
+	 * switching or closing the incident, but it never delays a refresh from the host: it re-reads the model on
+	 * every change.
+	 *
+	 * @param window independent document root.
+	 * @param data incident shown by the window.
+	 */
+	static void registerObservingWindow(Window window, AppData data) {
+		registerIncidentWindow(window, data, true);
+		OBSERVING_WINDOWS.add(window);
+	}
+
+	/**
+	 * Registers an observing window that can hold typed input not yet in the model, and how it follows a document
+	 * that replaces its own. Such a window delays a refresh only while the probe reports unsaved input.
+	 *
+	 * @param window window registered with {@link #registerObservingWindow}.
+	 * @param hasUnsavedInput reports whether the window holds input that has not reached the model.
+	 * @param rebinder moves the window from the replaced document to its replacement, or closes it when the item
+	 *            it edits no longer exists.
+	 */
+	static void registerObservingEditor(Window window, java.util.function.BooleanSupplier hasUnsavedInput,
+			java.util.function.BiConsumer<AppData, AppData> rebinder) {
+		OBSERVING_DRAFT_PROBES.put(window, hasUnsavedInput);
+		WINDOW_REBINDERS.put(window, rebinder);
+	}
+
+	/**
+	 * Re-associates windows with a document that replaced theirs after a remote refresh, so switch protection and
+	 * reuse still find them, and lets editors rebind to the matching item in the new document.
+	 *
+	 * @param previous document the windows were registered with.
+	 * @param replacement document now shown.
+	 */
+	static void rebindIncidentWindows(AppData previous, AppData replacement) {
+		if (previous == replacement) {
+			return;
+		}
+		List<Window> affected = INCIDENT_WINDOWS.entrySet().stream().filter(entry -> entry.getValue() == previous)
+				.map(java.util.Map.Entry::getKey).toList();
+		INCIDENT_WINDOWS.replaceAll((window, data) -> data == previous ? replacement : data);
+		RolePanelWindows.rebind(previous, replacement);
+		for (Window window : affected) {
+			java.util.function.BiConsumer<AppData, AppData> rebinder = WINDOW_REBINDERS.get(window);
+			if (rebinder != null) {
+				rebinder.accept(previous, replacement);
+			}
+		}
+	}
+
+	/**
+	 * Lists the windows that must delay a remote refresh because they hold input that would be lost: dialogs and
+	 * unit-edit windows, and observing windows only while they report unsaved typed input.
+	 *
+	 * @param mainWindow main incident document root.
+	 * @param data active incident.
+	 * @return windows that defer a remote refresh.
+	 */
+	static List<Window> windowsDeferringRefresh(Window mainWindow, AppData data) {
+		return outstandingIncidentWindows(mainWindow, data).stream().filter(window -> {
+			if (!OBSERVING_WINDOWS.contains(window)) {
+				return true;
+			}
+			java.util.function.BooleanSupplier probe = OBSERVING_DRAFT_PROBES.get(window);
+			return probe != null && probe.getAsBoolean();
+		}).toList();
 	}
 
 	/**

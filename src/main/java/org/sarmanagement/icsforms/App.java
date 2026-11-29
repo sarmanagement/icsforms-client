@@ -56,6 +56,7 @@ public final class App {
 	 *            command line arguments; currently unused.
 	 */
 	public static void main(String[] args) {
+		DiagnosticLog.install(Path.of(System.getProperty("user.home")).resolve(".icsforms").resolve("logs"));
 		SwingUtilities.invokeLater(() -> {
 			org.sarmanagement.icsforms.ui.ScreenFit.install();
 			try {

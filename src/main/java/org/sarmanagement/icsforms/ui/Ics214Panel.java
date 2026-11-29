@@ -442,6 +442,19 @@ public class Ics214Panel extends JPanel {
 	}
 
 	/**
+	 * Reports whether the editor holds typed input that has not been merged into the model.
+	 *
+	 * @return true when a header field, the resource list or a table cell differs from what was last loaded.
+	 */
+	boolean hasUnsavedInput() {
+		if (currentForm == null || loadedHeader == null) {
+			return false;
+		}
+		return !headerState().equals(loadedHeader) || resourcesTable.isEditing() || activityLogTable.isEditing()
+				|| !resourceStates(resourcesTableModel.getRows()).equals(loadedResources);
+	}
+
+	/**
 	 * Exposes the table whose canonical adoption preserves selection by resource identity.
 	 *
 	 * @return displayed resource table.
@@ -815,9 +828,11 @@ public class Ics214Panel extends JPanel {
 		frame.setSize(900, 700);
 		frame.setLocationByPlatform(true);
 		POP_OUT_WINDOWS.put(form, frame);
-		UiSupport.registerIncidentWindow(frame, data);
+		UiSupport.registerObservingWindow(frame, data);
+		UiSupport.registerObservingEditor(frame, popOut::hasUnsavedInput,
+				(previous, replacement) -> rebindPopOut(frame, popOut, form, replacement));
 		UiSupport.registerIncidentWindowFlush(frame, () -> {
-			if (popOut.controller.getData() == data && !popOut.saveToModel()) {
+			if (popOut.controller.getData() == popOut.currentData && !popOut.saveToModel()) {
 				return false;
 			}
 			popOut.controller.markDirty();
@@ -825,6 +840,28 @@ public class Ics214Panel extends JPanel {
 		});
 		frame.setVisible(true);
 		return frame;
+	}
+
+	/**
+	 * Moves a pop-out to the same activity log in a document that replaced its own after a remote refresh, or
+	 * closes it when the host removed that log.
+	 *
+	 * @param frame the pop-out window.
+	 * @param popOut the detached editor.
+	 * @param old the form the window was showing.
+	 * @param replacement the document now shown.
+	 */
+	private static void rebindPopOut(JFrame frame, Ics214Panel popOut, Ics214Form old, AppData replacement) {
+		Ics214Form match = replacement.getActivityLogs().stream()
+				.filter(log -> java.util.Objects.equals(log.getId(), old.getId())).findFirst().orElse(null);
+		POP_OUT_WINDOWS.remove(old, frame);
+		if (match == null) {
+			frame.dispose();
+			return;
+		}
+		POP_OUT_WINDOWS.put(match, frame);
+		popOut.loadFromModel(match, replacement);
+		frame.setTitle("ICS 214 – " + (match.getName().isBlank() ? "Activity Log" : match.getName()));
 	}
 
 	/**
@@ -853,7 +890,7 @@ public class Ics214Panel extends JPanel {
 	 */
 	private static void closePopOutWindow(JFrame frame, Ics214Panel popOut, Ics214Form form, AppData data,
 			Runnable onSave) {
-		if (popOut.controller.getData() == data) {
+		if (popOut.controller.getData() == popOut.currentData) {
 			if (!popOut.saveToModel()) {
 				JOptionPane.showMessageDialog(popOut, "This ICS 214 editor is stale. Refresh it before closing.",
 						"Unable to save activity log", JOptionPane.WARNING_MESSAGE);

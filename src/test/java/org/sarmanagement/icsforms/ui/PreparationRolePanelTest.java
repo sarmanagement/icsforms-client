@@ -216,7 +216,7 @@ class PreparationRolePanelTest {
 	}
 
 	@Test
-	void incidentReplacementCancelsPdfWorkAndRejectsFurtherRefreshes() throws Exception {
+	void incidentReplacementIsFollowedAndDisposalCancelsPdfWork() throws Exception {
 		AppController controller = controller();
 		SafetyRolePanel[] safety = new SafetyRolePanel[1];
 		MedicalUnitLeaderRolePanel[] medical = new MedicalUnitLeaderRolePanel[1];
@@ -231,15 +231,14 @@ class PreparationRolePanelTest {
 			safety[0].refreshFromModel();
 			medical[0].refreshFromModel();
 		});
-		try {
-			assertNull(field(field(safety[0], "safetyPreview"), "worker"));
-			assertNull(field(field(medical[0], "humanPreview"), "worker"));
-		} finally {
-			SwingUtilities.invokeAndWait(() -> {
-				safety[0].dispose();
-				medical[0].dispose();
-			});
-		}
+		SwingUtilities.invokeAndWait(() -> {
+			safety[0].dispose();
+			medical[0].dispose();
+			safety[0].refreshFromModel();
+			medical[0].refreshFromModel();
+		});
+		assertNull(field(field(safety[0], "safetyPreview"), "worker"));
+		assertNull(field(field(medical[0], "humanPreview"), "worker"));
 	}
 
 	/**

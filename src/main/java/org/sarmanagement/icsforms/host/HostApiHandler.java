@@ -213,7 +213,15 @@ final class HostApiHandler implements HttpHandler {
 			if (!"GET".equals(method)) {
 				HostHttp.error(exchange, 405, "method_not_allowed", "Use GET.", false);
 			} else if (require(exchange, device, HostPermission.READ)) {
+				context.clientStates.heartbeat(device.deviceId(),
+						exchange.getRequestHeaders().getFirst(HostProtocol.CLIENT_STATE_HEADER));
 				changes(exchange);
+			}
+		} else if (segments.length == 2 && "diagnostics".equals(segments[1])) {
+			if (!"POST".equals(method)) {
+				HostHttp.error(exchange, 405, "method_not_allowed", "Use POST.", false);
+			} else if (require(exchange, device, HostPermission.READ)) {
+				diagnostics(exchange, device);
 			}
 		} else if (segments.length == 2 && "records:submit".equals(segments[1])) {
 			if (!"POST".equals(method)) {
@@ -278,6 +286,32 @@ final class HostApiHandler implements HttpHandler {
 	}
 
 	/**
+	 * Accepts a device's account of its own state. The report is metadata for the host's diagnostics view only.
+	 *
+	 * @param exchange exchange to answer
+	 * @param device authenticated device
+	 * @throws IOException when the response cannot be written
+	 */
+	private void diagnostics(HttpExchange exchange, DeviceRegistry.DeviceRecord device) throws IOException {
+		byte[] raw = HostHttp.readBody(exchange, 16 * 1024);
+		if (raw == null) {
+			return;
+		}
+		JsonNode request = HostHttp.parseObject(exchange, raw);
+		if (request == null) {
+			return;
+		}
+		try {
+			context.clientStates.record(device.deviceId(),
+					HostHttp.MAPPER.treeToValue(request, org.sarmanagement.icsforms.persistence.ClientStateReport.class));
+		} catch (IOException | RuntimeException exception) {
+			HostHttp.error(exchange, 400, "invalid_request", "The state report is not readable.", false);
+			return;
+		}
+		HostHttp.send(exchange, 200, HostHttp.MAPPER.createObjectNode().put("recorded", true));
+	}
+
+	/**
 	 * Applies an atomic submission, returning {@code 409} with field conflicts when the merge cannot proceed.
 	 *
 	 * @param exchange exchange to answer
@@ -312,13 +346,18 @@ final class HostApiHandler implements HttpHandler {
 			if (operationId.isBlank()) {
 				throw new IllegalArgumentException("operationId is required");
 			}
-			boolean recovered = device.recoversOperation(operationId);
+			List<String> derivedFrom = new ArrayList<>();
+			for (JsonNode derived : request.path("derivedFrom")) {
+				derivedFrom.add(derived.asText(""));
+			}
+			boolean recovered = device.recoversOperation(operationId) || derivedFrom.stream()
+					.anyMatch(device::recoversOperation);
 			for (JsonNode record : records) {
 				IncidentService.RecordSubmission submission =
 						HostHttp.MAPPER.treeToValue(record, IncidentService.RecordSubmission.class);
 				submissions.add(withDeviceAttribution(submission, device, acceptedAt, recovered));
 			}
-			batch = new IncidentService.RecordBatch(context.incident, operationId, submissions);
+			batch = new IncidentService.RecordBatch(context.incident, operationId, submissions, derivedFrom);
 		} catch (IOException | RuntimeException exception) {
 			HostHttp.error(exchange, 400, "invalid_request", "The submitted records are malformed.", false);
 			return;

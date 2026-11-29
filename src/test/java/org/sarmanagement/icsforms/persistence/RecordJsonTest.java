@@ -31,4 +31,11 @@ class RecordJsonTest {
 		assertFalse(RecordJson.same(IntNode.valueOf(2), DoubleNode.valueOf(2.5)));
 		assertFalse(RecordJson.same(IntNode.valueOf(2), TextNode.valueOf("2")));
 	}
+
+	@Test
+	void instantsCompareAcrossEpochSecondsAndIsoText() {
+		assertTrue(RecordJson.same(DoubleNode.valueOf(1795879565.5), TextNode.valueOf("2026-11-28T15:26:05.5Z")));
+		assertFalse(RecordJson.same(DoubleNode.valueOf(1795879565.5), TextNode.valueOf("2026-11-28T15:26:06Z")));
+		assertFalse(RecordJson.same(DoubleNode.valueOf(1795879565.5), TextNode.valueOf("not an instant")));
+	}
 }

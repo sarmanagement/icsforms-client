@@ -11,6 +11,7 @@ import org.sarmanagement.icsforms.model.ResourceStatus;
 import org.sarmanagement.icsforms.model.IdentityMigration;
 import org.sarmanagement.icsforms.model.TCard;
 import org.sarmanagement.icsforms.model.TCardType;
+import org.sarmanagement.icsforms.model.Provenance;
 import org.sarmanagement.icsforms.model.UtcTimestamp;
 
 import javax.swing.BorderFactory;
@@ -1765,6 +1766,14 @@ public class TCardPanel extends JPanel {
 			applyMergedField(merged, i, resolved);
 		}
 		merged.setCheckInOutEvents(mergeCheckInOutEvents(a, b));
+		for (TCard.MergedCard earlier : b.getMergedCards()) {
+			merged.recordMerge(earlier);
+		}
+		Provenance mergedBy = controller.createProvenance();
+		if (mergedBy == null) {
+			mergedBy = Provenance.local("", "", UtcTimestamp.nowInstant());
+		}
+		merged.recordMerge(new TCard.MergedCard(b.getResourceId(), effectiveName(b), mergedBy));
 		// Preserve check-in date from whichever card has one; prefer A.
 		if (merged.getCheckInDateTime() == null && b.getCheckInDateTime() != null) {
 			merged.setCheckInDateTime(b.getCheckInDateTime());
@@ -1812,7 +1821,8 @@ public class TCardPanel extends JPanel {
 			if (sameIdEvents != null && sameIdEvents.contains(event)) {
 				continue;
 			}
-			mergedEvents.add(event);
+			// A host cannot move a record to another parent, so the survivor gets its own copy of the event.
+			mergedEvents.add(new TCard.CheckInOutEvent(event.action(), event.eventAt(), event.provenance()));
 			identifiedEvents.computeIfAbsent(event.eventId(), ignored -> new ArrayList<>()).add(event);
 		}
 		return mergedEvents;
@@ -2643,6 +2653,7 @@ public class TCardPanel extends JPanel {
 		copy.setRadioChannelId(src.getRadioChannelId());
 		copy.setCheckInDateTime(src.getCheckInDateTime());
 		copy.setCheckInOutEvents(src.getCheckInOutEvents());
+		copy.setMergedCards(src.getMergedCards());
 		copy.setResourceIdentifier(src.getResourceIdentifier());
 		copy.setLocation(src.getLocation());
 		copy.setStatus(src.getStatus());
