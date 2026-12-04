@@ -65,7 +65,7 @@ public class IncidentContextPanel extends JPanel {
 			return column < 3;
 		}
 	};
-	private final JTable locationsTable = new JTable(locationsModel);
+	private final JTable locationsTable = UiSupport.named(new JTable(locationsModel), "Incident locations");
 	private boolean loadingLocations;
 	private boolean savingLocations;
 
@@ -86,7 +86,7 @@ public class IncidentContextPanel extends JPanel {
 			return false;
 		}
 	};
-	private final JTable historyTable = new JTable(historyTableModel);
+	private final JTable historyTable = UiSupport.named(new JTable(historyTableModel), "Incident context history");
 
 	/**
 	 * Creates the shared incident context editor.

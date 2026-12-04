@@ -44,9 +44,10 @@ public class Ics201Panel extends JPanel {
 	private final JTextArea situationSummaryArea = UiSupport.textArea(8);
 	private final JTextArea objectivesArea = UiSupport.textArea(8);
 	private final ActionTableModel actionTableModel = new ActionTableModel();
-	private final JTable actionTable = new JTable(actionTableModel);
+	private final JTable actionTable = UiSupport.named(new JTable(actionTableModel), "Current and planned actions");
 	private final ResourceSummaryTableModel resourceSummaryTableModel = new ResourceSummaryTableModel();
-	private final JTable resourceSummaryTable = new JTable(resourceSummaryTableModel);
+	private final JTable resourceSummaryTable = UiSupport.named(new JTable(resourceSummaryTableModel),
+			"Resources summary");
 	private final JTextArea incidentCommandersArea = readOnlyTextArea(4);
 	private final JLabel safetyOfficerLabel = new JLabel();
 	private final JLabel publicInformationOfficerLabel = new JLabel();

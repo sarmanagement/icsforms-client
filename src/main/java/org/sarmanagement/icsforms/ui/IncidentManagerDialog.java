@@ -79,6 +79,7 @@ public class IncidentManagerDialog extends JDialog {
 	 */
 	IncidentManagerDialog(Window owner, IncidentStore store, IncidentId activeId, Dialogs dialogs) {
 		super(owner, "Manage Incidents", ModalityType.APPLICATION_MODAL);
+		UiSupport.named(table, "Incidents");
 		this.store = store;
 		this.activeId = activeId;
 		this.dialogs = dialogs;

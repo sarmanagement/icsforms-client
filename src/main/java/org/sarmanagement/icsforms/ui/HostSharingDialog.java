@@ -209,7 +209,7 @@ public class HostSharingDialog extends JDialog {
 			return false;
 		}
 	};
-	private final JTable deviceTable = new JTable(deviceModel);
+	private final JTable deviceTable = UiSupport.named(new JTable(deviceModel), "Paired devices");
 	private final DefaultTableModel waitingModel = new DefaultTableModel(
 			new Object[] {"Device wanting to join (host and user)", "Status"}, 0) {
 		private static final long serialVersionUID = 1L;
@@ -226,7 +226,7 @@ public class HostSharingDialog extends JDialog {
 			return false;
 		}
 	};
-	private final JTable waitingTable = new JTable(waitingModel);
+	private final JTable waitingTable = UiSupport.named(new JTable(waitingModel), "Devices waiting to join");
 	private final Timer refreshTimer = new Timer(REFRESH_MILLIS, event -> refresh());
 	private transient List<DeviceInfo> shownDevices = List.of();
 

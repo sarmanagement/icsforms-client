@@ -24,8 +24,6 @@ import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.JLabel;
-import javax.swing.event.DocumentEvent;
-import javax.swing.event.DocumentListener;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.GridLayout;
@@ -157,27 +155,8 @@ private final EditorCommitGuard editorCommitGuard;
 		panel.add(new JScrollPane(objectivesTable), BorderLayout.CENTER);
 		panel.add(actions, BorderLayout.NORTH);
 		panel.add(objectiveWarning, BorderLayout.SOUTH);
-		DocumentListener warningListener = new DocumentListener() {
-			/** {@inheritDoc} */
-			@Override
-			public void insertUpdate(DocumentEvent event) {
-				updateObjectiveWarning();
-			}
-
-			/** {@inheritDoc} */
-			@Override
-			public void removeUpdate(DocumentEvent event) {
-				updateObjectiveWarning();
-			}
-
-			/** {@inheritDoc} */
-			@Override
-			public void changedUpdate(DocumentEvent event) {
-				updateObjectiveWarning();
-			}
-		};
-		objectiveTextArea.getDocument().addDocumentListener(warningListener);
-		objectiveCellField.getDocument().addDocumentListener(warningListener);
+		UiSupport.onTextChange(objectiveTextArea, this::updateObjectiveWarning);
+		UiSupport.onTextChange(objectiveCellField, this::updateObjectiveWarning);
 		updateObjectiveWarning();
 		return panel;
 	}

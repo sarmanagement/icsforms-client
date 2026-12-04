@@ -108,7 +108,7 @@ public class Ics215Panel extends JPanel {
 		super(new BorderLayout(6, 6));
 		this.controller = controller;
 		editorCommitGuard = controller.createEditorCommitGuard();
-		this.matrix = new JTable(new MatrixModel());
+		this.matrix = UiSupport.named(new JTable(new MatrixModel()), "Operational planning worksheet matrix");
 		this.matrixScroll = new JScrollPane(matrix);
 		setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
 		add(buildHeader(), BorderLayout.NORTH);

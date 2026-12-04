@@ -715,6 +715,27 @@ documented.
 | 4 | Stage 3 | Host populates `acceptedAt`; operator claim fills `operatorName`/`stationId`; audit history keyed by device and operator. |
 | 5 | Stage 4 | Ordered host change cursor replaces wall-clock ordering for sync; local timestamps retained for display and audit. |
 
+## UI accessibility and shared-component track
+
+A cross-stage track that runs alongside Part IV and does not gate any stage.
+It improves keyboard and assistive-technology support and consolidates
+duplicated Swing code into `UiSupport`-style helpers without changing
+behavior. Delivered steps are recorded in
+[`docs/completed-work.md`](docs/completed-work.md).
+
+| Step | State | Scope and exit criteria |
+| --- | --- | --- |
+| A1 | Delivered | `UiSupport.named` and `UiSupport.onTextChange` helpers; accessible names on previously unnamed tables (ICS 201/206/215, Safety, SAR task, T-card, clue log, open actions, incident context, host sharing, incident manager). Listener boilerplate adopted in `Ics202Panel` as the pilot. |
+| A2 | Planned | Remaining accessibility gaps: fields outside `UiSupport.addRow` (`Ics215Panel`, `CanineMedicalPanel`, `OrganizationalChartPanel`, `HostSharingDialog`, `MedicalUnitLeaderRolePanel`, `ConnectDialog`) get `setLabelFor`/accessible names; remaining anonymous picker tables named; icon-only and compact buttons audited for names and tooltips. |
+| A3 | Planned | Keyboard support: mnemonics on dialog buttons, `setDefaultButton` on confirm dialogs, focus-order and accessible-name regression tests in the style of `FocusedPanelLayoutTest`. |
+| R1 | Planned | Roll `onTextChange` out to the other ~60 hand-written `DocumentListener` classes, leaving each panel's `loading`/`flushing` guards in place. |
+| R2 | Planned | Consolidate duplicate builders (`textArea`, `textField`, `dateTimeSpinner`, `readOnlyArea`, `inlineFieldPanel`, `cell`, `safe`) into `UiSupport` overloads; add a `buttonBar` helper and a titled `section` helper that also names the group. |
+| R3 | Planned | Split `UiSupport` (forms, date/time, pickers, incident-window registry) into focused classes, keeping delegating methods so callers are unchanged. |
+| R4 | Planned | Contrast, font-scaling and theme review (high-contrast and dark options) and a consistent `JOptionPane` title/parent policy. |
+
+Exit criteria for each step: existing panel tests pass unchanged, new helpers
+have unit tests, and `mvn spotless:check` and `mvn checkstyle:check` pass.
+
 ## Working rules
 
 - Keep pull requests small, focused, and reviewable; land schema/API changes with their migration and tests.

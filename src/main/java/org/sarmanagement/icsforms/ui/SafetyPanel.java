@@ -73,7 +73,8 @@ public class SafetyPanel extends JPanel {
 			return false;
 		}
 	};
-	private final JTable analysisTable = new JTable(analysisTableModel);
+	private final JTable analysisTable = UiSupport.named(new JTable(analysisTableModel),
+			"Job hazard analysis steps");
 	private final JComboBox<Ics208Form.AuthorRole> authorRole = new JComboBox<>(Ics208Form.AuthorRole.values());
 	private final JComboBox<Ics208Form.MessageMode> messageMode = new JComboBox<>(Ics208Form.MessageMode.values());
 	private final JTextArea freeText = textArea(5);
@@ -85,7 +86,7 @@ public class SafetyPanel extends JPanel {
 			return false;
 		}
 	};
-	private final JTable messageTable = new JTable(messageTableModel);
+	private final JTable messageTable = UiSupport.named(new JTable(messageTableModel), "Safety messages");
 	private final JComboBox<String> sitePlanRequired = new JComboBox<>(new String[] {"Not answered", "Yes", "No"});
 	private final JTextField sitePlanName = new JTextField();
 	private final JTextField sitePlanLocation = new JTextField();
@@ -107,7 +108,7 @@ public class SafetyPanel extends JPanel {
 			return false;
 		}
 	};
-	private final JTable reportTable = new JTable(reportTableModel);
+	private final JTable reportTable = UiSupport.named(new JTable(reportTableModel), "Safety reports");
 	private final List<HazardReportSource> reportSources = new ArrayList<>();
 	private List<String> displayedReportIds = List.of();
 	private Consumer<String> exportRequest = this::exportPdf;

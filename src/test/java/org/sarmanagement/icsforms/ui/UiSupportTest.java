@@ -9,6 +9,7 @@ import org.sarmanagement.icsforms.model.UtcTimestamp;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTable;
+import javax.swing.JTextField;
 import javax.swing.JComboBox;
 import java.awt.Component;
 import java.awt.Rectangle;
@@ -24,6 +25,7 @@ import java.util.TimeZone;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class UiSupportTest {
@@ -297,5 +299,25 @@ class UiSupportTest {
 		} finally {
 			UiSupport.setDateTimeDisplayZone(previous);
 		}
+	}
+
+	@Test
+	void namedSetsAccessibleNameAndReturnsSameComponent() {
+		JTable table = new JTable();
+		assertSame(table, UiSupport.named(table, "Aid stations"));
+		assertEquals("Aid stations", table.getAccessibleContext().getAccessibleName());
+	}
+
+	@Test
+	void onTextChangeFiresForInsertAndRemove() throws Exception {
+		JTextField field = new JTextField();
+		int[] calls = {0};
+		javax.swing.event.DocumentListener listener = UiSupport.onTextChange(field, () -> calls[0]++);
+		field.getDocument().insertString(0, "abc", null);
+		field.getDocument().remove(0, 1);
+		assertEquals(2, calls[0]);
+		field.getDocument().removeDocumentListener(listener);
+		field.setText("x");
+		assertEquals(2, calls[0]);
 	}
 }

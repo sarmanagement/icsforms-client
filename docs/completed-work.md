@@ -909,3 +909,15 @@ Human platform verification remains unrun.
   the unexplained duplicate K9 card, and the client's yellow safety status
   (expected to be the refresh deferral; confirm with diagnostics).
 
+
+## UI accessibility and shared-component track (step A1)
+
+- `UiSupport.named(component, name)` sets a component's accessible name and
+  returns it, so field initializers can wrap `new JTable(model)`.
+- `UiSupport.onTextChange(component, callback)` replaces the three-method
+  `DocumentListener` boilerplate; adopted first in `Ics202Panel`. Panels keep
+  their own loading/flushing guards.
+- Previously unnamed tables now have accessible names in the ICS 201, 206 and
+  215 panels, Safety, SAR task, T-card, clue log, open action tracker, incident
+  context, host sharing and incident manager windows.
+- Remaining steps are tracked in `DraftWorkPlan.md`.

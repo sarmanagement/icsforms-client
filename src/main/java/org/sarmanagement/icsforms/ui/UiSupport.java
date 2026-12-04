@@ -92,6 +92,52 @@ final class UiSupport {
 	}
 
 	/**
+	 * Sets the accessible name (and description when given) that assistive technology announces for a component.
+	 *
+	 * @param <T> component type, returned unchanged so the call can wrap a field initializer.
+	 * @param component component to name.
+	 * @param name accessible name, such as the visible title of a table's section.
+	 * @return the same component.
+	 */
+	static <T extends JComponent> T named(T component, String name) {
+		component.getAccessibleContext().setAccessibleName(name);
+		return component;
+	}
+
+	/**
+	 * Registers a callback fired after any insert, removal or attribute change of a text component's document.
+	 *
+	 * <p>
+	 * Panels keep their own loading and flushing guards inside the callback; this only removes the three-method
+	 * listener boilerplate.
+	 * </p>
+	 *
+	 * @param component text component whose document is observed.
+	 * @param onChange callback run on every document change.
+	 * @return the registered listener, so callers can remove it later.
+	 */
+	static DocumentListener onTextChange(JTextComponent component, Runnable onChange) {
+		DocumentListener listener = new DocumentListener() {
+			@Override
+			public void insertUpdate(DocumentEvent event) {
+				onChange.run();
+			}
+
+			@Override
+			public void removeUpdate(DocumentEvent event) {
+				onChange.run();
+			}
+
+			@Override
+			public void changedUpdate(DocumentEvent event) {
+				onChange.run();
+			}
+		};
+		component.getDocument().addDocumentListener(listener);
+		return listener;
+	}
+
+	/**
 	 * Updates displayed text only when its value differs, retaining unchanged caret and scroll state.
 	 *
 	 * @param component displayed text control.

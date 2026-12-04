@@ -60,6 +60,7 @@ public class OpenActionTrackerPanel extends JPanel {
 	 */
 	public OpenActionTrackerPanel(AppController controller) {
 		super(new BorderLayout(8, 8));
+		UiSupport.named(table, "Open actions");
 		this.controller = controller;
 		setBorder(BorderFactory.createTitledBorder("Open Action Tracker — ICS 233"));
 		table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);

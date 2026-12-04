@@ -181,7 +181,7 @@ public class SarTaskPanel extends JPanel {
 
 	private final AppController controller;
 	private final SarTaskTableModel tableModel = new SarTaskTableModel();
-	private final JTable table = new JTable(tableModel);
+	private final JTable table = UiSupport.named(new JTable(tableModel), "SAR task assignments");
 	private final TableRowSorter<SarTaskTableModel> rowSorter = new TableRowSorter<>(tableModel);
 	private final JComboBox<String> statusFilterCombo = new JComboBox<>(
 			new String[]{"All", "planned", "assigned", "returned"});
@@ -1432,7 +1432,7 @@ public class SarTaskPanel extends JPanel {
 			List<String> availableNames, List<String> canineNamesFirst, List<TCard> availableTCards,
 			Set<String> onTaskResourceIds, java.awt.Component parentComponent, AppController controller) {
 		model.setRows(editableResources(row, canineNamesFirst), minimumRows);
-		JTable table = new JTable(model);
+		JTable table = UiSupport.named(new JTable(model), "Task resources");
 		table.putClientProperty("terminateEditOnFocusLost", Boolean.TRUE);
 		table.setFillsViewportHeight(true);
 
@@ -1988,7 +1988,7 @@ public class SarTaskPanel extends JPanel {
 
 	private static JPanel clueEditorPanel(ClueEntriesTableModel model, List<ClueLogEntry> clues) {
 		model.setRows(clues);
-		JTable table = new JTable(model);
+		JTable table = UiSupport.named(new JTable(model), "Task clues");
 		table.putClientProperty("terminateEditOnFocusLost", Boolean.TRUE);
 		table.setFillsViewportHeight(true);
 		JScrollPane scrollPane = new JScrollPane(table);

@@ -245,9 +245,9 @@ public class TCardPanel extends JPanel {
 		super(new BorderLayout());
 		this.controller = controller;
 		this.tableModel = new TCardTableModel(this::isSarMode);
-		this.table = new JTable(tableModel);
+		this.table = UiSupport.named(new JTable(tableModel), "T-cards");
 		this.directoryTableModel = new DirectoryTableModel();
-		this.directoryTable = new JTable(directoryTableModel);
+		this.directoryTable = UiSupport.named(new JTable(directoryTableModel), "Personnel directory");
 		this.directorySorter = new TableRowSorter<>(directoryTableModel);
 		this.directoryBaseFont = directoryTable.getFont();
 		setBorder(BorderFactory.createTitledBorder("T-Cards (ICS 219 Resource Status)"));
@@ -1982,7 +1982,7 @@ public class TCardPanel extends JPanel {
 		}
 
 		CsvPreviewTableModel previewModel = new CsvPreviewTableModel(previewData, colNames);
-		JTable previewTable = new JTable(previewModel);
+		JTable previewTable = UiSupport.named(new JTable(previewModel), "CSV import preview");
 		previewTable.setRowHeight(22);
 		previewTable.getColumnModel().getColumn(0).setMaxWidth(65);
 		JScrollPane scroll = new JScrollPane(previewTable);
@@ -2512,7 +2512,7 @@ public class TCardPanel extends JPanel {
 			sarModel.addRow(
 					new Object[]{t.getAssignmentTeamNumber(), t.getResourceType(), t.getLeader(), t.getAssignment()});
 		}
-		JTable sarTable = new JTable(sarModel);
+		JTable sarTable = UiSupport.named(new JTable(sarModel), "SAR assignment teams");
 		sarTable.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
 		sarTable.getTableHeader().setReorderingAllowed(false);
 		JScrollPane sarScroll = new JScrollPane(sarTable);

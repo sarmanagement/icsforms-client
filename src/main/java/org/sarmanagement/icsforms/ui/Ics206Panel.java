@@ -64,9 +64,9 @@ public class Ics206Panel extends JPanel {
 			"Coordinate format", "Helipad coordinates", "Air travel time", "Air provenance",
 			"Ground travel time", "Ground provenance", "Trauma center (Yes/No/Unknown)", "Trauma level",
 			"Burn center (Yes/No/Unknown)", "Helipad (Yes/No/Unknown)");
-	private final JTable aidTable = new JTable(aidModel);
-	private final JTable transportTable = new JTable(transportModel);
-	private final JTable hospitalTable = new JTable(hospitalModel);
+	private final JTable aidTable = UiSupport.named(new JTable(aidModel), "Aid stations");
+	private final JTable transportTable = UiSupport.named(new JTable(transportModel), "Transportation");
+	private final JTable hospitalTable = UiSupport.named(new JTable(hospitalModel), "Hospitals");
 	private Consumer<String> exportRequest = ignored -> { };
 	private boolean loading;
 	private boolean flushing;
