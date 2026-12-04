@@ -1766,7 +1766,7 @@ public class SarTaskPanel extends JPanel {
 		};
 		selectionModel.setSelectionMode(javax.swing.ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
 
-		JTable pickerTable = new JTable(pickerModel) {
+		JTable pickerTable = UiSupport.named(new JTable(pickerModel) {
 			@Override
 			public void changeSelection(int rowIndex, int columnIndex, boolean toggle, boolean extend) {
 				if (isRowOnThisTask.test(rowIndex)) {
@@ -1793,7 +1793,7 @@ public class SarTaskPanel extends JPanel {
 				}
 				return c;
 			}
-		};
+		}, "Resources available to add to the task");
 		pickerTable.setSelectionModel(selectionModel);
 		pickerTable.getTableHeader().setReorderingAllowed(false);
 		java.util.concurrent.atomic.AtomicBoolean addViaDoubleClick = new java.util.concurrent.atomic.AtomicBoolean(

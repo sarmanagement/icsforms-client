@@ -726,7 +726,7 @@ behavior. Delivered steps are recorded in
 | Step | State | Scope and exit criteria |
 | --- | --- | --- |
 | A1 | Delivered | `UiSupport.named` and `UiSupport.onTextChange` helpers; accessible names on previously unnamed tables (ICS 201/206/215, Safety, SAR task, T-card, clue log, open actions, incident context, host sharing, incident manager). Listener boilerplate adopted in `Ics202Panel` as the pilot. |
-| A2 | Partly delivered | `UiSupport.label(text, target)` associates labels with fields; applied in `Ics215Panel` (header, dialogs, count grids), `CanineMedicalPanel`, `HostSharingDialog` and `ConnectDialog`. Remaining: `OrganizationalChartPanel` header cells, the `SarTaskPanel` picker table, and an audit of icon-only and compact buttons for names and tooltips. |
+| A2 | Delivered | `UiSupport.label(text, target)` associates labels with fields (`Ics215Panel`, `CanineMedicalPanel`, `HostSharingDialog`, `ConnectDialog`); remaining picker table named; icon-only controls (T-card edit button, pairing QR code) given accessible names. Org-chart rows were already labelled through `UiSupport.addRow`. |
 | A3 | Planned | Keyboard support: mnemonics on dialog buttons, `setDefaultButton` on confirm dialogs, focus-order and accessible-name regression tests in the style of `FocusedPanelLayoutTest`. |
 | R1 | Planned | Roll `onTextChange` out to the other ~60 hand-written `DocumentListener` classes, leaving each panel's `loading`/`flushing` guards in place. |
 | R2 | Planned | Consolidate duplicate builders (`textArea`, `textField`, `dateTimeSpinner`, `readOnlyArea`, `inlineFieldPanel`, `cell`, `safe`) into `UiSupport` overloads; add a `buttonBar` helper and a titled `section` helper that also names the group. |

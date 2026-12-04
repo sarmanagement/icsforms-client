@@ -929,3 +929,6 @@ Human platform verification remains unrun.
 - Applied to the ICS 215 header, assignment, heading and preparer dialogs
   (count fields also get accessible names), the Canine/Medical plan fields,
   `HostSharingDialog` and `ConnectDialog`.
+- Step A2 completed: the `SarTaskPanel` resource picker table is named, the
+  T-card edit-assignment button and pairing QR code have accessible names, and
+  the org-chart rows were confirmed already labelled via `UiSupport.addRow`.

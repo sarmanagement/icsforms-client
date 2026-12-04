@@ -1197,6 +1197,9 @@ public class HostSharingDialog extends JDialog {
 						.truncatedTo(java.time.temporal.ChronoUnit.MINUTES));
 		pairingPayloadText = offer.payload().toText();
 		qrLabel.setIcon(new javax.swing.ImageIcon(QrImages.render(pairingPayloadText, 200)));
+		qrLabel.getAccessibleContext().setAccessibleName("Pairing QR code");
+		qrLabel.getAccessibleContext().setAccessibleDescription(
+				"QR code containing the pairing invitation; the same details are available as text.");
 		pairingOpen = true;
 		joinCards.show(joinCardPanel, JOIN_LABEL_CARD);
 		pairingTimer.start();

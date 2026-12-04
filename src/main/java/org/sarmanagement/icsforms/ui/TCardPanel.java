@@ -1077,6 +1077,7 @@ public class TCardPanel extends JPanel {
 			editTaskBtn.setMargin(new Insets(1, 4, 1, 4));
 			editTaskBtn.setFont(editTaskBtn.getFont().deriveFont(10f));
 			editTaskBtn.setToolTipText("Edit SAR assignment");
+			editTaskBtn.getAccessibleContext().setAccessibleName("Edit SAR assignment " + taskKey);
 			editTaskBtn.addActionListener(e -> onEditSarAssignmentRequest.accept(taskKey));
 			p.add(editTaskBtn, BorderLayout.EAST);
 		}
