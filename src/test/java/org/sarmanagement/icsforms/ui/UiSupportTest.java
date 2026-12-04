@@ -328,4 +328,29 @@ class UiSupportTest {
 		assertSame(field, UiSupport.label("Name", field).getLabelFor());
 		assertSame(area, UiSupport.label("Notes", new javax.swing.JScrollPane(area)).getLabelFor());
 	}
+
+	@Test
+	void installDialogKeysSetsDefaultButtonAndEscapeCancels() {
+		javax.swing.JRootPane rootPane = new javax.swing.JRootPane();
+		javax.swing.JButton ok = new javax.swing.JButton("OK");
+		javax.swing.JButton cancel = new javax.swing.JButton("Cancel");
+		int[] cancelled = {0};
+		cancel.addActionListener(event -> cancelled[0]++);
+		UiSupport.installDialogKeys(rootPane, ok, cancel);
+		assertSame(ok, rootPane.getDefaultButton());
+		Object key = rootPane.getInputMap(javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW)
+				.get(javax.swing.KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0));
+		rootPane.getActionMap().get(key).actionPerformed(null);
+		assertEquals(1, cancelled[0]);
+		cancel.setEnabled(false);
+		rootPane.getActionMap().get(key).actionPerformed(null);
+		assertEquals(1, cancelled[0]);
+	}
+
+	@Test
+	void mnemonicSetsUppercaseKeyAndReturnsButton() {
+		javax.swing.JButton button = new javax.swing.JButton("Open");
+		assertSame(button, UiSupport.mnemonic(button, 'o'));
+		assertEquals(KeyEvent.VK_O, button.getMnemonic());
+	}
 }

@@ -932,3 +932,15 @@ Human platform verification remains unrun.
 - Step A2 completed: the `SarTaskPanel` resource picker table is named, the
   T-card edit-assignment button and pairing QR code have accessible names, and
   the org-chart rows were confirmed already labelled via `UiSupport.addRow`.
+
+### Step A3
+
+- `UiSupport.mnemonic(button, key)` and `UiSupport.installDialogKeys(dialog,
+  defaultButton, cancelButton)` give dialogs Enter/Escape handling (Escape is
+  ignored while a cell editor or combo popup consumes the key, and while the
+  cancel button is disabled).
+- Applied to the connect, troubleshoot, incident manager, incident picker,
+  bring-forward, diagnostics and host sharing dialogs, with Alt-key mnemonics
+  on their primary buttons.
+- Tests: helper behavior in `UiSupportTest`; every table in the ICS 206 panel
+  has an accessible name.

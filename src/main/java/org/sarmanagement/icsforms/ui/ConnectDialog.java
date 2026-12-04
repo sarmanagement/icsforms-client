@@ -238,20 +238,21 @@ final class ConnectDialog extends JDialog {
 		south.add(formMessage, BorderLayout.NORTH);
 		JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
 		advancedButton.addActionListener(event -> toggleAdvanced());
-		JButton connect = new JButton("Connect");
+		JButton connect = UiSupport.mnemonic(new JButton("Connect"), 'C');
 		connect.addActionListener(event -> connect());
 		JButton cancel = new JButton("Cancel");
 		cancel.addActionListener(event -> cancel());
-		JButton troubleshoot = new JButton("Troubleshoot...");
+		JButton troubleshoot = UiSupport.mnemonic(new JButton("Troubleshoot..."), 'T');
 		troubleshoot.setToolTipText("Checks whether the host can be pinged and its pairing and data ports reached");
 		troubleshoot.addActionListener(event -> troubleshoot());
+		UiSupport.mnemonic(advancedButton, 'A');
 		buttons.add(troubleshoot);
 		buttons.add(advancedButton);
 		buttons.add(connect);
 		buttons.add(cancel);
 		south.add(buttons, BorderLayout.SOUTH);
 		panel.add(south, BorderLayout.SOUTH);
-		getRootPane().setDefaultButton(connect);
+		UiSupport.installDialogKeys(this, connect, cancel);
 		return panel;
 	}
 
@@ -280,6 +281,7 @@ final class ConnectDialog extends JDialog {
 		buttons.add(cancel);
 		south.add(buttons, BorderLayout.SOUTH);
 		panel.add(south, BorderLayout.SOUTH);
+		UiSupport.installDialogKeys(this, null, cancel);
 		return panel;
 	}
 
@@ -436,6 +438,7 @@ final class ConnectDialog extends JDialog {
 		JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
 		buttons.add(close);
 		dialog.add(buttons, BorderLayout.SOUTH);
+		UiSupport.installDialogKeys(dialog, close, close);
 		dialog.pack();
 		dialog.setLocationRelativeTo(this);
 		new SwingWorker<List<HostReachability.Step>, Void>() {

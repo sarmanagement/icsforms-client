@@ -116,6 +116,14 @@ public class IncidentManagerDialog extends JDialog {
 		buttons.add(deleteButton);
 		buttons.add(refreshButton);
 		buttons.add(closeButton);
+		UiSupport.mnemonic(openButton, 'O');
+		UiSupport.mnemonic(newButton, 'N');
+		UiSupport.mnemonic(importButton, 'L');
+		UiSupport.mnemonic(backupButton, 'B');
+		UiSupport.mnemonic(deleteButton, 'D');
+		UiSupport.mnemonic(refreshButton, 'R');
+		UiSupport.mnemonic(closeButton, 'C');
+		UiSupport.installDialogKeys(this, openButton, closeButton);
 		JPanel content = new JPanel(new BorderLayout(8, 8));
 		content.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
 		var descriptor = PersistenceWorker.call(this, store::describe);

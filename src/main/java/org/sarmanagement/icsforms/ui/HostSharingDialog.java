@@ -578,6 +578,7 @@ public class HostSharingDialog extends JDialog {
 				"3. Add a device: it connects, shows a number, you enter it here"));
 		pairPanel.add(codeText, BorderLayout.CENTER);
 		hideButton.addActionListener(event -> setVisible(false));
+		UiSupport.installDialogKeys(this, null, hideButton);
 		hideButton.setEnabled(false);
 
 		deviceTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
