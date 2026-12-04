@@ -944,3 +944,15 @@ Human platform verification remains unrun.
   on their primary buttons.
 - Tests: helper behavior in `UiSupportTest`; every table in the ICS 206 panel
   has an accessible name.
+
+### Step R1
+
+- Replaced the three-method anonymous `DocumentListener` classes in the
+  communications, ICS 205/206/215, role, organizational chart, radio channel,
+  clue, canine medical, SAR task, T-card, connect dialog and main frame code
+  with `UiSupport.onTextChange`. Each panel keeps its own `loading`/`flushing`
+  guards inside the callback.
+- Deliberately left: the `CanineMedicalPanel` safety officer listener (it has
+  a private helper inside the anonymous class) and the two `UiSupport` filter
+  listeners (their `changedUpdate` is intentionally empty).
+- No behavior change; the existing suite passes.

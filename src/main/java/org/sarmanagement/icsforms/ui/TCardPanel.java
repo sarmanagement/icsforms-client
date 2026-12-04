@@ -349,21 +349,7 @@ public class TCardPanel extends JPanel {
 	}
 
 	private void installDirectoryFilterListeners() {
-		javax.swing.event.DocumentListener docListener = new javax.swing.event.DocumentListener() {
-			@Override
-			public void insertUpdate(javax.swing.event.DocumentEvent e) {
-				applyDirectoryFilters();
-			}
-			@Override
-			public void removeUpdate(javax.swing.event.DocumentEvent e) {
-				applyDirectoryFilters();
-			}
-			@Override
-			public void changedUpdate(javax.swing.event.DocumentEvent e) {
-				applyDirectoryFilters();
-			}
-		};
-		directoryNameFilterField.getDocument().addDocumentListener(docListener);
+		UiSupport.onTextChange(directoryNameFilterField, this::applyDirectoryFilters);
 		directoryPositionFilter.addActionListener(e -> applyDirectoryFilters());
 		directoryStateFilter.addActionListener(e -> applyDirectoryFilters());
 		directoryUnitFilter.addActionListener(e -> applyDirectoryFilters());

@@ -4101,27 +4101,8 @@ public class MainFrame extends JFrame {
 		pendingDraftComponents.add(component);
 		component.addKeyListener(pendingDraftKeyListener);
 		if (component instanceof JTextComponent text) {
-			javax.swing.event.DocumentListener listener = new javax.swing.event.DocumentListener() {
-				/** {@inheritDoc} */
-				@Override
-				public void insertUpdate(javax.swing.event.DocumentEvent event) {
-					confirmPendingDraft(component);
-				}
-
-				/** {@inheritDoc} */
-				@Override
-				public void removeUpdate(javax.swing.event.DocumentEvent event) {
-					confirmPendingDraft(component);
-				}
-
-				/** {@inheritDoc} */
-				@Override
-				public void changedUpdate(javax.swing.event.DocumentEvent event) {
-					confirmPendingDraft(component);
-				}
-			};
-			text.getDocument().addDocumentListener(listener);
-			pendingDraftDocumentListeners.put(component, listener);
+			pendingDraftDocumentListeners.put(component,
+					UiSupport.onTextChange(text, () -> confirmPendingDraft(component)));
 		}
 	}
 

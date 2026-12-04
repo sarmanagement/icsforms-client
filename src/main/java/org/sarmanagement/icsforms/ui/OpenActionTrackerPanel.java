@@ -254,25 +254,7 @@ public class OpenActionTrackerPanel extends JPanel {
 	 * @param briefed briefing checkbox
 	 */
 	static void resetBriefingOnPocEdit(JTextField poc, JCheckBox briefed) {
-		poc.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
-			/** {@inheritDoc} */
-			@Override
-			public void insertUpdate(javax.swing.event.DocumentEvent event) {
-				briefed.setSelected(false);
-			}
-
-			/** {@inheritDoc} */
-			@Override
-			public void removeUpdate(javax.swing.event.DocumentEvent event) {
-				briefed.setSelected(false);
-			}
-
-			/** {@inheritDoc} */
-			@Override
-			public void changedUpdate(javax.swing.event.DocumentEvent event) {
-				briefed.setSelected(false);
-			}
-		});
+		UiSupport.onTextChange(poc, () -> briefed.setSelected(false));
 	}
 
 	/**

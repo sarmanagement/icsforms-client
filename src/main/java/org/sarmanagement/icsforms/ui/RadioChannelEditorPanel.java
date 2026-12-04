@@ -18,8 +18,6 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
-import javax.swing.event.DocumentEvent;
-import javax.swing.event.DocumentListener;
 import javax.swing.text.JTextComponent;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
@@ -197,25 +195,7 @@ final class RadioChannelEditorPanel extends JPanel {
 	 * @param action change callback.
 	 */
 	private static void onEdit(JTextComponent text, Runnable action) {
-		text.getDocument().addDocumentListener(new DocumentListener() {
-			/** {@inheritDoc} */
-			@Override
-			public void insertUpdate(DocumentEvent event) {
-				action.run();
-			}
-
-			/** {@inheritDoc} */
-			@Override
-			public void removeUpdate(DocumentEvent event) {
-				action.run();
-			}
-
-			/** {@inheritDoc} */
-			@Override
-			public void changedUpdate(DocumentEvent event) {
-				action.run();
-			}
-		});
+		UiSupport.onTextChange(text, action);
 	}
 
 	/** Applies only an explicitly selected relationship; opening never copies or invents TX. */

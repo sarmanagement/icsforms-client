@@ -29,8 +29,6 @@ import javax.swing.ListSelectionModel;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
-import javax.swing.event.DocumentEvent;
-import javax.swing.event.DocumentListener;
 import org.sarmanagement.icsforms.host.HostDiscovery;
 import org.sarmanagement.icsforms.host.HostGateway;
 import org.sarmanagement.icsforms.host.HostReachability;
@@ -211,25 +209,7 @@ final class ConnectDialog extends JDialog {
 		advancedPanel.add(pasteRow);
 		advancedPanel.setVisible(false);
 		lower.add(advancedPanel);
-		addressField.getDocument().addDocumentListener(new DocumentListener() {
-			/** {@inheritDoc} */
-			@Override
-			public void insertUpdate(DocumentEvent event) {
-				updateAddressHint();
-			}
-
-			/** {@inheritDoc} */
-			@Override
-			public void removeUpdate(DocumentEvent event) {
-				updateAddressHint();
-			}
-
-			/** {@inheritDoc} */
-			@Override
-			public void changedUpdate(DocumentEvent event) {
-				updateAddressHint();
-			}
-		});
+		UiSupport.onTextChange(addressField, this::updateAddressHint);
 		centre.add(lower, BorderLayout.SOUTH);
 		panel.add(centre, BorderLayout.CENTER);
 

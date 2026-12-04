@@ -924,22 +924,7 @@ public class CanineMedicalPanel extends JPanel {
 	 * Binds typed edits and explicit clearing directly to the shared role assignment.
 	 */
 	private void watchMedicalUnitLeader() {
-		preparedBy.getDocument().addDocumentListener(new DocumentListener() {
-			@Override
-			public void insertUpdate(DocumentEvent event) {
-				medicalUnitLeaderChanged();
-			}
-
-			@Override
-			public void removeUpdate(DocumentEvent event) {
-				medicalUnitLeaderChanged();
-			}
-
-			@Override
-			public void changedUpdate(DocumentEvent event) {
-				medicalUnitLeaderChanged();
-			}
-		});
+		UiSupport.onTextChange(preparedBy, this::medicalUnitLeaderChanged);
 	}
 
 	/**
@@ -994,22 +979,7 @@ public class CanineMedicalPanel extends JPanel {
 	 * @param invalidatesRouting whether an edit invalidates route requests.
 	 */
 	private void watch(JTextArea area, boolean invalidatesRouting) {
-		area.getDocument().addDocumentListener(new DocumentListener() {
-			@Override
-			public void insertUpdate(DocumentEvent event) {
-				inputChanged(invalidatesRouting);
-			}
-
-			@Override
-			public void removeUpdate(DocumentEvent event) {
-				inputChanged(invalidatesRouting);
-			}
-
-			@Override
-			public void changedUpdate(DocumentEvent event) {
-				inputChanged(invalidatesRouting);
-			}
-		});
+		UiSupport.onTextChange(area, () -> inputChanged(invalidatesRouting));
 	}
 
 	/**

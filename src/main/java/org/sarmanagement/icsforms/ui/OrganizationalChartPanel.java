@@ -30,8 +30,6 @@ import javax.swing.JScrollPane;
 import javax.swing.JSpinner;
 import javax.swing.JTable;
 import javax.swing.JTextField;
-import javax.swing.event.DocumentEvent;
-import javax.swing.event.DocumentListener;
 import javax.swing.table.DefaultTableModel;
 import java.awt.BorderLayout;
 import java.awt.Component;
@@ -788,20 +786,7 @@ public class OrganizationalChartPanel extends JPanel {
 		RadioChannelPicker.install(radioField, controller);
 		// Show/hide contact fields based on whether the name is currently blank.
 		updateContactVisibility(nameField, radioField, phoneField);
-		nameField.getDocument().addDocumentListener(new DocumentListener() {
-			@Override
-			public void insertUpdate(DocumentEvent e) {
-				updateContactVisibility(nameField, radioField, phoneField);
-			}
-			@Override
-			public void removeUpdate(DocumentEvent e) {
-				updateContactVisibility(nameField, radioField, phoneField);
-			}
-			@Override
-			public void changedUpdate(DocumentEvent e) {
-				updateContactVisibility(nameField, radioField, phoneField);
-			}
-		});
+		UiSupport.onTextChange(nameField, () -> updateContactVisibility(nameField, radioField, phoneField));
 
 		UiSupport.installNameAutocomplete(nameField, () -> controller.getPersonnelNames(), selectedName -> {
 			var card = controller.findPersonCard(selectedName);
@@ -825,22 +810,7 @@ public class OrganizationalChartPanel extends JPanel {
 	 */
 	private void watchRoleFields(List<JTextField> fields, Runnable update) {
 		for (JTextField field : fields) {
-			field.getDocument().addDocumentListener(new DocumentListener() {
-				@Override
-				public void insertUpdate(DocumentEvent event) {
-					update.run();
-				}
-
-				@Override
-				public void removeUpdate(DocumentEvent event) {
-					update.run();
-				}
-
-				@Override
-				public void changedUpdate(DocumentEvent event) {
-					update.run();
-				}
-			});
+			UiSupport.onTextChange(field, update);
 		}
 	}
 

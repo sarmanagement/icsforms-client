@@ -36,8 +36,6 @@ import javax.swing.JTabbedPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
-import javax.swing.event.DocumentEvent;
-import javax.swing.event.DocumentListener;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
@@ -140,25 +138,7 @@ public final class CommunicationsConsolePanel extends JPanel {
 		});
 		allIncident.addActionListener(event -> refreshLogs());
 		logs.addListSelectionListener(event -> details.setEnabled(logs.getSelectedValue() != null));
-		lookup.getDocument().addDocumentListener(new DocumentListener() {
-			/** {@inheritDoc} */
-			@Override
-			public void insertUpdate(DocumentEvent event) {
-				refreshContacts();
-			}
-
-			/** {@inheritDoc} */
-			@Override
-			public void removeUpdate(DocumentEvent event) {
-				refreshContacts();
-			}
-
-			/** {@inheritDoc} */
-			@Override
-			public void changedUpdate(DocumentEvent event) {
-				refreshContacts();
-			}
-		});
+		UiSupport.onTextChange(lookup, this::refreshContacts);
 		refreshFromModel();
 		subscription = controller.addIncidentChangeListener(change -> {
 			if (!disposed && controller.isCurrent(change.binding())) {

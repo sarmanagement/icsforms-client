@@ -3148,22 +3148,7 @@ public class SarTaskPanel extends JPanel {
 					use.setActionCommand(free);
 				}
 			};
-			assignmentTeamNumberField.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
-				@Override
-				public void insertUpdate(javax.swing.event.DocumentEvent event) {
-					refresh.run();
-				}
-
-				@Override
-				public void removeUpdate(javax.swing.event.DocumentEvent event) {
-					refresh.run();
-				}
-
-				@Override
-				public void changedUpdate(javax.swing.event.DocumentEvent event) {
-					refresh.run();
-				}
-			});
+			UiSupport.onTextChange(assignmentTeamNumberField, refresh);
 			JPanel box = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 6, 0));
 			box.setOpaque(false);
 			box.putClientProperty(UiSupport.LABEL_TARGET_PROPERTY, assignmentTeamNumberField);

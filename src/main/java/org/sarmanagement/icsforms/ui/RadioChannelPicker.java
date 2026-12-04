@@ -21,8 +21,6 @@ import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import javax.swing.JTable;
 import javax.swing.DefaultCellEditor;
-import javax.swing.event.DocumentEvent;
-import javax.swing.event.DocumentListener;
 import javax.swing.table.DefaultTableCellRenderer;
 import java.awt.BorderLayout;
 import java.awt.Component;
@@ -52,25 +50,7 @@ final class RadioChannelPicker {
 			return;
 		}
 		field.putClientProperty("radioChannelPicker", Boolean.TRUE);
-		field.getDocument().addDocumentListener(new DocumentListener() {
-			/** {@inheritDoc} */
-			@Override
-			public void insertUpdate(DocumentEvent event) {
-				field.putClientProperty("radioChannelId", null);
-			}
-
-			/** {@inheritDoc} */
-			@Override
-			public void removeUpdate(DocumentEvent event) {
-				field.putClientProperty("radioChannelId", null);
-			}
-
-			/** {@inheritDoc} */
-			@Override
-			public void changedUpdate(DocumentEvent event) {
-				field.putClientProperty("radioChannelId", null);
-			}
-		});
+		UiSupport.onTextChange(field, () -> field.putClientProperty("radioChannelId", null));
 		AbstractAction action = new AbstractAction("Choose communications plan channel…") {
 			/** {@inheritDoc} */
 			@Override
@@ -255,25 +235,7 @@ final class RadioChannelPicker {
 				}
 			}
 		};
-		filter.getDocument().addDocumentListener(new DocumentListener() {
-			/** {@inheritDoc} */
-			@Override
-			public void insertUpdate(DocumentEvent event) {
-				update.run();
-			}
-
-			/** {@inheritDoc} */
-			@Override
-			public void removeUpdate(DocumentEvent event) {
-				update.run();
-			}
-
-			/** {@inheritDoc} */
-			@Override
-			public void changedUpdate(DocumentEvent event) {
-				update.run();
-			}
-		});
+		UiSupport.onTextChange(filter, update);
 		update.run();
 		RadioChannel[] result = {null};
 		JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));

@@ -789,26 +789,12 @@ public class Ics215Panel extends JPanel {
 	 */
 	private void listenForNeedUpdates(JTextField requiredSingles, JTextField requiredTeams, JTextField haveSingles,
 			JTextField haveTeams, JTextField needSingles, JTextField needTeams) {
-		javax.swing.event.DocumentListener listener = new javax.swing.event.DocumentListener() {
-			@Override
-			public void insertUpdate(javax.swing.event.DocumentEvent event) {
-				updateNeedFields(requiredSingles, requiredTeams, haveSingles, haveTeams, needSingles, needTeams);
-			}
-
-			@Override
-			public void removeUpdate(javax.swing.event.DocumentEvent event) {
-				updateNeedFields(requiredSingles, requiredTeams, haveSingles, haveTeams, needSingles, needTeams);
-			}
-
-			@Override
-			public void changedUpdate(javax.swing.event.DocumentEvent event) {
-				updateNeedFields(requiredSingles, requiredTeams, haveSingles, haveTeams, needSingles, needTeams);
-			}
-		};
-		requiredSingles.getDocument().addDocumentListener(listener);
-		requiredTeams.getDocument().addDocumentListener(listener);
-		haveSingles.getDocument().addDocumentListener(listener);
-		haveTeams.getDocument().addDocumentListener(listener);
+		Runnable updateNeeds = () -> updateNeedFields(requiredSingles, requiredTeams, haveSingles, haveTeams,
+				needSingles, needTeams);
+		UiSupport.onTextChange(requiredSingles, updateNeeds);
+		UiSupport.onTextChange(requiredTeams, updateNeeds);
+		UiSupport.onTextChange(haveSingles, updateNeeds);
+		UiSupport.onTextChange(haveTeams, updateNeeds);
 	}
 
 	/**

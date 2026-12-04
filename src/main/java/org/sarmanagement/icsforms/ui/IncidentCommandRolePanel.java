@@ -32,8 +32,6 @@ import javax.swing.JSplitPane;
 import javax.swing.JTextField;
 import javax.swing.JTextArea;
 import javax.swing.SwingConstants;
-import javax.swing.event.DocumentEvent;
-import javax.swing.event.DocumentListener;
 import javax.swing.text.JTextComponent;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.DefaultTableCellRenderer;
@@ -215,27 +213,8 @@ public class IncidentCommandRolePanel extends JPanel {
 
 	/** Tracks approval drafts so live changes cannot replace partially typed values. */
 	private void installApprovalDraftListeners() {
-		DocumentListener listener = new DocumentListener() {
-			/** {@inheritDoc} */
-			@Override
-			public void insertUpdate(DocumentEvent event) {
-				markApprovalDraftDirty();
-			}
-
-			/** {@inheritDoc} */
-			@Override
-			public void removeUpdate(DocumentEvent event) {
-				markApprovalDraftDirty();
-			}
-
-			/** {@inheritDoc} */
-			@Override
-			public void changedUpdate(DocumentEvent event) {
-				markApprovalDraftDirty();
-			}
-		};
 		for (JTextComponent field : new JTextComponent[] { approver, signature }) {
-			field.getDocument().addDocumentListener(listener);
+			UiSupport.onTextChange(field, this::markApprovalDraftDirty);
 		}
 	}
 

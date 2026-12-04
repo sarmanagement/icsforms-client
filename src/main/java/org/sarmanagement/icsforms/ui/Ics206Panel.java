@@ -18,8 +18,6 @@ import javax.swing.JTable;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.table.DefaultTableModel;
-import javax.swing.event.DocumentEvent;
-import javax.swing.event.DocumentListener;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.FlowLayout;
@@ -390,22 +388,7 @@ public class Ics206Panel extends JPanel {
 	 * @param medicalLeader true for Medical Unit Leader, false for Safety Officer.
 	 */
 	private void watchMedicalRole(JTextField field, JTextField otherField, boolean medicalLeader) {
-		field.getDocument().addDocumentListener(new DocumentListener() {
-			@Override
-			public void insertUpdate(DocumentEvent event) {
-				roleFieldChanged(field, otherField, medicalLeader);
-			}
-
-			@Override
-			public void removeUpdate(DocumentEvent event) {
-				roleFieldChanged(field, otherField, medicalLeader);
-			}
-
-			@Override
-			public void changedUpdate(DocumentEvent event) {
-				roleFieldChanged(field, otherField, medicalLeader);
-			}
-		});
+		UiSupport.onTextChange(field, () -> roleFieldChanged(field, otherField, medicalLeader));
 	}
 
 	/**
@@ -488,22 +471,7 @@ public class Ics206Panel extends JPanel {
 	 * @param field editable text field.
 	 */
 	private void watch(JTextField field, Consumer<String> update) {
-		field.getDocument().addDocumentListener(new DocumentListener() {
-			@Override
-			public void insertUpdate(DocumentEvent event) {
-				inputChanged(field.getText(), update);
-			}
-
-			@Override
-			public void removeUpdate(DocumentEvent event) {
-				inputChanged(field.getText(), update);
-			}
-
-			@Override
-			public void changedUpdate(DocumentEvent event) {
-				inputChanged(field.getText(), update);
-			}
-		});
+		UiSupport.onTextChange(field, () -> inputChanged(field.getText(), update));
 	}
 
 	/**
@@ -512,22 +480,7 @@ public class Ics206Panel extends JPanel {
 	 * @param area editable text area.
 	 */
 	private void watch(JTextArea area, Consumer<String> update) {
-		area.getDocument().addDocumentListener(new DocumentListener() {
-			@Override
-			public void insertUpdate(DocumentEvent event) {
-				inputChanged(area.getText(), update);
-			}
-
-			@Override
-			public void removeUpdate(DocumentEvent event) {
-				inputChanged(area.getText(), update);
-			}
-
-			@Override
-			public void changedUpdate(DocumentEvent event) {
-				inputChanged(area.getText(), update);
-			}
-		});
+		UiSupport.onTextChange(area, () -> inputChanged(area.getText(), update));
 	}
 
 	/**

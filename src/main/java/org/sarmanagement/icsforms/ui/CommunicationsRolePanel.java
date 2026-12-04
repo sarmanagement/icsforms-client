@@ -21,8 +21,6 @@ import javax.swing.JTable;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.RowFilter;
-import javax.swing.event.DocumentEvent;
-import javax.swing.event.DocumentListener;
 import javax.swing.table.AbstractTableModel;
 import javax.swing.table.TableRowSorter;
 import java.awt.BorderLayout;
@@ -301,46 +299,9 @@ public class CommunicationsRolePanel extends JPanel {
 				loadSelectedChannel();
 			}
 		});
-		filter.getDocument().addDocumentListener(new DocumentListener() {
-			/** {@inheritDoc} */
-			@Override
-			public void insertUpdate(DocumentEvent event) {
-				applyFilter();
-			}
-
-			/** {@inheritDoc} */
-			@Override
-			public void removeUpdate(DocumentEvent event) {
-				applyFilter();
-			}
-
-			/** {@inheritDoc} */
-			@Override
-			public void changedUpdate(DocumentEvent event) {
-				applyFilter();
-			}
-		});
-		DocumentListener dirtyListener = new DocumentListener() {
-			/** {@inheritDoc} */
-			@Override
-			public void insertUpdate(DocumentEvent event) {
-				markEditorDirty();
-			}
-
-			/** {@inheritDoc} */
-			@Override
-			public void removeUpdate(DocumentEvent event) {
-				markEditorDirty();
-			}
-
-			/** {@inheritDoc} */
-			@Override
-			public void changedUpdate(DocumentEvent event) {
-				markEditorDirty();
-			}
-		};
+		UiSupport.onTextChange(filter, this::applyFilter);
 		for (javax.swing.text.JTextComponent field : List.of(coverage, relay, checkedBy, checkNotes)) {
-			field.getDocument().addDocumentListener(dirtyListener);
+			UiSupport.onTextChange(field, this::markEditorDirty);
 		}
 		checkStatus.addActionListener(event -> markEditorDirty());
 	}

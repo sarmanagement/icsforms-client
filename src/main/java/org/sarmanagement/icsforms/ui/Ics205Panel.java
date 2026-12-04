@@ -24,8 +24,6 @@ import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.table.AbstractTableModel;
-import javax.swing.event.DocumentEvent;
-import javax.swing.event.DocumentListener;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
@@ -125,28 +123,9 @@ public final class Ics205Panel extends JPanel {
 		footer.add(validation, BorderLayout.SOUTH);
 		add(footer, BorderLayout.SOUTH);
 		refreshFromModel();
-		DocumentListener listener = new DocumentListener() {
-			/** {@inheritDoc} */
-			@Override
-			public void insertUpdate(DocumentEvent event) {
-				changed();
-			}
-
-			/** {@inheritDoc} */
-			@Override
-			public void removeUpdate(DocumentEvent event) {
-				changed();
-			}
-
-			/** {@inheritDoc} */
-			@Override
-			public void changedUpdate(DocumentEvent event) {
-				changed();
-			}
-		};
 		for (javax.swing.text.JTextComponent field : new javax.swing.text.JTextComponent[]{
 				instructions, preparedBy}) {
-			field.getDocument().addDocumentListener(listener);
+			UiSupport.onTextChange(field, this::changed);
 		}
 		preparedDatePresent.addActionListener(event -> changed());
 		preparedDate.addChangeListener(event -> {
