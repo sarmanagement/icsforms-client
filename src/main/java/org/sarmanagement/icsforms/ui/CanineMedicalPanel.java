@@ -426,15 +426,15 @@ public class CanineMedicalPanel extends JPanel {
 		save.addActionListener(event -> exportDirectory());
 		JPanel base = new JPanel(new GridLayout(0, 6, 4, 3));
 		base.setBorder(BorderFactory.createTitledBorder("Staging / base location"));
-		base.add(new JLabel("Incident location"));
+		base.add(UiSupport.label("Incident location", routingBaseLocations));
 		base.add(routingBaseLocations);
 		base.add(new JLabel(""));
 		base.add(new JLabel(""));
 		base.add(new JLabel(""));
 		base.add(new JLabel(""));
-		base.add(new JLabel("Label"));
+		base.add(UiSupport.label("Label", stagingLabel));
 		base.add(stagingLabel);
-		base.add(new JLabel("Full address"));
+		base.add(UiSupport.label("Full address", stagingAddress));
 		base.add(stagingAddress);
 		geocodeBaseButton.setText("2. Look up base address…");
 		geocodeBaseButton.addActionListener(event -> geocodeBase());
@@ -442,11 +442,11 @@ public class CanineMedicalPanel extends JPanel {
 		setBaseCoordinatesButton.setText("2. Set coordinates");
 		setBaseCoordinatesButton.addActionListener(event -> setManualBaseCoordinates());
 		base.add(setBaseCoordinatesButton);
-		base.add(new JLabel("Latitude"));
+		base.add(UiSupport.label("Latitude", stagingLatitude));
 		base.add(stagingLatitude);
-		base.add(new JLabel("Longitude"));
+		base.add(UiSupport.label("Longitude", stagingLongitude));
 		base.add(stagingLongitude);
-		base.add(new JLabel("Closest N"));
+		base.add(UiSupport.label("Closest N", shortlistLimit));
 		base.add(shortlistLimit);
 		calculateRoutesButton.addActionListener(event -> calculateRoutes());
 		base.add(calculateRoutesButton);
@@ -581,13 +581,13 @@ public class CanineMedicalPanel extends JPanel {
 		planSections.addTab("Veterinary Hospitals", buildVeterinaryHospitalArea());
 		JPanel review = new JPanel(new GridLayout(2, 4, 4, 2));
 		review.setBorder(BorderFactory.createTitledBorder("Preparation / Safety review"));
-		review.add(new JLabel("Medical Unit Leader"));
+		review.add(UiSupport.label("Medical Unit Leader", preparedBy));
 		review.add(preparedBy);
-		review.add(new JLabel("Prepared at"));
+		review.add(UiSupport.label("Prepared at", preparedAt));
 		review.add(preparedAt);
-		review.add(new JLabel("Safety Officer"));
+		review.add(UiSupport.label("Safety Officer", safetyOfficer));
 		review.add(safetyOfficer);
-		review.add(new JLabel("Review status"));
+		review.add(UiSupport.label("Review status", reviewStatus));
 		review.add(reviewStatus);
 		JPanel root = new JPanel(new BorderLayout());
 		root.add(planSections, BorderLayout.CENTER);
@@ -612,15 +612,15 @@ public class CanineMedicalPanel extends JPanel {
 		constraints.insets = new java.awt.Insets(2, 4, 2, 4);
 
 		constraints.gridy = 0;
-		fields.add(new JLabel("Medical aid stations"), constraints);
+		fields.add(UiSupport.label("Medical aid stations", aidStations), constraints);
 		constraints.gridy = 1;
 		fields.add(new JScrollPane(aidStations), constraints);
 		constraints.gridy = 2;
-		fields.add(new JLabel("Poison-control contact"), constraints);
+		fields.add(UiSupport.label("Poison-control contact", poisonContact), constraints);
 		constraints.gridy = 3;
 		fields.add(poisonContact, constraints);
 		constraints.gridy = 4;
-		fields.add(new JLabel("Special medical emergency procedures"), constraints);
+		fields.add(UiSupport.label("Special medical emergency procedures", procedures), constraints);
 		constraints.gridy = 5;
 		fields.add(new JScrollPane(procedures), constraints);
 		constraints.gridy = 6;
@@ -679,9 +679,10 @@ public class CanineMedicalPanel extends JPanel {
 	private JPanel buildVeterinaryHospitalArea() {
 		JPanel hospitals = new JPanel(new BorderLayout(4, 4));
 		JPanel details = new JPanel(new GridLayout(0, 2, 6, 4));
-		details.add(new JLabel("Onsite veterinarian"));
+		details.add(UiSupport.label("Onsite veterinarian", onsiteVet));
 		details.add(onsiteVet);
-		details.add(new JLabel("Linked veterinary personnel (recorded status/location only)"));
+		details.add(UiSupport.label("Linked veterinary personnel (recorded status/location only)",
+				veterinaryPersonnel));
 		veterinaryPersonnel.setVisibleRowCount(4);
 		veterinaryPersonnel.getAccessibleContext().setAccessibleName("Linked veterinary personnel T-cards");
 		JPanel linkedPanel = new JPanel(new BorderLayout(4, 4));
@@ -695,7 +696,7 @@ public class CanineMedicalPanel extends JPanel {
 		personnelButtons.add(removePersonnel);
 		linkedPanel.add(personnelButtons, BorderLayout.SOUTH);
 		details.add(linkedPanel);
-		details.add(new JLabel("Veterinary capabilities / notes"));
+		details.add(UiSupport.label("Veterinary capabilities / notes", capabilityNotes));
 		details.add(new JScrollPane(capabilityNotes));
 		hospitals.add(details, BorderLayout.NORTH);
 		JPanel snapshots = new JPanel(new BorderLayout(4, 4));

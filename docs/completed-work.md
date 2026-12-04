@@ -921,3 +921,11 @@ Human platform verification remains unrun.
   215 panels, Safety, SAR task, T-card, clue log, open action tracker, incident
   context, host sharing and incident manager windows.
 - Remaining steps are tracked in `DraftWorkPlan.md`.
+
+### Step A2 (partial)
+
+- `UiSupport.label(text, target)` creates a label whose `labelFor` is the
+  field it describes (resolving a scroll pane to its view).
+- Applied to the ICS 215 header, assignment, heading and preparer dialogs
+  (count fields also get accessible names), the Canine/Medical plan fields,
+  `HostSharingDialog` and `ConnectDialog`.

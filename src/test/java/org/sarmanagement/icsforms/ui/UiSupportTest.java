@@ -320,4 +320,12 @@ class UiSupportTest {
 		field.setText("x");
 		assertEquals(2, calls[0]);
 	}
+
+	@Test
+	void labelAssociatesWithTargetAndResolvesScrollPaneView() {
+		JTextField field = new JTextField();
+		javax.swing.JTextArea area = new javax.swing.JTextArea();
+		assertSame(field, UiSupport.label("Name", field).getLabelFor());
+		assertSame(area, UiSupport.label("Notes", new javax.swing.JScrollPane(area)).getLabelFor());
+	}
 }

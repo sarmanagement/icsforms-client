@@ -488,13 +488,13 @@ public class HostSharingDialog extends JDialog {
 	 */
 	private void buildLayout() {
 		JPanel settings = new JPanel(new FlowLayout(FlowLayout.LEFT));
-		settings.add(new JLabel("Host address devices enter:"));
+		settings.add(UiSupport.label("Host address devices enter:", hostField));
 		settings.add(hostField);
 		settings.add(addressChoice);
 		JPanel ports = new JPanel(new FlowLayout(FlowLayout.LEFT));
-		ports.add(new JLabel("Data port (0 = any free port):"));
+		ports.add(UiSupport.label("Data port (0 = any free port):", portSpinner));
 		ports.add(portSpinner);
-		ports.add(new JLabel("Pairing port:"));
+		ports.add(UiSupport.label("Pairing port:", enrollmentSpinner));
 		ports.add(enrollmentSpinner);
 		addressChoice.addActionListener(event -> {
 			String chosen = (String) addressChoice.getSelectedItem();
@@ -555,7 +555,7 @@ public class HostSharingDialog extends JDialog {
 		waitingTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 		waitingTable.setPreferredScrollableViewportSize(new Dimension(450, waitingTable.getRowHeight() * 2));
 		JPanel entryRow = new JPanel(new FlowLayout(FlowLayout.LEFT));
-		entryRow.add(new JLabel("Number shown on that device:"));
+		entryRow.add(UiSupport.label("Number shown on that device:", entryField));
 		entryRow.add(entryField);
 		entryRow.add(entryButton);
 		entryField.setEnabled(false);

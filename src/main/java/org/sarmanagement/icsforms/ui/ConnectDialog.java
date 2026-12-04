@@ -189,22 +189,23 @@ final class ConnectDialog extends JDialog {
 		JPanel lower = new JPanel();
 		lower.setLayout(new BoxLayout(lower, BoxLayout.Y_AXIS));
 		JPanel deviceRow = new JPanel(new FlowLayout(FlowLayout.LEFT));
-		deviceRow.add(new JLabel("This device:"));
+		deviceRow.add(UiSupport.label("This device:", deviceField));
 		deviceRow.add(deviceField);
-		deviceRow.add(new JLabel("Your name:"));
+		deviceRow.add(UiSupport.label("Your name:", userField));
 		deviceRow.add(userField);
 		lower.add(deviceRow);
 		advancedPanel.setLayout(new BoxLayout(advancedPanel, BoxLayout.Y_AXIS));
 		advancedPanel.setBorder(BorderFactory.createTitledBorder("Advanced"));
 		JPanel addressRow = new JPanel(new FlowLayout(FlowLayout.LEFT));
-		addressRow.add(new JLabel("Host address (name or IP, optionally :port; default port 8444):"));
+		addressRow.add(UiSupport.label("Host address (name or IP, optionally :port; default port 8444):",
+				addressField));
 		addressRow.add(addressField);
 		advancedPanel.add(addressRow);
 		addressHint.setAlignmentX(Component.LEFT_ALIGNMENT);
 		advancedPanel.add(addressHint);
 		JPanel pasteRow = new JPanel(new BorderLayout());
 		pasteRow.setAlignmentX(Component.LEFT_ALIGNMENT);
-		pasteRow.add(new JLabel("Or paste an invitation or QR text:"), BorderLayout.NORTH);
+		pasteRow.add(UiSupport.label("Or paste an invitation or QR text:", invitationArea), BorderLayout.NORTH);
 		invitationArea.setLineWrap(true);
 		pasteRow.add(new JScrollPane(invitationArea), BorderLayout.CENTER);
 		advancedPanel.add(pasteRow);

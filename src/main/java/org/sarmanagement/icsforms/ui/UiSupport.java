@@ -439,6 +439,20 @@ final class UiSupport {
 		panel.putClientProperty(FORM_SPACER_PROPERTY, spacer);
 	}
 
+	/**
+	 * Creates a label associated with the component it describes, so assistive technology announces the label as
+	 * the component's name and the label's mnemonic (if any) focuses the component.
+	 *
+	 * @param text visible label text.
+	 * @param target component the label describes; a scroll pane is resolved to the view it wraps.
+	 * @return label whose {@code labelFor} is the target.
+	 */
+	static JLabel label(String text, JComponent target) {
+		JLabel label = new JLabel(text);
+		label.setLabelFor(labelTarget(target));
+		return label;
+	}
+
 	private static JComponent labelTarget(JComponent component) {
 		if (component.getClientProperty(LABEL_TARGET_PROPERTY) instanceof JComponent target) {
 			return target;
