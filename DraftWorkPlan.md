@@ -730,7 +730,7 @@ behavior. Delivered steps are recorded in
 | A3 | Delivered | `UiSupport.mnemonic` and `UiSupport.installDialogKeys` (default button on Enter, Escape cancels); applied to the connect, incident manager, incident picker, bring-forward, diagnostics and host sharing dialogs. Regression tests cover the helpers and ICS 206 table names. Mnemonics for the remaining dialogs and a broader focus-order test remain candidates, folded into R4. |
 | R1 | Delivered | `onTextChange` rolled out to the hand-written `DocumentListener` classes; see `docs/completed-work.md`. |
 | R2 | Delivered | Shared builders, `buttonBar` and a naming `section` helper are in `UiSupport`; see `docs/completed-work.md`. The `readOnlyArea`/per-panel `textArea` variants and multi-line or compound-border sites were left as they are. |
-| R3 | In progress | Split `UiSupport` into focused classes. Agreed design: keep `UiSupport` as a permanent, non-deprecated facade of delegating methods for widget, form, date/time, sync and dialog helpers; move the stateful incident-window registry out entirely (done, step R3a). `DateTimeUi`, `A11ySupport` and `ModelSync` are extracted (R3b). Remaining: `FormSupport`, `DialogSupport`. |
+| R3 | Delivered | `UiSupport` is now a non-deprecated facade over `FormSupport`, `A11ySupport`, `ModelSync`, `DateTimeUi` and `DialogSupport`; the stateful registry moved to `IncidentWindowRegistry`. See `docs/completed-work.md`. |
 | R4 | Planned | Contrast, font-scaling and theme review (high-contrast and dark options) and a consistent `JOptionPane` title/parent policy. |
 
 Exit criteria for each step: existing panel tests pass unchanged, new helpers

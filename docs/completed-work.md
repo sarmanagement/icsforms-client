@@ -1000,3 +1000,15 @@ Human platform verification remains unrun.
 - `UiSupport` keeps one-line delegating methods for all of them, not
   deprecated, so no call site changed. The display-zone state lives only in
   `DateTimeUi`.
+
+### Step R3c
+
+- Extracted `FormSupport` (form panels and rows, required-field marking,
+  standard text controls, titled sections, button bars, inline captioned rows,
+  null-safe cell/text readers) and `DialogSupport` (resizable confirm, option
+  and message dialogs, filterable selection and name pickers, combo popup
+  behavior).
+- `UiSupport` is now a thin facade of non-deprecated delegates plus the
+  `LabeledField` record and the `LABEL_TARGET_PROPERTY` and
+  `REQUIRED_FIELD_BACKGROUND` constants, which alias the new owners. Task label
+  helpers remain in the facade. No call site changed; this completes R3.
