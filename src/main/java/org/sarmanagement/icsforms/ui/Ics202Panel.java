@@ -707,7 +707,22 @@ private final EditorCommitGuard editorCommitGuard;
 		registerFormChecks();
 		JPanel panel = new JPanel(new BorderLayout(0, 4));
 		panel.setOpaque(false);
-		JPanel checks = new JPanel(new GridLayout(0, 4, 4, 4));
+		// Width is capped so wide platform fonts truncate a label (tooltips carry the full text) instead of forcing
+		// a horizontal scroll bar on the whole form.
+		JPanel checks = new JPanel(new GridLayout(0, 4, 4, 4)) {
+			/** {@inheritDoc} */
+			@Override
+			public java.awt.Dimension getPreferredSize() {
+				java.awt.Dimension size = super.getPreferredSize();
+				return new java.awt.Dimension(Math.min(size.width, 640), size.height);
+			}
+
+			/** {@inheritDoc} */
+			@Override
+			public java.awt.Dimension getMinimumSize() {
+				return new java.awt.Dimension(0, super.getMinimumSize().height);
+			}
+		};
 		checks.setOpaque(false);
 		formChecks.values().forEach(checks::add);
 		panel.add(checks, BorderLayout.NORTH);
@@ -733,6 +748,9 @@ private final EditorCommitGuard editorCommitGuard;
 		formChecks.forEach((key, check) -> {
 			check.setOpaque(false);
 			check.setToolTipText(MainFrame.exportFormDisplayLabel(key));
+			if (key.startsWith("Clue Log (")) {
+				check.setText("Clue Log (adapted)");
+			}
 		});
 	}
 
