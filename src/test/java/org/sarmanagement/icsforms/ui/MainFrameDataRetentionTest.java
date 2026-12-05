@@ -378,7 +378,7 @@ class MainFrameDataRetentionTest {
 				new EditorCase("ics201Panel", WorkspaceDestination.of(WorkspaceId.ICS_201),
 						List.of("incidentNumberField", "mapSketchArea", "situationSummaryArea", "objectivesArea")),
 				new EditorCase("ics202Panel", WorkspaceDestination.of(WorkspaceId.ICS_202),
-						List.of("commandEmphasisArea", "situationalAwarenessArea", "additionalFormsArea")),
+						List.of("commandEmphasisArea", "situationalAwarenessArea", "additionalFormsField")),
 				new EditorCase("ics204Panel", WorkspaceDestination.of(WorkspaceId.ICS_204),
 						List.of("sharedAssignmentArea", "specialInstructionsArea")),
 				new EditorCase("ics205Panel", WorkspaceDestination.of(WorkspaceId.ICS_205),

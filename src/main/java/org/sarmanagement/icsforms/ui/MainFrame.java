@@ -3186,7 +3186,7 @@ public class MainFrame extends JFrame {
 	 * @param form incident briefing, possibly absent in an older document.
 	 * @return true when briefing-specific content was entered.
 	 */
-	private static boolean hasBriefingContent(Ics201Form form) {
+	static boolean hasBriefingContent(Ics201Form form) {
 		return form != null && (!form.getIncidentNumber().isBlank()
 				|| !form.getMapSketch().isBlank()
 				|| !form.getSituationSummary().isBlank()

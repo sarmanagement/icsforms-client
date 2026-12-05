@@ -58,7 +58,8 @@ private final EditorCommitGuard editorCommitGuard;
 	private final JCheckBox includeCanine206 = new JCheckBox("ICS 206CANINE (adapted)");
 	private final JCheckBox includeSarTaskAssignment = new JCheckBox("SAR Task Assignment");
 	private final JCheckBox includeMapPacket = new JCheckBox("Map packet");
-	private final JTextArea additionalFormsArea = UiSupport.textArea(2);
+	private final JTextField additionalFormsField = UiSupport.named(UiSupport.textField(), "Other items to include");
+	private final java.util.Map<String, JCheckBox> formChecks = new java.util.LinkedHashMap<>();
 	private final JTextField preparedByNameField = UiSupport.textField();
 	private final JTextField preparedByPositionField = UiSupport.textField();
 	private final JTextField approvedByNameField = UiSupport.textField();
@@ -469,6 +470,8 @@ private final EditorCommitGuard editorCommitGuard;
 		situationalAwarenessArea.setText(nullSafe(form.getSituationalAwareness()));
 		siteSafetyPlanRequired.setSelected(form.isSiteSafetyPlanRequired());
 		setIncludedForms(form.getIncidentActionPlanAttachments());
+		// Content-driven checks are folded into the model so an unchanged tab switch is not seen as an edit.
+		form.setIncidentActionPlanAttachments(getIncludedForms());
 		preparedByNameField.setText(nullSafe(form.getPreparedByName()));
 		preparedByPositionField.setText(nullSafe(form.getPreparedByPositionTitle()));
 		approvedByNameField.setText(nullSafe(form.getApprovedByIncidentCommanderName()));
@@ -701,24 +704,64 @@ private final EditorCommitGuard editorCommitGuard;
 	 * @return attachment controls.
 	 */
 	private JPanel includedFormsPanel() {
+		registerFormChecks();
 		JPanel panel = new JPanel(new BorderLayout(0, 4));
 		panel.setOpaque(false);
-		JPanel checks = new JPanel(new GridLayout(0, 2, 4, 4));
+		JPanel checks = new JPanel(new GridLayout(0, 4, 4, 4));
 		checks.setOpaque(false);
-		checks.add(includeIcs202);
-		checks.add(includeIcs204);
-		checks.add(includeIcs205);
-		checks.add(includeIcs208);
-		checks.add(includeIcs215a);
-		checks.add(includeIcs206);
-		checks.add(includeCanine206);
-		checks.add(includeSarTaskAssignment);
-		checks.add(includeMapPacket);
+		formChecks.values().forEach(checks::add);
 		panel.add(checks, BorderLayout.NORTH);
-		JScrollPane scrollPane = new JScrollPane(additionalFormsArea);
-		scrollPane.setPreferredSize(new java.awt.Dimension(100, 60));
-		panel.add(scrollPane, BorderLayout.CENTER);
+		JPanel other = new JPanel(new BorderLayout(4, 0));
+		other.setOpaque(false);
+		other.add(UiSupport.label("Other items (separate with ;)", additionalFormsField), BorderLayout.WEST);
+		other.add(additionalFormsField, BorderLayout.CENTER);
+		panel.add(other, BorderLayout.SOUTH);
 		return panel;
+	}
+
+	/**
+	 * Registers one checkbox per attachable form, in form order, followed by the map packet.
+	 */
+	private void registerFormChecks() {
+		java.util.Map<String, JCheckBox> existing = java.util.Map.of("ICS 202", includeIcs202, "ICS 204", includeIcs204,
+				"ICS 205", includeIcs205, "ICS 208", includeIcs208, "ICS 215A", includeIcs215a, "ICS 206",
+				includeIcs206, "ICS 206CANINE", includeCanine206, "SAR Task Assignment", includeSarTaskAssignment);
+		for (String key : org.sarmanagement.icsforms.pdf.FormOrder.formKeys()) {
+			formChecks.put(key, existing.getOrDefault(key, new JCheckBox(key)));
+		}
+		formChecks.put("Map packet", includeMapPacket);
+		formChecks.forEach((key, check) -> {
+			check.setOpaque(false);
+			check.setToolTipText(MainFrame.exportFormDisplayLabel(key));
+		});
+	}
+
+	/**
+	 * Marks forms that have content, and colors them by approval state: green when approved and current, yellow
+	 * when content is unapproved or changed since approval. The state is also exposed as the accessible
+	 * description so color is not the only cue.
+	 */
+	private void applyAttachmentStatus() {
+		AppData data = controller.getData();
+		formChecks.forEach((key, check) -> {
+			if (IapAttachmentStatus.hasContent(data, key)) {
+				check.setSelected(true);
+			}
+			IapAttachmentStatus.Approval approval = IapAttachmentStatus.approval(data, key);
+			String description = switch (approval) {
+				case APPROVED -> "Approved and current";
+				case PENDING -> "Has content; not approved or changed since approval";
+				case NONE -> IapAttachmentStatus.hasContent(data, key) ? "Has content" : "No content";
+			};
+			check.getAccessibleContext().setAccessibleDescription(description);
+			check.setToolTipText(MainFrame.exportFormDisplayLabel(key) + " — " + description);
+			check.setOpaque(approval != IapAttachmentStatus.Approval.NONE);
+			check.setBackground(switch (approval) {
+				case APPROVED -> new Color(198, 232, 198);
+				case PENDING -> new Color(255, 240, 160);
+				case NONE -> null;
+			});
+		});
 	}
 
 	/**
@@ -727,40 +770,19 @@ private final EditorCommitGuard editorCommitGuard;
 	 * @param items selected form names.
 	 */
 	private void setIncludedForms(List<String> items) {
-		includeIcs202.setSelected(false);
-		includeIcs204.setSelected(false);
-		includeIcs205.setSelected(false);
-		includeIcs208.setSelected(false);
-		includeIcs215a.setSelected(false);
-		includeIcs206.setSelected(false);
-		includeCanine206.setSelected(false);
-		includeSarTaskAssignment.setSelected(false);
-		includeMapPacket.setSelected(false);
+		formChecks.values().forEach(check -> check.setSelected(false));
 		List<String> additional = new ArrayList<>();
 		for (String item : items) {
-			if ("ICS 202".equalsIgnoreCase(item)) {
-				includeIcs202.setSelected(true);
-			} else if ("ICS 204".equalsIgnoreCase(item)) {
-				includeIcs204.setSelected(true);
-			} else if ("ICS 205".equalsIgnoreCase(item)) {
-				includeIcs205.setSelected(true);
-			} else if ("ICS 208".equalsIgnoreCase(item)) {
-				includeIcs208.setSelected(true);
-			} else if ("ICS 215A".equalsIgnoreCase(item)) {
-				includeIcs215a.setSelected(true);
-			} else if ("ICS 206".equalsIgnoreCase(item)) {
-				includeIcs206.setSelected(true);
-			} else if ("ICS 206CANINE".equalsIgnoreCase(item)) {
-				includeCanine206.setSelected(true);
-			} else if ("SAR Task Assignment".equalsIgnoreCase(item)) {
-				includeSarTaskAssignment.setSelected(true);
-			} else if ("Map packet".equalsIgnoreCase(item)) {
-				includeMapPacket.setSelected(true);
+			JCheckBox match = formChecks.entrySet().stream().filter(entry -> entry.getKey().equalsIgnoreCase(item))
+					.map(java.util.Map.Entry::getValue).findFirst().orElse(null);
+			if (match != null) {
+				match.setSelected(true);
 			} else {
 				additional.add(item);
 			}
 		}
-		additionalFormsArea.setText(String.join("\n", additional));
+		additionalFormsField.setText(String.join("; ", additional));
+		applyAttachmentStatus();
 	}
 
 	/**
@@ -770,34 +792,12 @@ private final EditorCommitGuard editorCommitGuard;
 	 */
 	private List<String> getIncludedForms() {
 		List<String> items = new ArrayList<>();
-		if (includeIcs202.isSelected()) {
-			items.add("ICS 202");
-		}
-		if (includeIcs204.isSelected()) {
-			items.add("ICS 204");
-		}
-		if (includeIcs205.isSelected()) {
-			items.add("ICS 205");
-		}
-		if (includeIcs208.isSelected()) {
-			items.add("ICS 208");
-		}
-		if (includeIcs215a.isSelected()) {
-			items.add("ICS 215A");
-		}
-		if (includeIcs206.isSelected()) {
-			items.add("ICS 206");
-		}
-		if (includeCanine206.isSelected()) {
-			items.add("ICS 206CANINE");
-		}
-		if (includeSarTaskAssignment.isSelected()) {
-			items.add("SAR Task Assignment");
-		}
-		if (includeMapPacket.isSelected()) {
-			items.add("Map packet");
-		}
-		items.addAll(lines(additionalFormsArea.getText()));
+		formChecks.forEach((key, check) -> {
+			if (check.isSelected()) {
+				items.add(key);
+			}
+		});
+		items.addAll(lines(additionalFormsField.getText().replace(';', '\n')));
 		return items;
 	}
 

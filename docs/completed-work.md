@@ -1021,3 +1021,17 @@ Human platform verification remains unrun.
   association, so the shared form normally opens without a scroll bar.
 - Test: `IncidentContextPanelTest` checks the five-row viewport and a bounded
   preferred height.
+
+### ICS 202 included forms and attachments
+
+- The included-forms area is a four-column checkbox grid (every standard form key
+  plus the map packet) with no scroll list.
+- A form is checked when it has content (`IapAttachmentStatus`). Forms with an
+  approval or review concept are green when approved and current, yellow when
+  content is unapproved or changed since approval. The state is also in the
+  tooltip and accessible description, so colour is not the only cue.
+- The additional-items scroll area is a single text field; items are separated
+  by `;` and previously stored items load unchanged.
+- Content-driven checks are folded into the model on refresh, so an explicit
+  uncheck of a form that has content does not persist across a reload.
+- Test: `Ics202PanelTest` covers the grid, auto-check and additional items.
