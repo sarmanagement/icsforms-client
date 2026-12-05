@@ -1049,3 +1049,8 @@ Human platform verification remains unrun.
   are disabled until a row is selected (Move up/down also at the first/last
   row), so Edit selected no longer opens a dialog with nothing selected. The ICS
   208 Edit block and Remove block buttons follow the same rule.
+
+### ICS 202 edit objective dialog
+
+- The text and note areas now stretch to fill the dialog instead of leaving
+  blank space below fixed-height rows.
