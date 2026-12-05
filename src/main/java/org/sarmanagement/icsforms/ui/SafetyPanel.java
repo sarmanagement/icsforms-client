@@ -297,10 +297,21 @@ public class SafetyPanel extends JPanel {
 		analysisTable.setFillsViewportHeight(true);
 		JPanel actions = new JPanel();
 		button(actions, "Add hazard", () -> editAnalysisRow(-1));
-		button(actions, "Edit selected", () -> editAnalysisRow(analysisTable.getSelectedRow()));
-		button(actions, "Move up", () -> moveAnalysisRow(-1));
-		button(actions, "Move down", () -> moveAnalysisRow(1));
-		button(actions, "Remove selected", this::removeAnalysisRow);
+		JButton edit = button(actions, "Edit selected", () -> editAnalysisRow(analysisTable.getSelectedRow()));
+		JButton up = button(actions, "Move up", () -> moveAnalysisRow(-1));
+		JButton down = button(actions, "Move down", () -> moveAnalysisRow(1));
+		JButton remove = button(actions, "Remove selected", this::removeAnalysisRow);
+		Runnable updateRowActions = () -> {
+			int row = analysisTable.getSelectedRow();
+			boolean selected = row >= 0 && row < analysisTable.getRowCount();
+			edit.setEnabled(selected);
+			remove.setEnabled(selected);
+			up.setEnabled(selected && row > 0);
+			down.setEnabled(selected && row < analysisTable.getRowCount() - 1);
+		};
+		analysisTable.getSelectionModel().addListSelectionListener(event -> updateRowActions.run());
+		analysisTableModel.addTableModelListener(event -> updateRowActions.run());
+		updateRowActions.run();
 		button(actions, "Load common CSV", this::importCsv);
 		button(actions, "Add common item", this::addCommonHazard);
 		button(actions, "Save common library CSV", this::exportCommonCsv);
@@ -344,8 +355,17 @@ public class SafetyPanel extends JPanel {
 		blocks.add(new JScrollPane(messageTable), BorderLayout.CENTER);
 		JPanel blockActions = new JPanel();
 		button(blockActions, "Add block", () -> editMessageBlock(-1));
-		button(blockActions, "Edit block", () -> editMessageBlock(messageTable.getSelectedRow()));
-		button(blockActions, "Remove block", this::removeMessageBlock);
+		JButton editBlock = button(blockActions, "Edit block", () -> editMessageBlock(messageTable.getSelectedRow()));
+		JButton removeBlock = button(blockActions, "Remove block", this::removeMessageBlock);
+		Runnable updateBlockActions = () -> {
+			boolean selected = messageTable.getSelectedRow() >= 0
+					&& messageTable.getSelectedRow() < messageTable.getRowCount();
+			editBlock.setEnabled(selected);
+			removeBlock.setEnabled(selected);
+		};
+		messageTable.getSelectionModel().addListSelectionListener(event -> updateBlockActions.run());
+		messageTable.getModel().addTableModelListener(event -> updateBlockActions.run());
+		updateBlockActions.run();
 		button(blockActions, "Generate/update from 215A", this::generateMessage);
 		button(blockActions, "Export ICS 208 PDF", () -> exportRequest.accept("ICS 208"));
 		installDoubleClickEditor(messageTable, this::editMessageBlock);
@@ -1029,11 +1049,13 @@ public class SafetyPanel extends JPanel {
 	 * @param panel button container.
 	 * @param label button label.
 	 * @param action invoked when clicked.
+	 * @return the created button.
 	 */
-	private static void button(JPanel panel, String label, Runnable action) {
+	private static JButton button(JPanel panel, String label, Runnable action) {
 		JButton button = new JButton(label);
 		button.addActionListener(event -> action.run());
 		panel.add(button);
+		return button;
 	}
 
 	/**

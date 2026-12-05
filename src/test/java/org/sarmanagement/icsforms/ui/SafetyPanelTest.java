@@ -64,6 +64,55 @@ class SafetyPanelTest {
 	}
 
 	@Test
+	void analysisRowButtonsFollowTableSelection() throws Exception {
+		AppData data = new AppData();
+		for (String hazard : new String[] {"Flooding", "Heat"}) {
+			SafetyAnalysisEntry entry = new SafetyAnalysisEntry();
+			entry.setHazardsRisks(hazard);
+			data.getForm215a().getEntries().add(entry);
+		}
+		AppController controller = IncidentStoreTestFixtures.controller(data);
+		SwingUtilities.invokeAndWait(() -> {
+			try {
+				SafetyPanel panel = new SafetyPanel(controller);
+				panel.refreshFromModel();
+				JTable table = (JTable) field(panel, "analysisTable");
+				java.util.Map<String, javax.swing.JButton> buttons = new java.util.HashMap<>();
+				collectButtons(panel, buttons);
+				String[] rowActions = {"Edit selected", "Move up", "Move down", "Remove selected"};
+				table.clearSelection();
+				for (String name : rowActions) {
+					org.junit.jupiter.api.Assertions.assertFalse(buttons.get(name).isEnabled(), name);
+				}
+				table.setRowSelectionInterval(0, 0);
+				assertTrue(buttons.get("Edit selected").isEnabled());
+				assertTrue(buttons.get("Remove selected").isEnabled());
+				org.junit.jupiter.api.Assertions.assertFalse(buttons.get("Move up").isEnabled());
+				assertTrue(buttons.get("Move down").isEnabled());
+			} catch (ReflectiveOperationException exception) {
+				throw new IllegalStateException(exception);
+			}
+		});
+	}
+
+	/**
+	 * Collects every button under a container by its text.
+	 *
+	 * @param container root to search.
+	 * @param buttons receives buttons keyed by text.
+	 */
+	private static void collectButtons(java.awt.Container container, java.util.Map<String, javax.swing.JButton> buttons) {
+		for (java.awt.Component component : container.getComponents()) {
+			if (component instanceof javax.swing.JButton button) {
+				buttons.put(button.getText(), button);
+			}
+			if (component instanceof java.awt.Container child) {
+				collectButtons(child, buttons);
+			}
+		}
+	}
+
+	@Test
 	void commonHazardChoicesResolveByIdentityEvenWhenLabelsMatch() {
 		SafetyAnalysisEntry first = new SafetyAnalysisEntry();
 		first.setIncidentArea("North");

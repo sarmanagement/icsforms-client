@@ -1042,3 +1042,10 @@ Human platform verification remains unrun.
   the "Objective wording" label as much height as the text area. Labels and the
   assessment selector now keep their preferred height and the wording area
   takes the remaining space.
+
+### ICS 215A analysis and ICS 208 block row actions
+
+- Edit selected, Move up, Move down and Remove selected on the ICS 215A analysis
+  are disabled until a row is selected (Move up/down also at the first/last
+  row), so Edit selected no longer opens a dialog with nothing selected. The ICS
+  208 Edit block and Remove block buttons follow the same rule.
