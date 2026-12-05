@@ -452,7 +452,7 @@ public class HostSharingDialog extends JDialog {
 	private static JPanel column(String title) {
 		JPanel panel = new JPanel();
 		panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
-		panel.setBorder(BorderFactory.createTitledBorder(title));
+		UiSupport.section(panel, title);
 		return panel;
 	}
 
@@ -487,15 +487,8 @@ public class HostSharingDialog extends JDialog {
 	 * Builds the dialog contents.
 	 */
 	private void buildLayout() {
-		JPanel settings = new JPanel(new FlowLayout(FlowLayout.LEFT));
-		settings.add(UiSupport.label("Host address devices enter:", hostField));
-		settings.add(hostField);
-		settings.add(addressChoice);
-		JPanel ports = new JPanel(new FlowLayout(FlowLayout.LEFT));
-		ports.add(UiSupport.label("Data port (0 = any free port):", portSpinner));
-		ports.add(portSpinner);
-		ports.add(UiSupport.label("Pairing port:", enrollmentSpinner));
-		ports.add(enrollmentSpinner);
+		JPanel settings = UiSupport.buttonBar(FlowLayout.LEFT, UiSupport.label("Host address devices enter:", hostField), hostField, addressChoice);
+		JPanel ports = UiSupport.buttonBar(FlowLayout.LEFT, UiSupport.label("Data port (0 = any free port):", portSpinner), portSpinner, UiSupport.label("Pairing port:", enrollmentSpinner), enrollmentSpinner);
 		addressChoice.addActionListener(event -> {
 			String chosen = (String) addressChoice.getSelectedItem();
 			if (addressChoice.getSelectedIndex() > 0 && chosen != null) {
@@ -510,11 +503,7 @@ public class HostSharingDialog extends JDialog {
 		setup.add(left(ports));
 		setup.add(left(firewall));
 
-		JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT));
-		buttons.add(startButton);
-		buttons.add(stopButton);
-		buttons.add(hideButton);
-		buttons.add(stateLabel);
+		JPanel buttons = UiSupport.buttonBar(FlowLayout.LEFT, startButton, stopButton, hideButton, stateLabel);
 		fingerprintLabel.setBorder(BorderFactory.createEmptyBorder(0, 6, 0, 0));
 		JPanel start = column("2. Start sharing");
 		start.add(left(buttons));
@@ -525,7 +514,7 @@ public class HostSharingDialog extends JDialog {
 		invitationArea.setLineWrap(true);
 		invitationArea.setRows(1);
 		JPanel invitePanel = new JPanel(new BorderLayout());
-		invitePanel.setBorder(BorderFactory.createTitledBorder("Long invitation (a secret)"));
+		UiSupport.section(invitePanel, "Long invitation (a secret)");
 		invitePanel.add(readOnlyText("The QR code and the \"Devices can join\" window let a person at the host "
 				+ "approve each device by typing the number it shows: use those when you are with the device. "
 				+ "A long invitation is different. It contains a single-use secret, and whoever pastes it into "
@@ -534,15 +523,13 @@ public class HostSharingDialog extends JDialog {
 				+ "expires or is used once. For that reason only its start is shown; use Copy to clipboard to "
 				+ "take the full text."), BorderLayout.NORTH);
 		invitePanel.add(new JScrollPane(invitationArea), BorderLayout.CENTER);
-		JPanel inviteButtons = new JPanel(new FlowLayout(FlowLayout.LEFT));
-		inviteButtons.add(inviteButton);
-		inviteButtons.add(copyInvitationButton);
+		JPanel inviteButtons = UiSupport.buttonBar(FlowLayout.LEFT, inviteButton, copyInvitationButton);
 		copyInvitationButton.setEnabled(false);
 		invitePanel.add(inviteButtons, BorderLayout.SOUTH);
 		advancedPanel.setLayout(new BoxLayout(advancedPanel, BoxLayout.Y_AXIS));
 		advancedPanel.add(left(fingerprintLabel));
 		JPanel qrPanel = new JPanel(new BorderLayout(8, 0));
-		qrPanel.setBorder(BorderFactory.createTitledBorder("Pairing QR code (for a future phone app)"));
+		UiSupport.section(qrPanel, "Pairing QR code (for a future phone app)");
 		qrPanel.add(qrLabel, BorderLayout.WEST);
 		qrPanel.add(readOnlyText("Shown only while devices can join. It carries this host's address, ports and "
 				+ "certificate fingerprint, not a secret, so a device can check it is talking to this host. "
@@ -554,10 +541,7 @@ public class HostSharingDialog extends JDialog {
 
 		waitingTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 		waitingTable.setPreferredScrollableViewportSize(new Dimension(450, waitingTable.getRowHeight() * 2));
-		JPanel entryRow = new JPanel(new FlowLayout(FlowLayout.LEFT));
-		entryRow.add(UiSupport.label("Number shown on that device:", entryField));
-		entryRow.add(entryField);
-		entryRow.add(entryButton);
+		JPanel entryRow = UiSupport.buttonBar(FlowLayout.LEFT, UiSupport.label("Number shown on that device:", entryField), entryField, entryButton);
 		entryField.setEnabled(false);
 		entryButton.setEnabled(false);
 		pairingDetailLabel.setText(" ");
@@ -626,17 +610,14 @@ public class HostSharingDialog extends JDialog {
 			}
 		});
 		JPanel devices = new JPanel(new BorderLayout());
-		devices.setBorder(BorderFactory.createTitledBorder("Paired devices"));
+		UiSupport.section(devices, "Paired devices");
 		devices.add(new JScrollPane(deviceTable), BorderLayout.CENTER);
-		JPanel deviceButtons = new JPanel(new FlowLayout(FlowLayout.LEFT));
-		deviceButtons.add(showRevoked);
+		JPanel deviceButtons = UiSupport.buttonBar(FlowLayout.LEFT, showRevoked);
 		showRevoked.addActionListener(event -> showDevices(shownAll));
 		deviceButtons.add(detailsButton);
 		deviceButtons.add(revokeButton);
 		deviceButtons.add(reviewRequestsButton);
-		JPanel backupButtons = new JPanel(new FlowLayout(FlowLayout.LEFT));
-		backupButtons.add(backupButton);
-		backupButtons.add(restoreButton);
+		JPanel backupButtons = UiSupport.buttonBar(FlowLayout.LEFT, backupButton, restoreButton);
 		JPanel deviceButtonRows = new JPanel(new GridLayout(2, 1));
 		deviceButtonRows.add(deviceButtons);
 		deviceButtonRows.add(backupButtons);
@@ -648,8 +629,7 @@ public class HostSharingDialog extends JDialog {
 		center.add(left(start));
 		center.add(left(pairPanel));
 		center.add(left(devices));
-		JPanel advancedHeader = new JPanel(new FlowLayout(FlowLayout.LEFT));
-		advancedHeader.add(advancedToggle);
+		JPanel advancedHeader = UiSupport.buttonBar(FlowLayout.LEFT, advancedToggle);
 		center.add(left(advancedHeader));
 		center.add(left(advancedPanel));
 		JPanel contents = new JPanel(new BorderLayout());

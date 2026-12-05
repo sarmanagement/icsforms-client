@@ -425,7 +425,7 @@ public class CanineMedicalPanel extends JPanel {
 		JButton save = new JButton("Save directory JSON/CSV…");
 		save.addActionListener(event -> exportDirectory());
 		JPanel base = new JPanel(new GridLayout(0, 6, 4, 3));
-		base.setBorder(BorderFactory.createTitledBorder("Staging / base location"));
+		UiSupport.section(base, "Staging / base location");
 		base.add(UiSupport.label("Incident location", routingBaseLocations));
 		base.add(routingBaseLocations);
 		base.add(new JLabel(""));
@@ -580,7 +580,7 @@ public class CanineMedicalPanel extends JPanel {
 		planSections.addTab("Transportation", buildTransportArea());
 		planSections.addTab("Veterinary Hospitals", buildVeterinaryHospitalArea());
 		JPanel review = new JPanel(new GridLayout(2, 4, 4, 2));
-		review.setBorder(BorderFactory.createTitledBorder("Preparation / Safety review"));
+		UiSupport.section(review, "Preparation / Safety review");
 		review.add(UiSupport.label("Medical Unit Leader", preparedBy));
 		review.add(preparedBy);
 		review.add(UiSupport.label("Prepared at", preparedAt));
@@ -602,7 +602,7 @@ public class CanineMedicalPanel extends JPanel {
 	 */
 	private JPanel buildAidAndProceduresArea() {
 		JPanel fields = new JPanel(new java.awt.GridBagLayout());
-		fields.setBorder(BorderFactory.createTitledBorder("Medical aid stations and special procedures"));
+		UiSupport.section(fields, "Medical aid stations and special procedures");
 		java.awt.GridBagConstraints constraints = new java.awt.GridBagConstraints();
 		constraints.gridx = 0;
 		constraints.gridwidth = java.awt.GridBagConstraints.REMAINDER;
@@ -637,7 +637,7 @@ public class CanineMedicalPanel extends JPanel {
 	 */
 	private JPanel buildTransportArea() {
 		JPanel panel = new JPanel(new BorderLayout(4, 4));
-		panel.setBorder(BorderFactory.createTitledBorder("Canine transportation services"));
+		UiSupport.section(panel, "Canine transportation services");
 		JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEFT));
 		JButton add = new JButton("Add service");
 		add.addActionListener(event -> transportModel.addRow(new Object[] {"", "", "", "", "", "",
@@ -658,12 +658,12 @@ public class CanineMedicalPanel extends JPanel {
 		JPanel notes = new JPanel(new BorderLayout(4, 4));
 		transportServices.setLineWrap(true);
 		transportServices.setWrapStyleWord(true);
-		notes.setBorder(BorderFactory.createTitledBorder("Additional canine transport notes"));
+		UiSupport.section(notes, "Additional canine transport notes");
 		notes.add(new JScrollPane(transportServices), BorderLayout.CENTER);
 		JPanel lower = new JPanel(new BorderLayout(4, 4));
 		lower.add(notes, BorderLayout.CENTER);
 		JPanel aviationPanel = new JPanel(new BorderLayout(4, 4));
-		aviationPanel.setBorder(BorderFactory.createTitledBorder("Aviation coordination"));
+		UiSupport.section(aviationPanel, "Aviation coordination");
 		aviationUsed.setText("Aviation assets are used for rescue; coordinate with Air Operations Branch");
 		aviationPanel.add(aviationUsed, BorderLayout.CENTER);
 		lower.add(aviationPanel, BorderLayout.SOUTH);
@@ -800,7 +800,7 @@ public class CanineMedicalPanel extends JPanel {
 	 */
 	private JPanel labeledTextArea(String title, JTextArea area) {
 		JPanel panel = new JPanel(new BorderLayout(4, 4));
-		panel.setBorder(BorderFactory.createTitledBorder(title));
+		UiSupport.section(panel, title);
 		panel.add(new JScrollPane(area), BorderLayout.CENTER);
 		return panel;
 	}

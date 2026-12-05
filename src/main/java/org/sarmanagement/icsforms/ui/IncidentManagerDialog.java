@@ -107,15 +107,7 @@ public class IncidentManagerDialog extends JDialog {
 				: "This store shares one incident; the host operator creates incidents.");
 		JButton closeButton = new JButton("Close");
 		closeButton.addActionListener(event -> dispose());
-		JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-		buttons.add(openButton);
-		buttons.add(openNewPeriodButton);
-		buttons.add(newButton);
-		buttons.add(importButton);
-		buttons.add(backupButton);
-		buttons.add(deleteButton);
-		buttons.add(refreshButton);
-		buttons.add(closeButton);
+		JPanel buttons = UiSupport.buttonBar(FlowLayout.RIGHT, openButton, openNewPeriodButton, newButton, importButton, backupButton, deleteButton, refreshButton, closeButton);
 		UiSupport.mnemonic(openButton, 'O');
 		UiSupport.mnemonic(newButton, 'N');
 		UiSupport.mnemonic(importButton, 'L');

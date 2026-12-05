@@ -969,3 +969,14 @@ Human platform verification remains unrun.
 - Left in place: `readOnlyArea`/`textArea` variants with different sizing and
   `MedicalRoleSupport.safe`, which trims.
 - Tests: `UiSupportTest` covers the new helpers.
+
+### Step R2 (part 2)
+
+- `UiSupport.section(component, title)` applies the titled border and, when no
+  accessible name is set, names the group with the title; 70 single-line
+  `setBorder(createTitledBorder(...))` calls now use it.
+- `UiSupport.buttonBar(alignment, components...)` replaces 24 flow-layout rows
+  built by consecutive `add` calls.
+- Multi-line titled borders, compound borders and `add` calls with constraints
+  were left untouched.
+- Tests: `UiSupportTest` covers both helpers.

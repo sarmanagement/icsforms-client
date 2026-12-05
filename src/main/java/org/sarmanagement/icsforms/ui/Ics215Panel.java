@@ -232,15 +232,7 @@ public class Ics215Panel extends JPanel {
 		context.add(new JLabel("ICS 215 — Operational Planning Worksheet"));
 		context.add(contextLabel);
 		header.add(context, BorderLayout.NORTH);
-		JPanel period = new JPanel(new FlowLayout(FlowLayout.LEADING));
-		period.add(UiSupport.label("Worksheet:", periodSelector));
-		period.add(periodSelector);
-		period.add(UiSupport.label("Target Date/Time From (24-hour):", targetStart));
-		period.add(targetStart);
-		period.add(UiSupport.label("To:", targetEnd));
-		period.add(targetEnd);
-		period.add(UiSupport.label("PDF paper:", paperSize));
-		period.add(paperSize);
+		JPanel period = UiSupport.buttonBar(FlowLayout.LEADING, UiSupport.label("Worksheet:", periodSelector), periodSelector, UiSupport.label("Target Date/Time From (24-hour):", targetStart), targetStart, UiSupport.label("To:", targetEnd), targetEnd, UiSupport.label("PDF paper:", paperSize), paperSize);
 		header.add(period, BorderLayout.SOUTH);
 		return header;
 	}
@@ -252,7 +244,7 @@ public class Ics215Panel extends JPanel {
 	 */
 	private JPanel buildMatrix() {
 		JPanel panel = new JPanel(new BorderLayout(4, 4));
-		panel.setBorder(BorderFactory.createTitledBorder("Assignments and resource counts (Req / Have / Need)"));
+		UiSupport.section(panel, "Assignments and resource counts (Req / Have / Need)");
 		panel.add(totalsLabel, BorderLayout.NORTH);
 		panel.add(matrixScroll, BorderLayout.CENTER);
 		JPanel actions = new JPanel(new GridLayout(0, 4, 4, 4));
@@ -348,7 +340,7 @@ public class Ics215Panel extends JPanel {
 	 */
 	private JPanel buildDetail() {
 		JPanel panel = new JPanel(new BorderLayout(4, 4));
-		panel.setBorder(BorderFactory.createTitledBorder("Selected work assignment and special instructions"));
+		UiSupport.section(panel, "Selected work assignment and special instructions");
 		detail.setLineWrap(true);
 		detail.setWrapStyleWord(true);
 		detail.setRows(4);
@@ -639,7 +631,7 @@ public class Ics215Panel extends JPanel {
 			addResourceCountRow(counts, gridRow++, heading, requiredSingles, requiredTeams, haveSingles, haveTeams,
 					needSingles, needTeams);
 		}
-		counts.setBorder(BorderFactory.createTitledBorder("Resource counts by heading"));
+		UiSupport.section(counts, "Resource counts by heading");
 		line = addFullWidthAssignmentField(fields, line, counts);
 		return addAssignmentField(fields, line, "",
 				new JLabel("<html>Leave blank for unknown; Need is calculated. Have entries are manual snapshots.<br>"

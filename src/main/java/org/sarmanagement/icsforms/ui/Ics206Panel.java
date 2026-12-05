@@ -6,7 +6,6 @@ package org.sarmanagement.icsforms.ui;
 import org.sarmanagement.icsforms.model.MedicalPlan;
 import org.sarmanagement.icsforms.model.PlanReviewArea;
 
-import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
@@ -84,9 +83,7 @@ public class Ics206Panel extends JPanel {
 		hideIdentityColumn(hospitalTable);
 		RadioChannelPicker.install(aidTable, 3, controller);
 		RadioChannelPicker.install(transportTable, 3, controller);
-		JPanel header = new JPanel(new FlowLayout(FlowLayout.LEFT));
-		header.add(new JLabel("Plan detail:"));
-		header.add(mode);
+		JPanel header = UiSupport.buttonBar(FlowLayout.LEFT, new JLabel("Plan detail:"), mode);
 		JButton export = new JButton("Export ICS 206 PDF");
 		export.addActionListener(event -> {
 			if (pushToModel()) {
@@ -222,7 +219,7 @@ public class Ics206Panel extends JPanel {
 		editor.add(roleFields, BorderLayout.NORTH);
 
 		JPanel simple = new JPanel(new BorderLayout(4, 4));
-		simple.setBorder(BorderFactory.createTitledBorder("1. Emergency medical instructions"));
+		UiSupport.section(simple, "1. Emergency medical instructions");
 		simple.add(new JScrollPane(call911), BorderLayout.CENTER);
 		modeContent.add(simple, SIMPLE_MODE);
 
@@ -230,7 +227,7 @@ public class Ics206Panel extends JPanel {
 		JPanel transportation = new JPanel(new BorderLayout(4, 4));
 		transportation.add(tablePanel(transportTable, transportModel), BorderLayout.CENTER);
 		JPanel aviationPanel = new JPanel(new BorderLayout(4, 4));
-		aviationPanel.setBorder(BorderFactory.createTitledBorder("Aviation coordination"));
+		UiSupport.section(aviationPanel, "Aviation coordination");
 		aviationUsed.setText("Aviation assets are used for rescue; coordinate with Air Operations Branch");
 		aviationPanel.add(aviationUsed, BorderLayout.NORTH);
 		aviationPanel.add(new JScrollPane(airOperations), BorderLayout.CENTER);
@@ -238,10 +235,10 @@ public class Ics206Panel extends JPanel {
 		detailTabs.addTab("4. Transportation", transportation);
 		detailTabs.addTab("5. Hospitals", tablePanel(hospitalTable, hospitalModel));
 		JPanel procedurePanel = new JPanel(new BorderLayout(4, 4));
-		procedurePanel.setBorder(BorderFactory.createTitledBorder("6. Special medical emergency procedures"));
+		UiSupport.section(procedurePanel, "6. Special medical emergency procedures");
 		procedurePanel.add(new JScrollPane(procedures), BorderLayout.CENTER);
 		detailTabs.addTab("6. Special Procedures", procedurePanel);
-		detailTabs.setBorder(BorderFactory.createTitledBorder("Detailed ICS 206 entries"));
+		UiSupport.section(detailTabs, "Detailed ICS 206 entries");
 		modeContent.add(detailTabs, DETAILED_MODE);
 		editor.add(modeContent, BorderLayout.CENTER);
 		editor.add(buildApprovalPanel(), BorderLayout.SOUTH);
@@ -255,7 +252,7 @@ public class Ics206Panel extends JPanel {
 	 */
 	private JPanel buildApprovalPanel() {
 		JPanel panel = new JPanel(new GridLayout(2, 4, 4, 2));
-		panel.setBorder(BorderFactory.createTitledBorder("7. Prepared by / 8. Reviewed by"));
+		UiSupport.section(panel, "7. Prepared by / 8. Reviewed by");
 		panel.add(new JLabel("Medical Unit Leader"));
 		panel.add(preparedBy);
 		panel.add(new JLabel("Prepared at (yyyy-MM-ddTHH:mm)"));

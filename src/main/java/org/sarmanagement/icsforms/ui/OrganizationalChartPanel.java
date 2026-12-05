@@ -196,7 +196,7 @@ public class OrganizationalChartPanel extends JPanel {
 		RadioChannelPicker.install(customPositionsTable, 3, controller);
 
 		JPanel icSection = UiSupport.formPanel();
-		icSection.setBorder(BorderFactory.createTitledBorder("Incident Command"));
+		UiSupport.section(icSection, "Incident Command");
 		incidentCommanderRowsPanel.setOpaque(false);
 		addIncidentCommanderButton.addActionListener(e -> {
 			addIncidentCommanderRow("", "", "", false);
@@ -317,7 +317,7 @@ public class OrganizationalChartPanel extends JPanel {
 
 		// ICS 207 Preparer section
 		JPanel preparerSection = UiSupport.formPanel();
-		preparerSection.setBorder(BorderFactory.createTitledBorder("ICS 207 Preparer"));
+		UiSupport.section(preparerSection, "ICS 207 Preparer");
 		UiSupport.addRow(preparerSection, 0, "Name", ics207PreparedByNameField);
 		UiSupport.addRow(preparerSection, 1, "Position / Title", ics207PreparedByPositionTitleField);
 		UiSupport.addRow(preparerSection, 2, "Date / Time", ics207PreparedDateTimeSpinner);
@@ -355,9 +355,7 @@ public class OrganizationalChartPanel extends JPanel {
 		JButton details = new JButton("ICS 203 details...");
 		details.setToolTipText("Optional organization assignment list: deputies, agencies, branches and preparer");
 		details.addActionListener(event -> showAssignmentListDialog());
-		JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT));
-		actions.add(details);
-		actions.add(new JLabel("Unified command: Name / Agency; trainees: Name (T)"));
+		JPanel actions = UiSupport.buttonBar(FlowLayout.LEFT, details, new JLabel("Unified command: Name / Agency; trainees: Name (T)"));
 		add(actions, BorderLayout.NORTH);
 	}
 
@@ -428,7 +426,7 @@ public class OrganizationalChartPanel extends JPanel {
 			include.setSelected(form.isIncludeInIap());
 			add(include);
 			JPanel roles = UiSupport.formPanel();
-			roles.setBorder(BorderFactory.createTitledBorder("Supplemental positions"));
+			UiSupport.section(roles, "Supplemental positions");
 			for (Ics203Form.Position position : Ics203Form.Position.values()) {
 				JTextField field = UiSupport.textField();
 				field.setText(form.getPosition(position));
@@ -460,7 +458,7 @@ public class OrganizationalChartPanel extends JPanel {
 			branchTable.getAccessibleContext().setAccessibleName("Operations branches");
 			branchTable.getTableHeader().setReorderingAllowed(false);
 			JPanel branchPanel = new JPanel(new BorderLayout());
-			branchPanel.setBorder(BorderFactory.createTitledBorder("Operations branches"));
+			UiSupport.section(branchPanel, "Operations branches");
 			branchPanel.add(new JScrollPane(branchTable), BorderLayout.CENTER);
 			JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT));
 			JButton addBranch = new JButton("Add branch");
@@ -488,7 +486,7 @@ public class OrganizationalChartPanel extends JPanel {
 			branchPanel.setPreferredSize(new Dimension(760, 170));
 			add(branchPanel);
 			JPanel preparer = UiSupport.formPanel();
-			preparer.setBorder(BorderFactory.createTitledBorder("ICS 203 preparer"));
+			UiSupport.section(preparer, "ICS 203 preparer");
 			preparedName.setText(form.getPreparedByName());
 			preparedTitle.setText(form.getPreparedByPositionTitle().isBlank()
 					? "Resources Unit Leader" : form.getPreparedByPositionTitle());
@@ -709,7 +707,7 @@ public class OrganizationalChartPanel extends JPanel {
 		buttons.add(removeBtn);
 
 		JPanel panel = new JPanel(new BorderLayout(0, 4));
-		panel.setBorder(BorderFactory.createTitledBorder("Additional Positions"));
+		UiSupport.section(panel, "Additional Positions");
 		panel.setOpaque(false);
 		panel.add(new JScrollPane(customPositionsTable), BorderLayout.CENTER);
 		panel.add(buttons, BorderLayout.SOUTH);
@@ -1295,7 +1293,7 @@ public class OrganizationalChartPanel extends JPanel {
 	private JPanel buildSection(String title, String[] labels, JTextField[] nameFields, JTextField[] radioFields,
 			JTextField[] phoneFields) {
 		JPanel panel = new JPanel(new GridBagLayout());
-		panel.setBorder(BorderFactory.createTitledBorder(title));
+		UiSupport.section(panel, title);
 		GridBagConstraints c = new GridBagConstraints();
 		c.insets = new Insets(2, 4, 2, 4);
 		c.anchor = GridBagConstraints.WEST;

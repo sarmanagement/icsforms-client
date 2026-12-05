@@ -102,13 +102,13 @@ public class IncidentContextPanel extends JPanel {
 
 		// --- Status section (read-only) ---
 		JPanel statusForm = UiSupport.formPanel();
-		statusForm.setBorder(BorderFactory.createTitledBorder("Incident Status (read-only)"));
+		UiSupport.section(statusForm, "Incident Status (read-only)");
 		UiSupport.addRow(statusForm, 0, "Incident store", filePathLabel);
 		UiSupport.addRow(statusForm, 1, "Current phase", phaseLabel);
 
 		// --- Editable context section ---
 		JPanel editForm = UiSupport.formPanel();
-		editForm.setBorder(BorderFactory.createTitledBorder("Shared Incident Context"));
+		UiSupport.section(editForm, "Shared Incident Context");
 		UiSupport.addRow(editForm, 0, "Incident name", incidentNameField);
 		UiSupport.addRow(editForm, 1, "Operational period start", startField);
 		UiSupport.addRow(editForm, 2, "Operational period end", endField);
@@ -129,13 +129,13 @@ public class IncidentContextPanel extends JPanel {
 
 		// --- Operational period history table ---
 		JPanel historyPanel = new JPanel(new BorderLayout());
-		historyPanel.setBorder(BorderFactory.createTitledBorder("Operational Period History"));
+		UiSupport.section(historyPanel, "Operational Period History");
 		historyTable.setAutoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS);
 		historyTable.setFillsViewportHeight(false);
 		historyPanel.add(new JScrollPane(historyTable), BorderLayout.CENTER);
 
 		JPanel locationsPanel = new JPanel(new BorderLayout(4, 4));
-		locationsPanel.setBorder(BorderFactory.createTitledBorder("Incident Locations"));
+		UiSupport.section(locationsPanel, "Incident Locations");
 		locationsTable.setFillsViewportHeight(true);
 		locationsTable.getColumnModel().getColumn(0).setCellEditor(new DefaultCellEditor(
 				new JComboBox<>(new String[]{"ICP", "Staging Area", "Base", "Other"})));

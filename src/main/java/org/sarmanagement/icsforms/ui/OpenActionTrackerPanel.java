@@ -91,10 +91,7 @@ public class OpenActionTrackerPanel extends JPanel {
 				}
 			}
 		});
-		JPanel header = new JPanel(new FlowLayout(FlowLayout.LEFT));
-		header.add(new JLabel("Show"));
-		header.add(filter);
-		header.add(new JLabel("POC = responsible point of contact. Only the current POC is retained."));
+		JPanel header = UiSupport.buttonBar(FlowLayout.LEFT, new JLabel("Show"), filter, new JLabel("POC = responsible point of contact. Only the current POC is retained."));
 		filter.addActionListener(event -> refreshFromModel());
 		add(header, BorderLayout.NORTH);
 		add(new JScrollPane(table), BorderLayout.CENTER);

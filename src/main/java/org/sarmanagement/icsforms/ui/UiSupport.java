@@ -680,6 +680,43 @@ final class UiSupport {
 	}
 
 	/**
+	 * Gives a component a titled border and, when it has none, the same text as its
+	 * accessible name so assistive technology announces the group.
+	 *
+	 * @param component
+	 *            panel or other component to frame.
+	 * @param title
+	 *            visible group title.
+	 * @param <T>
+	 *            component type.
+	 * @return the same component, for chaining.
+	 */
+	static <T extends JComponent> T section(T component, String title) {
+		component.setBorder(BorderFactory.createTitledBorder(title));
+		if (component.getAccessibleContext().getAccessibleName() == null) {
+			component.getAccessibleContext().setAccessibleName(title);
+		}
+		return component;
+	}
+
+	/**
+	 * Builds a single row of buttons or other controls with standard flow spacing.
+	 *
+	 * @param alignment
+	 *            a {@link java.awt.FlowLayout} alignment constant.
+	 * @param components
+	 *            controls to add, left to right.
+	 * @return panel holding the controls.
+	 */
+	static JPanel buttonBar(int alignment, Component... components) {
+		JPanel bar = new JPanel(new java.awt.FlowLayout(alignment));
+		for (Component component : components) {
+			bar.add(component);
+		}
+		return bar;
+	}
+
+	/**
 	 * Returns text, or blank for null.
 	 *
 	 * @param value

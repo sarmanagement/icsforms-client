@@ -530,16 +530,13 @@ public final class Ics205Panel extends JPanel {
 		instructions.getAccessibleContext().setAccessibleName("Special instructions");
 		preparedBy.getAccessibleContext().setAccessibleName("Prepared by name");
 		UiSupport.addRow(form, 0, "Special instructions", new JScrollPane(instructions));
-		JPanel preparer = new JPanel(new FlowLayout(FlowLayout.LEFT));
-		preparer.add(preparedBy);
+		JPanel preparer = UiSupport.buttonBar(FlowLayout.LEFT, preparedBy);
 		useLeader.addActionListener(event -> preparedBy.setText(
 				controller.getData().getOrganizationalChart().getCommunicationsUnitLeaderName()));
 		preparer.add(useLeader);
 		preparer.add(preparerRole);
 		UiSupport.addRow(form, 1, "Prepared by (override allowed)", preparer);
-		JPanel date = new JPanel(new FlowLayout(FlowLayout.LEFT));
-		date.add(preparedDatePresent);
-		date.add(preparedDate);
+		JPanel date = UiSupport.buttonBar(FlowLayout.LEFT, preparedDatePresent, preparedDate);
 		UiSupport.addRow(form, 2, "Preparation date/time", date);
 		return form;
 	}

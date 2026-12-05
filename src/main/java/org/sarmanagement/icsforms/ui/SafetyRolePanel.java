@@ -191,7 +191,7 @@ public class SafetyRolePanel extends JPanel {
 	 */
 	private JSplitPane buildBody() {
 		JPanel left = new JPanel(new BorderLayout(4, 4));
-		left.setBorder(javax.swing.BorderFactory.createTitledBorder("Responsible work"));
+		UiSupport.section(left, "Responsible work");
 		left.add(showAll, BorderLayout.NORTH);
 		left.add(new JScrollPane(worklist), BorderLayout.CENTER);
 		UiSupport.addRow(focusedSafetyFields, 0, "Safety Officer", safetyOfficer);

@@ -1811,7 +1811,7 @@ public class SarTaskPanel extends JPanel {
 						TCardType.FIXED_WING, TCardType.HELICOPTER, TCardType.GENERIC});
 
 		JPanel manualPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
-		manualPanel.setBorder(javax.swing.BorderFactory.createTitledBorder("Or enter manually:"));
+		UiSupport.section(manualPanel, "Or enter manually:");
 		manualPanel.add(new JLabel("Type:"));
 		manualPanel.add(manualTypeField);
 		manualPanel.add(new JLabel("Name:"));

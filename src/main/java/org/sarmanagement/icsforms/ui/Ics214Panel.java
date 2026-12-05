@@ -103,7 +103,7 @@ public class Ics214Panel extends JPanel {
 		editorCommitGuard = new EditorCommitGuard(controller);
 
 		JPanel form = UiSupport.formPanel();
-		form.setBorder(BorderFactory.createTitledBorder("ICS 214 Activity Log"));
+		UiSupport.section(form, "ICS 214 Activity Log");
 		JPanel nameRow = new JPanel(new BorderLayout(4, 0));
 		nameRow.add(nameField, BorderLayout.CENTER);
 		pickResourceButton.setToolTipText("Link section 3 to a known resource or location");
@@ -128,8 +128,7 @@ public class Ics214Panel extends JPanel {
 
 		pickPreparerButton.setEnabled(false);
 		pickPreparerButton.addActionListener(event -> pickPreparerFromTask());
-		JPanel pickPanel = new JPanel(new FlowLayout(FlowLayout.LEFT));
-		pickPanel.add(pickPreparerButton);
+		JPanel pickPanel = UiSupport.buttonBar(FlowLayout.LEFT, pickPreparerButton);
 
 		resourcesTable.setFillsViewportHeight(true);
 		activityLogTable.setFillsViewportHeight(true);
@@ -156,7 +155,7 @@ public class Ics214Panel extends JPanel {
 		});
 
 		JPanel resourcesPanel = new JPanel(new BorderLayout());
-		resourcesPanel.setBorder(BorderFactory.createTitledBorder("Section 6 - Resources Assigned"));
+		UiSupport.section(resourcesPanel, "Section 6 - Resources Assigned");
 		syncResourcesBtn.addActionListener(e -> syncResources());
 		JPanel resourcesButtonRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
 		resourcesButtonRow.add(syncResourcesBtn);
@@ -164,7 +163,7 @@ public class Ics214Panel extends JPanel {
 		resourcesPanel.add(resourcesButtonRow, BorderLayout.SOUTH);
 
 		JPanel activityPanel = new JPanel(new BorderLayout());
-		activityPanel.setBorder(BorderFactory.createTitledBorder("Section 7 - Activity Log"));
+		UiSupport.section(activityPanel, "Section 7 - Activity Log");
 		activityPanel.add(activityLogScrollPane, BorderLayout.CENTER);
 		activityPanel.add(activityButtonsPanel(), BorderLayout.SOUTH);
 		installActivityContextMenu();
@@ -820,8 +819,7 @@ public class Ics214Panel extends JPanel {
 			}
 		});
 
-		JPanel btnRow = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-		btnRow.add(closeBtn);
+		JPanel btnRow = UiSupport.buttonBar(FlowLayout.RIGHT, closeBtn);
 		frame.getContentPane().setLayout(new BorderLayout());
 		frame.getContentPane().add(popOut, BorderLayout.CENTER);
 		frame.getContentPane().add(btnRow, BorderLayout.SOUTH);
@@ -1742,12 +1740,8 @@ public class Ics214Panel extends JPanel {
 			JCheckBox quickMenu = new JCheckBox("Show in quick menu");
 			JPanel input = new JPanel();
 			input.setLayout(new javax.swing.BoxLayout(input, javax.swing.BoxLayout.Y_AXIS));
-			JPanel idRow = new JPanel(new FlowLayout(FlowLayout.LEFT));
-			idRow.add(new JLabel("ID (A-Z and underscores):"));
-			idRow.add(idField);
-			JPanel labelRow = new JPanel(new FlowLayout(FlowLayout.LEFT));
-			labelRow.add(new JLabel("Label (up to five words):"));
-			labelRow.add(labelField);
+			JPanel idRow = UiSupport.buttonBar(FlowLayout.LEFT, new JLabel("ID (A-Z and underscores):"), idField);
+			JPanel labelRow = UiSupport.buttonBar(FlowLayout.LEFT, new JLabel("Label (up to five words):"), labelField);
 			javax.swing.JTextArea guidance = new javax.swing.JTextArea(
 					"Use a unique ID containing only A-Z and underscores, and a short label of one to five words."
 							+ "\nExample: FIELD_UPDATE — Field Update. Show in quick menu adds it to SAR task quick-log actions.");

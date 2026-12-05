@@ -79,7 +79,7 @@ private final EditorCommitGuard editorCommitGuard;
 		editorCommitGuard = controller.createEditorCommitGuard();
 		objectiveBinding = controller.captureIncidentBinding();
 		JPanel form = UiSupport.formPanel();
-		form.setBorder(BorderFactory.createTitledBorder("ICS 202 Incident Objectives"));
+		UiSupport.section(form, "ICS 202 Incident Objectives");
 		UiSupport.addRow(form, 0, "Ordered objectives", objectiveEditor());
 		UiSupport.addRow(form, 1, "Command emphasis", new JScrollPane(commandEmphasisArea));
 		UiSupport.addRow(form, 2, "General situational awareness", new JScrollPane(situationalAwarenessArea));

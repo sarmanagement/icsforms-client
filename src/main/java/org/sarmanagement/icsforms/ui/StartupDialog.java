@@ -187,7 +187,7 @@ public class StartupDialog extends JDialog {
 	private JPanel buildActionPanel(IncidentStore store) {
 		JPanel panel = new JPanel();
 		panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
-		panel.setBorder(BorderFactory.createTitledBorder("Choose an action"));
+		UiSupport.section(panel, "Choose an action");
 
 		panel.add(buildActionRow("New incident — Pre-Operational (planning)",
 				"<html>Prepare for a potential or anticipated incident before response begins.<br>"
@@ -331,7 +331,7 @@ public class StartupDialog extends JDialog {
 	 */
 	private JPanel buildModePanel() {
 		JPanel panel = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
-		panel.setBorder(BorderFactory.createTitledBorder("Incident mode"));
+		UiSupport.section(panel, "Incident mode");
 
 		JRadioButton sarButton = new JRadioButton("SAR (Search and Rescue)", true);
 		JRadioButton genericButton = new JRadioButton("Generic Incident");

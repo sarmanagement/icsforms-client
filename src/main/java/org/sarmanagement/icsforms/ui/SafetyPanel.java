@@ -17,7 +17,6 @@ import org.sarmanagement.icsforms.safety.SafetyHazardCsvService;
 import org.sarmanagement.icsforms.safety.SafetyHazardLibraryService;
 import org.sarmanagement.icsforms.safety.SafetyMessageComposer;
 
-import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
@@ -340,7 +339,7 @@ public class SafetyPanel extends JPanel {
 		UiSupport.addRow(controls, 15, "Site plan prepared (yyyy-MM-dd'T'HH:mm)", sitePlanPreparedDateTime);
 		UiSupport.addRow(controls, 16, "Message coverage", messageCoverage);
 		JPanel blocks = new JPanel(new BorderLayout(4, 4));
-		blocks.setBorder(BorderFactory.createTitledBorder("Hazard and precautions blocks"));
+		UiSupport.section(blocks, "Hazard and precautions blocks");
 		messageTable.setFillsViewportHeight(true);
 		blocks.add(new JScrollPane(messageTable), BorderLayout.CENTER);
 		JPanel blockActions = new JPanel();
@@ -409,7 +408,7 @@ public class SafetyPanel extends JPanel {
 	 */
 	private JPanel buildSiteSectionsPanel() {
 		JPanel panel = new JPanel(new BorderLayout(4, 4));
-		panel.setBorder(BorderFactory.createTitledBorder("Site Safety Plan text sections"));
+		UiSupport.section(panel, "Site Safety Plan text sections");
 		JPanel body = new JPanel();
 		body.setLayout(new BoxLayout(body, BoxLayout.Y_AXIS));
 		JPanel controls = new JPanel(new BorderLayout());

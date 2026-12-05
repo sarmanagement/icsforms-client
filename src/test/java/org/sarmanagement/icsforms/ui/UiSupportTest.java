@@ -366,6 +366,25 @@ class UiSupportTest {
 	}
 
 	@Test
+	void sectionTitlesAndNamesGroupButKeepsExistingName() {
+		JPanel panel = UiSupport.section(new JPanel(), "Group");
+		assertEquals("Group", panel.getAccessibleContext().getAccessibleName());
+		assertTrue(panel.getBorder() instanceof javax.swing.border.TitledBorder);
+		JPanel named = UiSupport.named(new JPanel(), "Custom");
+		assertEquals("Custom", UiSupport.section(named, "Group").getAccessibleContext().getAccessibleName());
+	}
+
+	@Test
+	void buttonBarAddsControlsInOrder() {
+		javax.swing.JButton a = new javax.swing.JButton("A");
+		javax.swing.JButton b = new javax.swing.JButton("B");
+		JPanel bar = UiSupport.buttonBar(java.awt.FlowLayout.RIGHT, a, b);
+		assertSame(a, bar.getComponent(0));
+		assertSame(b, bar.getComponent(1));
+		assertEquals(java.awt.FlowLayout.RIGHT, ((java.awt.FlowLayout) bar.getLayout()).getAlignment());
+	}
+
+	@Test
 	void valuedBuildersFillAndConfigureControls() {
 		JTextField field = UiSupport.textField(null, false, 7);
 		assertEquals("", field.getText());

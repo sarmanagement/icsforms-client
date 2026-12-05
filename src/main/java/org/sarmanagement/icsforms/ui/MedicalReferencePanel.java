@@ -224,11 +224,11 @@ class MedicalReferencePanel extends JPanel {
 				new JScrollPane(facilityDetail));
 		facilitySplit.setResizeWeight(0.45);
 		JPanel facilityPanel = new JPanel(new BorderLayout());
-		facilityPanel.setBorder(javax.swing.BorderFactory.createTitledBorder("Facilities — operator chooses"));
+		UiSupport.section(facilityPanel, "Facilities — operator chooses");
 		facilityPanel.add(facilitySplit, BorderLayout.CENTER);
 		taskContext.addActionListener(event -> refreshTaskDetail());
 		JPanel taskPanel = new JPanel(new BorderLayout(4, 4));
-		taskPanel.setBorder(javax.swing.BorderFactory.createTitledBorder("Optional task context"));
+		UiSupport.section(taskPanel, "Optional task context");
 		taskPanel.add(taskContext, BorderLayout.NORTH);
 		taskPanel.add(new JScrollPane(taskDetail), BorderLayout.CENTER);
 		JSplitPane lower = new JSplitPane(JSplitPane.VERTICAL_SPLIT, facilityPanel, taskPanel);
@@ -250,7 +250,7 @@ class MedicalReferencePanel extends JPanel {
 	 */
 	private JPanel titled(String title, JTextArea area) {
 		JPanel panel = new JPanel(new BorderLayout());
-		panel.setBorder(javax.swing.BorderFactory.createTitledBorder(title));
+		UiSupport.section(panel, title);
 		panel.add(new JScrollPane(area), BorderLayout.CENTER);
 		return panel;
 	}

@@ -191,7 +191,7 @@ final class ActivityEntryDialog {
 		UiSupport.configureDialogComboBox(task, 300);
 		commitSummary.setEditable(false);
 		commitSummary.setFont(javax.swing.UIManager.getFont("Label.font"));
-		commitSummaryScroll.setBorder(BorderFactory.createTitledBorder("Details to record"));
+		UiSupport.section(commitSummaryScroll, "Details to record");
 		commitSummaryScroll.setPreferredSize(new Dimension(580, 90));
 		commitSummaryScroll.setVisible(false);
 		JPanel heading = new JPanel(new BorderLayout(8, 8));

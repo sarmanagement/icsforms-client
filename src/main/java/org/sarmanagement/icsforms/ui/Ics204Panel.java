@@ -133,7 +133,7 @@ public class Ics204Panel extends JPanel {
 		preparedByRow.add(dtLabel);
 		preparedByRow.add(preparedDateTimeField);
 
-		form.setBorder(BorderFactory.createTitledBorder("ICS 204 Assignment Context"));
+		UiSupport.section(form, "ICS 204 Assignment Context");
 		UiSupport.addRow(form, 0, "Management level / context", managementLevelRow);
 		UiSupport.addRow(form, 1, "Management contacts", managementContactsPanel);
 		UiSupport.addRow(form, 2, "Shared work assignment", new JScrollPane(sharedAssignmentArea));
@@ -164,12 +164,12 @@ public class Ics204Panel extends JPanel {
 		installResourceRowEditor();
 
 		JPanel resourcesPanel = new JPanel(new BorderLayout());
-		resourcesPanel.setBorder(BorderFactory.createTitledBorder("Resources Assigned"));
+		UiSupport.section(resourcesPanel, "Resources Assigned");
 		resourcesPanel.add(new JScrollPane(resourceTable), BorderLayout.CENTER);
 		resourcesPanel.add(resourcesButtonsPanel(), BorderLayout.SOUTH);
 
 		JPanel communicationsPanel = new JPanel(new BorderLayout());
-		communicationsPanel.setBorder(BorderFactory.createTitledBorder("Communications"));
+		UiSupport.section(communicationsPanel, "Communications");
 		communicationsPanel.add(new JScrollPane(communicationsTable), BorderLayout.CENTER);
 		JPanel commButtons = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 4, 2));
 		JButton addCommRowBtn = new JButton("Add Row");

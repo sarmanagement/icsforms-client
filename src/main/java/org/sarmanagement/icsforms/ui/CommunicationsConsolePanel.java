@@ -20,7 +20,6 @@ import org.sarmanagement.icsforms.model.TCard;
 import org.sarmanagement.icsforms.model.TCardType;
 import org.sarmanagement.icsforms.model.UtcTimestamp;
 
-import javax.swing.BorderFactory;
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
@@ -103,7 +102,7 @@ public final class CommunicationsConsolePanel extends JPanel {
 		logs.setCellRenderer(plainText);
 		channels.setRenderer(plainText);
 		JPanel board = new JPanel(new BorderLayout(4, 4));
-		board.setBorder(BorderFactory.createTitledBorder("Task assignment board — recorded status"));
+		UiSupport.section(board, "Task assignment board — recorded status");
 		board.add(buildActions(), BorderLayout.SOUTH);
 		tasks.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 		tasks.getAccessibleContext().setAccessibleName("Communications task assignment board");
@@ -295,8 +294,7 @@ public final class CommunicationsConsolePanel extends JPanel {
 	 */
 	private JPanel buildContacts() {
 		JPanel panel = new JPanel(new BorderLayout(4, 4));
-		JPanel search = new JPanel(new FlowLayout(FlowLayout.LEADING));
-		search.add(new JLabel("Find resource / contact"));
+		JPanel search = UiSupport.buttonBar(FlowLayout.LEADING, new JLabel("Find resource / contact"));
 		lookup.getAccessibleContext().setAccessibleName("Find communications resource or contact");
 		search.add(lookup);
 		panel.add(search, BorderLayout.NORTH);
@@ -358,9 +356,7 @@ public final class CommunicationsConsolePanel extends JPanel {
 		record.addActionListener(event -> recordCheck());
 		JButton reload = new JButton("Reload current channel baseline");
 		reload.addActionListener(event -> reloadCheckBaseline());
-		JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEADING));
-		actions.add(record);
-		actions.add(reload);
+		JPanel actions = UiSupport.buttonBar(FlowLayout.LEADING, record, reload);
 		UiSupport.addRow(form, 6, "", actions);
 		UiSupport.addRow(form, 7, "", feedback);
 		JPanel panel = new JPanel(new BorderLayout());

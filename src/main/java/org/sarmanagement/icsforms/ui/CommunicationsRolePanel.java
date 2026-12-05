@@ -255,7 +255,7 @@ public class CommunicationsRolePanel extends JPanel {
 	 */
 	private JSplitPane buildBody() {
 		JPanel inventory = new JPanel(new BorderLayout(4, 4));
-		inventory.setBorder(javax.swing.BorderFactory.createTitledBorder("Channel inventory"));
+		UiSupport.section(inventory, "Channel inventory");
 		JPanel search = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEADING));
 		search.add(new JLabel("Filter"));
 		filter.getAccessibleContext().setAccessibleName("Filter communications channels");

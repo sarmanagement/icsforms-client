@@ -2041,7 +2041,7 @@ public class TCardPanel extends JPanel {
 		presetGroup.add(radioEnroute);
 		presetGroup.add(radioAvailable);
 		JPanel statusPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 2));
-		statusPanel.setBorder(BorderFactory.createTitledBorder("Initial Status"));
+		UiSupport.section(statusPanel, "Initial Status");
 		statusPanel.add(radioNoChange);
 		statusPanel.add(radioRequested);
 		statusPanel.add(radioEnroute);
@@ -2702,7 +2702,7 @@ public class TCardPanel extends JPanel {
 
 		JPanel panel = new JPanel(new BorderLayout(0, 2));
 		panel.setOpaque(false);
-		panel.setBorder(BorderFactory.createTitledBorder(sectionTitle));
+		UiSupport.section(panel, sectionTitle);
 
 		JPanel rows = new JPanel(new GridBagLayout());
 		rows.setOpaque(false);
