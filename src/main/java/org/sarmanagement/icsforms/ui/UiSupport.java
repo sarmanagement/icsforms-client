@@ -17,7 +17,6 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.ListSelectionModel;
-import javax.swing.SpinnerDateModel;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.JViewport;
@@ -30,8 +29,6 @@ import java.awt.Dimension;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
-import java.awt.Point;
-import java.awt.Rectangle;
 import java.awt.Window;
 import java.awt.event.InputEvent;
 import java.awt.event.MouseAdapter;
@@ -41,9 +38,7 @@ import java.awt.event.KeyEvent;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
-import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
-import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
@@ -51,16 +46,13 @@ import java.util.function.Supplier;
 import javax.swing.text.JTextComponent;
 
 import org.sarmanagement.icsforms.model.SarTaskAssignment;
-import org.sarmanagement.icsforms.model.UtcTimestamp;
 
 /**
  * Shared Swing layout helpers for compact form editing panels.
  */
 final class UiSupport {
-	private static final DateTimeFormatter DATE_TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 	static final Color REQUIRED_FIELD_BACKGROUND = new Color(255, 248, 225);
 	private static final String FORM_SPACER_PROPERTY = "uiSupport.formSpacer";
-	private static ZoneId dateTimeDisplayZone = ZoneId.systemDefault();
 
 	private UiSupport() {
 	}
@@ -73,12 +65,7 @@ final class UiSupport {
 	 * @throws IllegalStateException if an editor rejects its pending value.
 	 */
 	static void commitTableEdits(JTable... tables) {
-		for (JTable table : tables) {
-			if (table.isEditing() && table.getCellEditor() != null && !table.getCellEditor().stopCellEditing()) {
-				throw new IllegalStateException("Finish editing the table value before saving or leaving this form.");
-			}
-
-		}
+		ModelSync.commitTableEdits(tables);
 	}
 
 	/**
@@ -90,8 +77,7 @@ final class UiSupport {
 	 * @return the same component.
 	 */
 	static <T extends JComponent> T named(T component, String name) {
-		component.getAccessibleContext().setAccessibleName(name);
-		return component;
+		return A11ySupport.named(component, name);
 	}
 
 	/**
@@ -107,24 +93,7 @@ final class UiSupport {
 	 * @return the registered listener, so callers can remove it later.
 	 */
 	static DocumentListener onTextChange(JTextComponent component, Runnable onChange) {
-		DocumentListener listener = new DocumentListener() {
-			@Override
-			public void insertUpdate(DocumentEvent event) {
-				onChange.run();
-			}
-
-			@Override
-			public void removeUpdate(DocumentEvent event) {
-				onChange.run();
-			}
-
-			@Override
-			public void changedUpdate(DocumentEvent event) {
-				onChange.run();
-			}
-		};
-		component.getDocument().addDocumentListener(listener);
-		return listener;
+		return ModelSync.onTextChange(component, onChange);
 	}
 
 	/**
@@ -134,10 +103,7 @@ final class UiSupport {
 	 * @param value intended display value, with null displayed as empty.
 	 */
 	static void setTextIfChanged(JTextComponent component, String value) {
-		String text = value == null ? "" : value;
-		if (!text.equals(component.getText())) {
-			component.setText(text);
-		}
+		ModelSync.setTextIfChanged(component, value);
 	}
 
 	/**
@@ -148,18 +114,7 @@ final class UiSupport {
 	 * @param <T> projected row type.
 	 */
 	static <T> void reconcileList(DefaultListModel<T> model, List<T> rows) {
-		for (int index = 0; index < rows.size(); index++) {
-			T row = rows.get(index);
-			if (index >= model.size()) {
-				model.addElement(row);
-			} else if (!java.util.Objects.equals(row, model.get(index))) {
-				model.set(index, row);
-			}
-
-		}
-		if (model.size() > rows.size()) {
-			model.removeRange(rows.size(), model.size() - 1);
-		}
+		ModelSync.reconcileList(model, rows);
 	}
 
 	/**
@@ -169,24 +124,16 @@ final class UiSupport {
 	 * @param rows desired cell values in display order.
 	 */
 	static void reconcileTable(javax.swing.table.DefaultTableModel model, List<Object[]> rows) {
-		for (int row = 0; row < rows.size(); row++) {
-			if (row >= model.getRowCount()) {
-				model.addRow(rows.get(row));
-			} else {
-				for (int column = 0; column < rows.get(row).length; column++) {
-					if (!java.util.Objects.equals(model.getValueAt(row, column), rows.get(row)[column])) {
-						model.setValueAt(rows.get(row)[column], row, column);
-					}
-				}
-			}
-		}
-		if (model.getRowCount() > rows.size()) {
-			model.setRowCount(rows.size());
-		}
+		ModelSync.reconcileTable(model, rows);
 	}
 
+	/**
+	 * Returns the time zone in which timestamps are displayed and entered.
+	 *
+	 * @return active display zone.
+	 */
 	static ZoneId getDateTimeDisplayZone() {
-		return dateTimeDisplayZone;
+		return DateTimeUi.getDateTimeDisplayZone();
 	}
 
 	/**
@@ -197,20 +144,16 @@ final class UiSupport {
 	 * @param value stored value to display; blank values are ignored.
 	 */
 	static void selectOrAddItem(javax.swing.JComboBox<String> combo, String value) {
-		if (value != null && !value.isBlank()) {
-			boolean present = false;
-			for (int i = 0; i < combo.getItemCount() && !present; i++) {
-				present = value.equals(combo.getItemAt(i));
-			}
-			if (!present) {
-				combo.addItem(value);
-			}
-		}
-		combo.setSelectedItem(value);
+		ModelSync.selectOrAddItem(combo, value);
 	}
 
+	/**
+	 * Sets the time zone used to display and enter timestamps; null restores the system default.
+	 *
+	 * @param zoneId new display zone, or null for the system default.
+	 */
 	static void setDateTimeDisplayZone(ZoneId zoneId) {
-		dateTimeDisplayZone = zoneId == null ? ZoneId.systemDefault() : zoneId;
+		DateTimeUi.setDateTimeDisplayZone(zoneId);
 	}
 
 	/**
@@ -221,8 +164,7 @@ final class UiSupport {
 	 * @return formatted timestamp, or an empty string when the value is null.
 	 */
 	static String formatDateTime(LocalDateTime value, DateTimeFormatter formatter) {
-		return value == null ? ""
-				: value.atOffset(ZoneOffset.UTC).atZoneSameInstant(dateTimeDisplayZone).format(formatter);
+		return DateTimeUi.formatDateTime(value, formatter);
 	}
 
 	/**
@@ -232,7 +174,7 @@ final class UiSupport {
 	 * @return formatted timestamp, or an empty string when the value is null.
 	 */
 	static String formatDateTime(LocalDateTime value) {
-		return formatDateTime(value, DATE_TIME_FORMATTER);
+		return DateTimeUi.formatDateTime(value);
 	}
 
 	/**
@@ -242,7 +184,7 @@ final class UiSupport {
 	 * @return formatted timestamp, or an empty string when the value is null.
 	 */
 	static String formatInstant(Instant value) {
-		return value == null ? "" : DATE_TIME_FORMATTER.withZone(dateTimeDisplayZone).format(value);
+		return DateTimeUi.formatInstant(value);
 	}
 
 	/**
@@ -252,8 +194,7 @@ final class UiSupport {
 	 * @return ISO timestamp, or an empty string when the value is null.
 	 */
 	static String formatIsoDateTime(LocalDateTime value) {
-		return value == null ? ""
-				: value.atOffset(ZoneOffset.UTC).atZoneSameInstant(dateTimeDisplayZone).toLocalDateTime().toString();
+		return DateTimeUi.formatIsoDateTime(value);
 	}
 
 	/**
@@ -264,11 +205,7 @@ final class UiSupport {
 	 * @return UTC timestamp, or null when the value is blank.
 	 */
 	static LocalDateTime parseDateTime(String value, DateTimeFormatter formatter) {
-		if (value == null || value.isBlank()) {
-			return null;
-		}
-		LocalDateTime displayed = LocalDateTime.parse(value.trim(), formatter);
-		return displayed.atZone(dateTimeDisplayZone).withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime();
+		return DateTimeUi.parseDateTime(value, formatter);
 	}
 
 	/**
@@ -278,7 +215,7 @@ final class UiSupport {
 	 * @return UTC timestamp, or null when the value is blank.
 	 */
 	static LocalDateTime parseDateTime(String value) {
-		return parseDateTime(value, DATE_TIME_FORMATTER);
+		return DateTimeUi.parseDateTime(value);
 	}
 
 	/**
@@ -288,33 +225,16 @@ final class UiSupport {
 	 * @return UTC timestamp, or null when the value is blank.
 	 */
 	static LocalDateTime parseIsoDateTime(String value) {
-		if (value == null || value.isBlank()) {
-			return null;
-		}
-		LocalDateTime displayed = LocalDateTime.parse(value.trim());
-		return displayed.atZone(dateTimeDisplayZone).withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime();
+		return DateTimeUi.parseIsoDateTime(value);
 	}
 
+	/**
+	 * Applies the active display zone to every date/time spinner below a component, re-rendering committed text.
+	 *
+	 * @param root component tree to update; null is ignored.
+	 */
 	static void applyDateTimeDisplayZone(Component root) {
-		if (root == null) {
-			return;
-		}
-		if (root instanceof JSpinner spinner) {
-			if (spinner.getEditor() instanceof JSpinner.DateEditor editor) {
-				boolean uncommitted = MainFrame.hasUncommittedFormattedText(editor.getTextField());
-				editor.getFormat().setTimeZone(java.util.TimeZone.getTimeZone(dateTimeDisplayZone));
-				if (!uncommitted) {
-					// The text keeps the old zone until re-rendered, and would then look like unsaved input.
-					editor.getTextField().setValue(spinner.getValue());
-				}
-			}
-			spinner.setToolTipText("Displayed in " + dateTimeDisplayZone + "; stored in UTC");
-		}
-		if (root instanceof java.awt.Container container) {
-			for (Component child : container.getComponents()) {
-				applyDateTimeDisplayZone(child);
-			}
-		}
+		DateTimeUi.applyDateTimeDisplayZone(root);
 	}
 
 	/**
@@ -384,11 +304,11 @@ final class UiSupport {
 	}
 
 	/** Client property naming the inner field a composite row component's label and required marking apply to. */
-	static final String LABEL_TARGET_PROPERTY = "icsforms.labelTarget";
+	static final String LABEL_TARGET_PROPERTY = A11ySupport.LABEL_TARGET_PROPERTY;
 
 	private static void addRow(JPanel panel, int row, String label, JComponent component, boolean required) {
 		JLabel fieldLabel = new JLabel(required ? label + " (required)" : label);
-		fieldLabel.setLabelFor(labelTarget(component));
+		fieldLabel.setLabelFor(A11ySupport.labelTarget(component));
 		if (required) {
 			markRequired(component, label);
 		}
@@ -438,8 +358,7 @@ final class UiSupport {
 	 * @return the same button.
 	 */
 	static <T extends javax.swing.AbstractButton> T mnemonic(T button, char key) {
-		button.setMnemonic(Character.toUpperCase(key));
-		return button;
+		return A11ySupport.mnemonic(button, key);
 	}
 
 	/**
@@ -451,7 +370,7 @@ final class UiSupport {
 	 * @param cancelButton button activated by Escape, or null to leave Escape unbound.
 	 */
 	static void installDialogKeys(JDialog dialog, JButton defaultButton, JButton cancelButton) {
-		installDialogKeys(dialog.getRootPane(), defaultButton, cancelButton);
+		A11ySupport.installDialogKeys(dialog, defaultButton, cancelButton);
 	}
 
 	/**
@@ -463,25 +382,7 @@ final class UiSupport {
 	 * @param cancelButton button activated by Escape, or null to leave Escape unbound.
 	 */
 	static void installDialogKeys(javax.swing.JRootPane rootPane, JButton defaultButton, JButton cancelButton) {
-		if (defaultButton != null) {
-			rootPane.setDefaultButton(defaultButton);
-		}
-		if (cancelButton != null) {
-			String actionKey = "icsforms.dialogCancel";
-			rootPane.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW)
-					.put(javax.swing.KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), actionKey);
-			rootPane.getActionMap().put(actionKey, new javax.swing.AbstractAction() {
-				private static final long serialVersionUID = 1L;
-
-				/** {@inheritDoc} */
-				@Override
-				public void actionPerformed(java.awt.event.ActionEvent event) {
-					if (cancelButton.isEnabled()) {
-						cancelButton.doClick();
-					}
-				}
-			});
-		}
+		A11ySupport.installDialogKeys(rootPane, defaultButton, cancelButton);
 	}
 
 	/**
@@ -493,25 +394,12 @@ final class UiSupport {
 	 * @return label whose {@code labelFor} is the target.
 	 */
 	static JLabel label(String text, JComponent target) {
-		JLabel label = new JLabel(text);
-		label.setLabelFor(labelTarget(target));
-		return label;
-	}
-
-	private static JComponent labelTarget(JComponent component) {
-		if (component.getClientProperty(LABEL_TARGET_PROPERTY) instanceof JComponent target) {
-			return target;
-		}
-		if (component instanceof JScrollPane scrollPane
-				&& scrollPane.getViewport().getView() instanceof JComponent child) {
-			return child;
-		}
-		return component;
+		return A11ySupport.label(text, target);
 	}
 
 	private static void markRequired(JComponent component, String label) {
 		applyRequiredBackground(component);
-		JComponent accessibleTarget = labelTarget(component);
+		JComponent accessibleTarget = A11ySupport.labelTarget(component);
 		if (accessibleTarget != component && component.getClientProperty(LABEL_TARGET_PROPERTY) != null) {
 			applyRequiredBackground(accessibleTarget);
 		}
@@ -568,15 +456,7 @@ final class UiSupport {
 	 * @return configured date/time spinner.
 	 */
 	static JSpinner dateTimeSpinner() {
-		JSpinner spinner = new JSpinner(new SpinnerDateModel());
-		spinner.setEditor(new JSpinner.DateEditor(spinner, "yyyy-MM-dd HH:mm"));
-		if (spinner.getEditor() instanceof JSpinner.DateEditor editor) {
-			editor.getFormat().setTimeZone(java.util.TimeZone.getTimeZone(dateTimeDisplayZone));
-		}
-		spinner.setToolTipText("Displayed in " + dateTimeDisplayZone + "; stored in UTC");
-		spinner.setValue(Date.from(UtcTimestamp.nowInstant()));
-		spinner.setPreferredSize(new Dimension(180, spinner.getPreferredSize().height));
-		return spinner;
+		return DateTimeUi.dateTimeSpinner();
 	}
 
 	/**
@@ -608,16 +488,7 @@ final class UiSupport {
 	 * @return configured date/time spinner.
 	 */
 	static JSpinner dateTimeSpinner(LocalDateTime value, int width) {
-		JSpinner spinner = dateTimeSpinner();
-		if (width > 0) {
-			spinner.setPreferredSize(new Dimension(width, spinner.getPreferredSize().height));
-		}
-		if (value == null) {
-			((JSpinner.DefaultEditor) spinner.getEditor()).getTextField().setText("");
-		} else {
-			spinner.setValue(Date.from(value.atOffset(ZoneOffset.UTC).toInstant()));
-		}
-		return spinner;
+		return DateTimeUi.dateTimeSpinner(value, width);
 	}
 
 	/**
@@ -755,9 +626,7 @@ final class UiSupport {
 	 * @param value original UTC value, possibly null.
 	 */
 	static void loadDateTime(JSpinner spinner, java.time.LocalDateTime value) {
-		spinner.setValue(AppController.toDate(value));
-		spinner.putClientProperty("icsforms.dateTimeBaseline", spinner.getValue());
-		spinner.putClientProperty("icsforms.dateTimeOriginal", value);
+		DateTimeUi.loadDateTime(spinner, value);
 	}
 
 	/**
@@ -767,7 +636,7 @@ final class UiSupport {
 	 * @return true when unchanged since loading.
 	 */
 	static boolean dateTimeUnchanged(JSpinner spinner) {
-		return java.util.Objects.equals(spinner.getValue(), spinner.getClientProperty("icsforms.dateTimeBaseline"));
+		return DateTimeUi.dateTimeUnchanged(spinner);
 	}
 
 	/**
@@ -777,9 +646,7 @@ final class UiSupport {
 	 * @return original or edited UTC timestamp.
 	 */
 	static java.time.LocalDateTime readDateTime(JSpinner spinner) {
-		return dateTimeUnchanged(spinner)
-				? (java.time.LocalDateTime) spinner.getClientProperty("icsforms.dateTimeOriginal")
-				: AppController.toLocalDateTime((Date) spinner.getValue());
+		return DateTimeUi.readDateTime(spinner);
 	}
 
 	/**
@@ -789,18 +656,7 @@ final class UiSupport {
 	 *            table to scroll.
 	 */
 	static void scrollTableToLastRow(JTable table) {
-		if (table == null || table.getRowCount() <= 0) {
-			return;
-		}
-		int lastRow = table.getRowCount() - 1;
-		javax.swing.SwingUtilities.invokeLater(() -> {
-			Rectangle cellRect = table.getCellRect(lastRow, 0, true);
-			table.scrollRectToVisible(cellRect);
-			if (table.getParent() instanceof JViewport viewport) {
-				int targetY = Math.max(0, cellRect.y + cellRect.height - viewport.getExtentSize().height);
-				viewport.setViewPosition(new Point(0, targetY));
-			}
-		});
+		ModelSync.scrollTableToLastRow(table);
 	}
 
 	/**

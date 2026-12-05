@@ -989,3 +989,14 @@ Human platform verification remains unrun.
   owns all of that static state.
 - `UiSupport` no longer exposes these methods; about 40 call sites and the
   existing tests were updated. Behavior is unchanged.
+
+### Step R3b
+
+- Extracted `DateTimeUi` (display zone, formatting, parsing, date/time
+  spinners), `A11ySupport` (accessible names, label association, mnemonics,
+  dialog Enter/Escape keys, `LABEL_TARGET_PROPERTY`) and `ModelSync`
+  (`onTextChange`, change-only text updates, list/table reconciliation, table
+  edit commits, scroll to last row) from `UiSupport`.
+- `UiSupport` keeps one-line delegating methods for all of them, not
+  deprecated, so no call site changed. The display-zone state lives only in
+  `DateTimeUi`.
