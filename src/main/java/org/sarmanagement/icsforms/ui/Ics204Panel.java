@@ -994,25 +994,6 @@ public class Ics204Panel extends JPanel {
 		}
 	}
 
-	private static JPanel inlineFieldPanel(LabeledComponent... components) {
-		JPanel panel = new JPanel(new GridLayout(1, components.length, 8, 0));
-		panel.setOpaque(false);
-		for (LabeledComponent component : components) {
-			JPanel cell = new JPanel(new BorderLayout(0, 2));
-			cell.setOpaque(false);
-			cell.add(new JLabel(component.label()), BorderLayout.NORTH);
-			cell.add(component.component(), BorderLayout.CENTER);
-			panel.add(cell);
-		}
-		return panel;
-	}
-
-	private static JScrollPane textArea(String value, int rows) {
-		JTextArea area = UiSupport.textArea(rows);
-		area.setText(value == null ? "" : value);
-		return new JScrollPane(area);
-	}
-
 	private static JTextArea textAreaFrom(JScrollPane scrollPane) {
 		return (JTextArea) scrollPane.getViewport().getView();
 	}
@@ -1044,9 +1025,6 @@ public class Ics204Panel extends JPanel {
 	 * @param contactField persistent contact control.
 	 */
 	private record ManagementContactRow(String label, JTextField nameField, JTextField contactField) {
-	}
-
-	private record LabeledComponent(String label, java.awt.Component component) {
 	}
 
 	/** Detached assignment fields, including optional supporting objective links. */
@@ -1126,11 +1104,11 @@ public class Ics204Panel extends JPanel {
 				}
 			}
 			reportingField.setText(row.getReportingLocation());
-			equipmentField = textArea(row.getSpecialEquipment(), 2);
-			suppliesField = textArea(row.getSupplies(), 2);
-			remarksField = textArea(row.getRemarks(), 2);
-			notesField = textArea(row.getNotes(), 2);
-			assignmentField = textArea(row.getAssignment(), 4);
+			equipmentField = UiSupport.scrollableTextArea(row.getSpecialEquipment(), 2, true);
+			suppliesField = UiSupport.scrollableTextArea(row.getSupplies(), 2, true);
+			remarksField = UiSupport.scrollableTextArea(row.getRemarks(), 2, true);
+			notesField = UiSupport.scrollableTextArea(row.getNotes(), 2, true);
+			assignmentField = UiSupport.scrollableTextArea(row.getAssignment(), 4, true);
 			objectiveIds.addAll(row.getObjectiveIds());
 			refreshLinkedObjectives();
 			objectivesField.setVisibleRowCount(2);
@@ -1162,14 +1140,14 @@ public class Ics204Panel extends JPanel {
 			int rowIndex = 0;
 			UiSupport.addRequiredRow(panel, rowIndex++, "Assignment/Team #", assignmentTeamNumberField);
 			UiSupport.addRow(panel, rowIndex++, "Task setup",
-					inlineFieldPanel(new LabeledComponent("Resource type", resourceTypeField),
-							new LabeledComponent("Task Geometry", taskTypeField),
-							new LabeledComponent("Persons", personsField)));
+					UiSupport.inlineFieldPanel(new UiSupport.LabeledField("Resource type", resourceTypeField),
+							new UiSupport.LabeledField("Task Geometry", taskTypeField),
+							new UiSupport.LabeledField("Persons", personsField)));
 			UiSupport.addRow(panel, rowIndex++, "Resource",
-					inlineFieldPanel(new LabeledComponent("Identifier", resourceField),
-							new LabeledComponent("Radio/Phone (contact)", contactField)));
-			UiSupport.addRow(panel, rowIndex++, "Leadership", inlineFieldPanel(
-					new LabeledComponent("Leader role", leaderRoleField), new LabeledComponent("Leader", leaderField)));
+					UiSupport.inlineFieldPanel(new UiSupport.LabeledField("Identifier", resourceField),
+							new UiSupport.LabeledField("Radio/Phone (contact)", contactField)));
+			UiSupport.addRow(panel, rowIndex++, "Leadership", UiSupport.inlineFieldPanel(
+					new UiSupport.LabeledField("Leader role", leaderRoleField), new UiSupport.LabeledField("Leader", leaderField)));
 			UiSupport.addRow(panel, rowIndex++, "Reporting location", reportingField);
 			UiSupport.addRow(panel, rowIndex++, "Special equipment", equipmentField);
 			UiSupport.addRow(panel, rowIndex++, "Supplies", suppliesField);

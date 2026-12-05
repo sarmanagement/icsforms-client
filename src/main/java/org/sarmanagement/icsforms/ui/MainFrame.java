@@ -5608,15 +5608,6 @@ public class MainFrame extends JFrame {
 	}
 
 	/**
-	 * Normalizes optional text for display.
-	 * @param value nullable text
-	 * @return nonnull display text
-	 */
-	private static String safe(String value) {
-		return value == null ? "" : value;
-	}
-
-	/**
 	 * A document that can be linked to an ICS 214 activity log.
 	 *
 	 * @param label

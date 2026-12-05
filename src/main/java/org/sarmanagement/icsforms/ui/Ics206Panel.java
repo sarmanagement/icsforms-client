@@ -575,11 +575,11 @@ public class Ics206Panel extends JPanel {
 		List<MedicalPlan.AidStation> stations = new ArrayList<>();
 		for (int row = 0; row < aidModel.getRowCount(); row++) {
 			MedicalPlan.AidStation station = new MedicalPlan.AidStation(recordId(aidModel, row));
-			station.setName(cell(aidModel, row, 0));
-			station.setLocation(cell(aidModel, row, 1));
-			station.setContactNumbers(cell(aidModel, row, 2));
-			station.setFrequency(cell(aidModel, row, 3));
-			station.setParamedicsOnSite(parseStatus(cell(aidModel, row, 4)));
+			station.setName(UiSupport.cell(aidModel, row, 0));
+			station.setLocation(UiSupport.cell(aidModel, row, 1));
+			station.setContactNumbers(UiSupport.cell(aidModel, row, 2));
+			station.setFrequency(UiSupport.cell(aidModel, row, 3));
+			station.setParamedicsOnSite(parseStatus(UiSupport.cell(aidModel, row, 4)));
 			stations.add(station);
 		}
 		plan.setAidStations(stations);
@@ -594,12 +594,12 @@ public class Ics206Panel extends JPanel {
 		List<MedicalPlan.TransportService> services = new ArrayList<>();
 		for (int row = 0; row < transportModel.getRowCount(); row++) {
 			MedicalPlan.TransportService service = new MedicalPlan.TransportService(recordId(transportModel, row));
-			service.setService(cell(transportModel, row, 0));
-			service.setLocation(cell(transportModel, row, 1));
-			service.setContactNumbers(cell(transportModel, row, 2));
-			service.setFrequency(cell(transportModel, row, 3));
-			service.setAirOrGround(cell(transportModel, row, 4));
-			service.setLevelOfService(cell(transportModel, row, 5));
+			service.setService(UiSupport.cell(transportModel, row, 0));
+			service.setLocation(UiSupport.cell(transportModel, row, 1));
+			service.setContactNumbers(UiSupport.cell(transportModel, row, 2));
+			service.setFrequency(UiSupport.cell(transportModel, row, 3));
+			service.setAirOrGround(UiSupport.cell(transportModel, row, 4));
+			service.setLevelOfService(UiSupport.cell(transportModel, row, 5));
 			services.add(service);
 		}
 		plan.setTransportServices(services);
@@ -615,28 +615,28 @@ public class Ics206Panel extends JPanel {
 		boolean invalidCoordinates = false;
 		for (int row = 0; row < hospitalModel.getRowCount(); row++) {
 			MedicalPlan.Hospital hospital = new MedicalPlan.Hospital(recordId(hospitalModel, row));
-			hospital.setName(cell(hospitalModel, row, 0));
-			hospital.setAddress(cell(hospitalModel, row, 1));
-			hospital.setContactNumbers(cell(hospitalModel, row, 2));
-			hospital.setFrequency(cell(hospitalModel, row, 3));
-			Double latitude = parseCoordinate(cell(hospitalModel, row, 4), -90, 90);
-			Double longitude = parseCoordinate(cell(hospitalModel, row, 5), -180, 180);
-			if ((!cell(hospitalModel, row, 4).isBlank() && latitude == null)
-					|| (!cell(hospitalModel, row, 5).isBlank() && longitude == null)) {
+			hospital.setName(UiSupport.cell(hospitalModel, row, 0));
+			hospital.setAddress(UiSupport.cell(hospitalModel, row, 1));
+			hospital.setContactNumbers(UiSupport.cell(hospitalModel, row, 2));
+			hospital.setFrequency(UiSupport.cell(hospitalModel, row, 3));
+			Double latitude = parseCoordinate(UiSupport.cell(hospitalModel, row, 4), -90, 90);
+			Double longitude = parseCoordinate(UiSupport.cell(hospitalModel, row, 5), -180, 180);
+			if ((!UiSupport.cell(hospitalModel, row, 4).isBlank() && latitude == null)
+					|| (!UiSupport.cell(hospitalModel, row, 5).isBlank() && longitude == null)) {
 				invalidCoordinates = true;
 			}
 			hospital.setLatitude(latitude);
 			hospital.setLongitude(longitude);
-			hospital.setCoordinateFormat(cell(hospitalModel, row, 6));
-			hospital.setHelipadCoordinates(cell(hospitalModel, row, 7));
-			hospital.setAirTravelTime(cell(hospitalModel, row, 8));
-			hospital.setAirTravelProvenance(cell(hospitalModel, row, 9));
-			hospital.setGroundTravelTime(cell(hospitalModel, row, 10));
-			hospital.setGroundTravelProvenance(cell(hospitalModel, row, 11));
-			hospital.setTraumaCenter(parseStatus(cell(hospitalModel, row, 12)));
-			hospital.setTraumaLevel(cell(hospitalModel, row, 13));
-			hospital.setBurnCenter(parseStatus(cell(hospitalModel, row, 14)));
-			hospital.setHelipad(parseStatus(cell(hospitalModel, row, 15)));
+			hospital.setCoordinateFormat(UiSupport.cell(hospitalModel, row, 6));
+			hospital.setHelipadCoordinates(UiSupport.cell(hospitalModel, row, 7));
+			hospital.setAirTravelTime(UiSupport.cell(hospitalModel, row, 8));
+			hospital.setAirTravelProvenance(UiSupport.cell(hospitalModel, row, 9));
+			hospital.setGroundTravelTime(UiSupport.cell(hospitalModel, row, 10));
+			hospital.setGroundTravelProvenance(UiSupport.cell(hospitalModel, row, 11));
+			hospital.setTraumaCenter(parseStatus(UiSupport.cell(hospitalModel, row, 12)));
+			hospital.setTraumaLevel(UiSupport.cell(hospitalModel, row, 13));
+			hospital.setBurnCenter(parseStatus(UiSupport.cell(hospitalModel, row, 14)));
+			hospital.setHelipad(parseStatus(UiSupport.cell(hospitalModel, row, 15)));
 			hospitals.add(hospital);
 		}
 		plan.setHospitals(hospitals);
@@ -702,19 +702,6 @@ public class Ics206Panel extends JPanel {
 		} catch (NumberFormatException exception) {
 			return null;
 		}
-	}
-
-	/**
-	 * Returns one table cell as non-null text.
-	 *
-	 * @param model source table model.
-	 * @param row row index.
-	 * @param column column index.
-	 * @return normalized cell text.
-	 */
-	private static String cell(DefaultTableModel model, int row, int column) {
-		Object value = model.getValueAt(row, column);
-		return value == null ? "" : value.toString();
 	}
 
 	/**

@@ -1130,17 +1130,17 @@ public class CanineMedicalPanel extends JPanel {
 		for (int row = 0; row < directoryModel.getRowCount(); row++) {
 			VetFacility facility = record(directoryModel.getValueAt(row, 15));
 			String oldAddress = geocodingAddress(facility);
-			facility.setName(cell(directoryModel, row, 1));
-			facility.setTown(cell(directoryModel, row, 2));
-			facility.setAddress(cell(directoryModel, row, 3));
-			facility.setState(cell(directoryModel, row, 12));
-			facility.setPostalCode(cell(directoryModel, row, 13));
-			facility.setContactNumbers(contacts(cell(directoryModel, row, 4)));
-			facility.setAvailable24Hours(parseBoolean(cell(directoryModel, row, 5)));
-			facility.setAvailabilityNotes(cell(directoryModel, row, 6));
-			facility.setCapabilities(cell(directoryModel, row, 7));
-			Double latitude = coordinate(cell(directoryModel, row, 9), -90, 90);
-			Double longitude = coordinate(cell(directoryModel, row, 10), -180, 180);
+			facility.setName(UiSupport.cell(directoryModel, row, 1));
+			facility.setTown(UiSupport.cell(directoryModel, row, 2));
+			facility.setAddress(UiSupport.cell(directoryModel, row, 3));
+			facility.setState(UiSupport.cell(directoryModel, row, 12));
+			facility.setPostalCode(UiSupport.cell(directoryModel, row, 13));
+			facility.setContactNumbers(contacts(UiSupport.cell(directoryModel, row, 4)));
+			facility.setAvailable24Hours(parseBoolean(UiSupport.cell(directoryModel, row, 5)));
+			facility.setAvailabilityNotes(UiSupport.cell(directoryModel, row, 6));
+			facility.setCapabilities(UiSupport.cell(directoryModel, row, 7));
+			Double latitude = coordinate(UiSupport.cell(directoryModel, row, 9), -90, 90);
+			Double longitude = coordinate(UiSupport.cell(directoryModel, row, 10), -180, 180);
 			if (!oldAddress.equals(geocodingAddress(facility))) {
 				directoryModel.setValueAt("", row, 9);
 				directoryModel.setValueAt("", row, 10);
@@ -1148,8 +1148,8 @@ public class CanineMedicalPanel extends JPanel {
 					&& (!latitude.equals(facility.getLatitude()) || !longitude.equals(facility.getLongitude()))) {
 				facility.setCoordinates(latitude, longitude, "manual", "Operator-entered coordinates");
 			}
-			facility.setSourceName(cell(directoryModel, row, 11));
-			facility.setFax(cell(directoryModel, row, 14));
+			facility.setSourceName(UiSupport.cell(directoryModel, row, 11));
+			facility.setFax(UiSupport.cell(directoryModel, row, 14));
 			storeFacilityIfChanged(directoryModel, row, 15, facility);
 			storeValueIfChanged(directoryModel, row, 16, distanceMiles(facility));
 			storeValueIfChanged(directoryModel, row, 17, durationMinutes(facility));
@@ -1167,22 +1167,22 @@ public class CanineMedicalPanel extends JPanel {
 		List<VetFacility> facilities = new ArrayList<>();
 		for (int row = 0; row < selectionModel.getRowCount(); row++) {
 			VetFacility facility = record(selectionModel.getValueAt(row, 13));
-			facility.setName(cell(selectionModel, row, 0));
-			facility.setTown(cell(selectionModel, row, 1));
-			facility.setState(cell(selectionModel, row, 2));
-			facility.setPostalCode(cell(selectionModel, row, 3));
+			facility.setName(UiSupport.cell(selectionModel, row, 0));
+			facility.setTown(UiSupport.cell(selectionModel, row, 1));
+			facility.setState(UiSupport.cell(selectionModel, row, 2));
+			facility.setPostalCode(UiSupport.cell(selectionModel, row, 3));
 			String previousAddress = geocodingAddress(facility);
-			facility.setAddress(cell(selectionModel, row, 4));
-			facility.setContactNumbers(contacts(cell(selectionModel, row, 5)));
-			facility.setFax(cell(selectionModel, row, 6));
-			facility.setAvailable24Hours(parseBoolean(cell(selectionModel, row, 7)));
+			facility.setAddress(UiSupport.cell(selectionModel, row, 4));
+			facility.setContactNumbers(contacts(UiSupport.cell(selectionModel, row, 5)));
+			facility.setFax(UiSupport.cell(selectionModel, row, 6));
+			facility.setAvailable24Hours(parseBoolean(UiSupport.cell(selectionModel, row, 7)));
 			if (!previousAddress.equals(geocodingAddress(facility))) {
 				facility.clearDistance();
 				selectionModel.setValueAt("", row, 8);
 				selectionModel.setValueAt("", row, 9);
 				selectionModel.setValueAt("", row, 10);
 			}
-			facility.setCapabilities(cell(selectionModel, row, 11));
+			facility.setCapabilities(UiSupport.cell(selectionModel, row, 11));
 			storeFacilityIfChanged(selectionModel, row, 13, facility);
 			facilities.add(facility);
 		}
@@ -1232,12 +1232,12 @@ public class CanineMedicalPanel extends JPanel {
 		List<MedicalPlan.TransportService> services = new ArrayList<>();
 		for (int row = 0; row < transportModel.getRowCount(); row++) {
 			MedicalPlan.TransportService service = new MedicalPlan.TransportService(transportRecordId(row));
-			service.setService(cell(transportModel, row, 0));
-			service.setLocation(cell(transportModel, row, 1));
-			service.setContactNumbers(cell(transportModel, row, 2));
-			service.setFrequency(cell(transportModel, row, 3));
-			service.setAirOrGround(cell(transportModel, row, 4));
-			service.setLevelOfService(cell(transportModel, row, 5));
+			service.setService(UiSupport.cell(transportModel, row, 0));
+			service.setLocation(UiSupport.cell(transportModel, row, 1));
+			service.setContactNumbers(UiSupport.cell(transportModel, row, 2));
+			service.setFrequency(UiSupport.cell(transportModel, row, 3));
+			service.setAirOrGround(UiSupport.cell(transportModel, row, 4));
+			service.setLevelOfService(UiSupport.cell(transportModel, row, 5));
 			services.add(service);
 		}
 		plan.setTransportServiceEntries(services);
@@ -1389,19 +1389,19 @@ public class CanineMedicalPanel extends JPanel {
 		if (row < 0 || row >= directoryModel.getRowCount()) {
 			return;
 		}
-		JTextField name = new JTextField(cell(directoryModel, row, 1), 32);
-		JTextField address = new JTextField(cell(directoryModel, row, 3), 32);
-		JTextField town = new JTextField(cell(directoryModel, row, 2), 24);
-		JTextField state = new JTextField(cell(directoryModel, row, 12), 8);
-		JTextField postalCode = new JTextField(cell(directoryModel, row, 13), 10);
-		JTextField contacts = new JTextField(cell(directoryModel, row, 4), 24);
-		JTextField fax = new JTextField(cell(directoryModel, row, 14), 20);
+		JTextField name = new JTextField(UiSupport.cell(directoryModel, row, 1), 32);
+		JTextField address = new JTextField(UiSupport.cell(directoryModel, row, 3), 32);
+		JTextField town = new JTextField(UiSupport.cell(directoryModel, row, 2), 24);
+		JTextField state = new JTextField(UiSupport.cell(directoryModel, row, 12), 8);
+		JTextField postalCode = new JTextField(UiSupport.cell(directoryModel, row, 13), 10);
+		JTextField contacts = new JTextField(UiSupport.cell(directoryModel, row, 4), 24);
+		JTextField fax = new JTextField(UiSupport.cell(directoryModel, row, 14), 20);
 		JComboBox<String> availability = new JComboBox<>(new String[] {"Yes", "No", UNKNOWN});
-		availability.setSelectedItem(cell(directoryModel, row, 5));
-		JTextArea availabilityNotes = new JTextArea(cell(directoryModel, row, 6), 3, 32);
-		JTextArea capabilities = new JTextArea(cell(directoryModel, row, 7), 4, 32);
-		JTextField verifiedAt = new JTextField(cell(directoryModel, row, 8), 24);
-		JTextField source = new JTextField(cell(directoryModel, row, 11), 24);
+		availability.setSelectedItem(UiSupport.cell(directoryModel, row, 5));
+		JTextArea availabilityNotes = new JTextArea(UiSupport.cell(directoryModel, row, 6), 3, 32);
+		JTextArea capabilities = new JTextArea(UiSupport.cell(directoryModel, row, 7), 4, 32);
+		JTextField verifiedAt = new JTextField(UiSupport.cell(directoryModel, row, 8), 24);
+		JTextField source = new JTextField(UiSupport.cell(directoryModel, row, 11), 24);
 		JPanel fields = new JPanel(new GridLayout(0, 2, 6, 4));
 		addDetailField(fields, "Hospital name", name);
 		addDetailField(fields, "Street address", address);
@@ -1794,12 +1794,12 @@ public class CanineMedicalPanel extends JPanel {
 	 */
 	private boolean hasTransportService(MedicalPlan.TransportService candidate) {
 		for (int row = 0; row < transportModel.getRowCount(); row++) {
-			if (sameText(cell(transportModel, row, 0), candidate.getService())
-					&& sameText(cell(transportModel, row, 1), candidate.getLocation())
-					&& sameText(cell(transportModel, row, 2), candidate.getContactNumbers())
-					&& sameText(cell(transportModel, row, 3), candidate.getFrequency())
-					&& sameText(cell(transportModel, row, 4), candidate.getAirOrGround())
-					&& sameText(cell(transportModel, row, 5), candidate.getLevelOfService())) {
+			if (sameText(UiSupport.cell(transportModel, row, 0), candidate.getService())
+					&& sameText(UiSupport.cell(transportModel, row, 1), candidate.getLocation())
+					&& sameText(UiSupport.cell(transportModel, row, 2), candidate.getContactNumbers())
+					&& sameText(UiSupport.cell(transportModel, row, 3), candidate.getFrequency())
+					&& sameText(UiSupport.cell(transportModel, row, 4), candidate.getAirOrGround())
+					&& sameText(UiSupport.cell(transportModel, row, 5), candidate.getLevelOfService())) {
 				return true;
 			}
 		}
@@ -2337,19 +2337,6 @@ public class CanineMedicalPanel extends JPanel {
 	 */
 	private void stopEditing(JTable table) {
 		UiSupport.commitTableEdits(table);
-	}
-
-	/**
-	 * Returns one table value as text.
-	 *
-	 * @param model table model.
-	 * @param row row index.
-	 * @param column column index.
-	 * @return non-null display value.
-	 */
-	private static String cell(DefaultTableModel model, int row, int column) {
-		Object value = model.getValueAt(row, column);
-		return value == null ? "" : value.toString();
 	}
 
 	/**

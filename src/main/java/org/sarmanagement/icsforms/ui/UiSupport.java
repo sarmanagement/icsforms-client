@@ -590,6 +590,138 @@ final class UiSupport {
 	}
 
 	/**
+	 * Creates a standard text field pre-filled with a value.
+	 *
+	 * @param value
+	 *            initial text; null is treated as blank.
+	 * @param editable
+	 *            whether the user may edit the field.
+	 * @param columns
+	 *            preferred column count.
+	 * @return configured text field.
+	 */
+	static JTextField textField(String value, boolean editable, int columns) {
+		JTextField field = textField();
+		field.setColumns(columns);
+		field.setText(value == null ? "" : value);
+		field.setEditable(editable);
+		return field;
+	}
+
+	/**
+	 * Creates a standard date/time spinner showing a value, or blank when null.
+	 *
+	 * @param value
+	 *            initial local date/time, or null for a blank display.
+	 * @param width
+	 *            preferred width in pixels, or zero to keep the default.
+	 * @return configured date/time spinner.
+	 */
+	static JSpinner dateTimeSpinner(LocalDateTime value, int width) {
+		JSpinner spinner = dateTimeSpinner();
+		if (width > 0) {
+			spinner.setPreferredSize(new Dimension(width, spinner.getPreferredSize().height));
+		}
+		if (value == null) {
+			((JSpinner.DefaultEditor) spinner.getEditor()).getTextField().setText("");
+		} else {
+			spinner.setValue(Date.from(value.atOffset(ZoneOffset.UTC).toInstant()));
+		}
+		return spinner;
+	}
+
+	/**
+	 * Creates a scrollable wrapping text area pre-filled with a value.
+	 *
+	 * @param value
+	 *            initial text; null is treated as blank.
+	 * @param rows
+	 *            preferred row count.
+	 * @param editable
+	 *            whether the user may edit the text.
+	 * @return scroll pane whose view is the text area.
+	 */
+	static JScrollPane scrollableTextArea(String value, int rows, boolean editable) {
+		JTextArea area = textArea(rows);
+		area.setText(value == null ? "" : value);
+		area.setEditable(editable);
+		return new JScrollPane(area);
+	}
+
+	/**
+	 * Builds a single row of captioned components with equal widths.
+	 *
+	 * @param fields
+	 *            captions and components, left to right.
+	 * @return transparent panel holding the captioned components.
+	 */
+	static JPanel inlineFieldPanel(LabeledField... fields) {
+		JPanel panel = new JPanel(new java.awt.GridLayout(1, fields.length, 8, 0));
+		panel.setOpaque(false);
+		for (LabeledField field : fields) {
+			JPanel cell = new JPanel(new BorderLayout(0, 2));
+			cell.setOpaque(false);
+			cell.add(new JLabel(field.label()), BorderLayout.NORTH);
+			cell.add(field.component(), BorderLayout.CENTER);
+			panel.add(cell);
+		}
+		return panel;
+	}
+
+	/**
+	 * A caption paired with the component it describes in an inline row.
+	 *
+	 * @param label
+	 *            caption text.
+	 * @param component
+	 *            captioned component.
+	 */
+	record LabeledField(String label, Component component) {
+	}
+
+	/**
+	 * Returns text, or blank for null.
+	 *
+	 * @param value
+	 *            nullable text.
+	 * @return non-null text.
+	 */
+	static String safe(String value) {
+		return value == null ? "" : value;
+	}
+
+	/**
+	 * Returns table cell text, or blank for null.
+	 *
+	 * @param model
+	 *            table model.
+	 * @param row
+	 *            model row index.
+	 * @param column
+	 *            model column index.
+	 * @return non-null cell text.
+	 */
+	static String cell(javax.swing.table.TableModel model, int row, int column) {
+		Object value = model.getValueAt(row, column);
+		return value == null ? "" : value.toString();
+	}
+
+	/**
+	 * Returns trimmed table cell text, or blank for null.
+	 *
+	 * @param model
+	 *            table model.
+	 * @param row
+	 *            model row index.
+	 * @param column
+	 *            model column index.
+	 * @return trimmed non-null cell text.
+	 */
+	static String trimmedCell(javax.swing.table.TableModel model, int row, int column) {
+		return cell(model, row, column).trim();
+	}
+
+	/**
 	 * Loads a nullable timestamp while retaining the original value until edited.
 	 *
 	 * @param spinner timestamp editor.

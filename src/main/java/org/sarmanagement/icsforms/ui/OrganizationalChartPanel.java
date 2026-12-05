@@ -541,9 +541,9 @@ public class OrganizationalChartPanel extends JPanel {
 			form.setAgencyRepresentatives(agencies.getEntries());
 			for (int row = 0; row < branches.size(); row++) {
 				Ics203Form.Branch branch = branches.get(row);
-				branch.setName(cell(branchModel, row, 0));
-				branch.setDirector(cell(branchModel, row, 1));
-				branch.setDeputy(cell(branchModel, row, 2));
+				branch.setName(UiSupport.trimmedCell(branchModel, row, 0));
+				branch.setDirector(UiSupport.trimmedCell(branchModel, row, 1));
+				branch.setDeputy(UiSupport.trimmedCell(branchModel, row, 2));
 			}
 			form.setBranches(branches);
 			form.setIncludeInIap(include.isSelected());
@@ -651,11 +651,11 @@ public class OrganizationalChartPanel extends JPanel {
 		List<OrgChartEntry> getEntries() {
 			stopEditing(table);
 			for (int row = 0; row < entries.size(); row++) {
-				entries.get(row).setTitle(cell(model, row, 0));
-				entries.get(row).setName(cell(model, row, 1));
+				entries.get(row).setTitle(UiSupport.trimmedCell(model, row, 0));
+				entries.get(row).setName(UiSupport.trimmedCell(model, row, 1));
 				if (contacts) {
-					entries.get(row).setRadio(cell(model, row, 2));
-					entries.get(row).setPhone(cell(model, row, 3));
+					entries.get(row).setRadio(UiSupport.trimmedCell(model, row, 2));
+					entries.get(row).setPhone(UiSupport.trimmedCell(model, row, 3));
 				}
 			}
 			return entries;
@@ -670,18 +670,6 @@ public class OrganizationalChartPanel extends JPanel {
 		if (table.isEditing()) {
 			table.getCellEditor().stopCellEditing();
 		}
-	}
-
-	/**
-	 * Reads a nullable table cell as trimmed text.
-	 * @param model source model.
-	 * @param row row index.
-	 * @param column column index.
-	 * @return cell text, or blank.
-	 */
-	private static String cell(DefaultTableModel model, int row, int column) {
-		Object value = model.getValueAt(row, column);
-		return value == null ? "" : value.toString().trim();
 	}
 
 	/**

@@ -353,4 +353,32 @@ class UiSupportTest {
 		assertSame(button, UiSupport.mnemonic(button, 'o'));
 		assertEquals(KeyEvent.VK_O, button.getMnemonic());
 	}
+
+	@Test
+	void cellAndSafeHelpersTolerateNullAndTrimOnRequest() {
+		javax.swing.table.DefaultTableModel model = new javax.swing.table.DefaultTableModel(new Object[][]{{null, " x "}},
+				new Object[]{"a", "b"});
+		assertEquals("", UiSupport.cell(model, 0, 0));
+		assertEquals(" x ", UiSupport.cell(model, 0, 1));
+		assertEquals("x", UiSupport.trimmedCell(model, 0, 1));
+		assertEquals("", UiSupport.safe(null));
+		assertEquals("y", UiSupport.safe("y"));
+	}
+
+	@Test
+	void valuedBuildersFillAndConfigureControls() {
+		JTextField field = UiSupport.textField(null, false, 7);
+		assertEquals("", field.getText());
+		assertFalse(field.isEditable());
+		assertEquals(7, field.getColumns());
+		javax.swing.JScrollPane pane = UiSupport.scrollableTextArea("hi", 2, false);
+		javax.swing.JTextArea area = (javax.swing.JTextArea) pane.getViewport().getView();
+		assertEquals("hi", area.getText());
+		assertFalse(area.isEditable());
+		javax.swing.JSpinner blank = UiSupport.dateTimeSpinner(null, 132);
+		assertEquals("", ((javax.swing.JSpinner.DefaultEditor) blank.getEditor()).getTextField().getText());
+		JPanel row = UiSupport.inlineFieldPanel(new UiSupport.LabeledField("A", new JTextField()),
+				new UiSupport.LabeledField("B", new JTextField()));
+		assertEquals(2, row.getComponentCount());
+	}
 }

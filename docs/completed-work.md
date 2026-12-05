@@ -956,3 +956,16 @@ Human platform verification remains unrun.
   a private helper inside the anonymous class) and the two `UiSupport` filter
   listeners (their `changedUpdate` is intentionally empty).
 - No behavior change; the existing suite passes.
+
+### Step R2 (part 1)
+
+- Added to `UiSupport`: `textField(value, editable, columns)`,
+  `dateTimeSpinner(LocalDateTime, width)`, `scrollableTextArea(value, rows,
+  editable)`, `inlineFieldPanel` with the `LabeledField` record, `safe`,
+  `cell` and `trimmedCell`.
+- Removed the private copies from `SarTaskPanel`, `Ics204Panel`, `Ics206Panel`,
+  `CanineMedicalPanel`, `OrganizationalChartPanel`, `IcpActivityTimelineDialog`
+  and `MainFrame`; behavior (including trimming and UTC conversion) is unchanged.
+- Left in place: `readOnlyArea`/`textArea` variants with different sizing and
+  `MedicalRoleSupport.safe`, which trims.
+- Tests: `UiSupportTest` covers the new helpers.
