@@ -826,10 +826,10 @@ public class Ics214Panel extends JPanel {
 		frame.setSize(900, 700);
 		frame.setLocationByPlatform(true);
 		POP_OUT_WINDOWS.put(form, frame);
-		UiSupport.registerObservingWindow(frame, data);
-		UiSupport.registerObservingEditor(frame, popOut::hasUnsavedInput,
+		IncidentWindowRegistry.registerObservingWindow(frame, data);
+		IncidentWindowRegistry.registerObservingEditor(frame, popOut::hasUnsavedInput,
 				(previous, replacement) -> rebindPopOut(frame, popOut, form, replacement));
-		UiSupport.registerIncidentWindowFlush(frame, () -> {
+		IncidentWindowRegistry.registerIncidentWindowFlush(frame, () -> {
 			if (popOut.controller.getData() == popOut.currentData && !popOut.saveToModel()) {
 				return false;
 			}

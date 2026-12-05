@@ -3692,7 +3692,7 @@ public class MainFrame extends JFrame {
 	private void refreshEditorsAfterCommit(AppController.IncidentChange change) {
 		AppData shown = controller.getData();
 		if (change.kind() == AppController.IncidentChangeKind.REMOTE_REFRESHED && windowData != null) {
-			UiSupport.rebindIncidentWindows(windowData, shown);
+			IncidentWindowRegistry.rebindIncidentWindows(windowData, shown);
 		}
 		windowData = shown;
 		if (!controller.isCurrent(change.binding()) || editorCommitBinding == null) {
@@ -3768,7 +3768,7 @@ public class MainFrame extends JFrame {
 				}
 			}
 		}
-		java.util.List<java.awt.Window> windows = UiSupport.windowsDeferringRefresh(this, controller.getData());
+		java.util.List<java.awt.Window> windows = IncidentWindowRegistry.windowsDeferringRefresh(this, controller.getData());
 		if (!windows.isEmpty()) {
 			String title = windows.get(0) instanceof java.awt.Dialog dialog ? dialog.getTitle()
 					: windows.get(0) instanceof java.awt.Frame frame ? frame.getTitle() : "window";
@@ -4684,7 +4684,7 @@ public class MainFrame extends JFrame {
 	/** Pauses user input during synchronous worker waits without blocking Swing dispatch or asynchronous saves. */
 	private void refreshIncidentInputAvailability() {
 		if (hostTransitionActive || controller.isAtomicSavePending() || controller.isPersistenceWaitPending()) {
-			List<java.awt.Window> windows = new ArrayList<>(UiSupport.outstandingIncidentWindows(this,
+			List<java.awt.Window> windows = new ArrayList<>(IncidentWindowRegistry.outstandingIncidentWindows(this,
 					controller.getData()));
 			windows.add(this);
 			for (java.awt.Window window : windows) {
@@ -4747,14 +4747,14 @@ public class MainFrame extends JFrame {
 	 */
 	private boolean resolveOutstandingEditors() {
 		List<java.awt.Window> outstanding = new ArrayList<>(
-				UiSupport.outstandingIncidentWindows(this, controller.getData()));
+				IncidentWindowRegistry.outstandingIncidentWindows(this, controller.getData()));
 		for (java.awt.Window window : new ArrayList<>(outstanding)) {
-			if (UiSupport.flushIncidentWindow(window)) {
+			if (IncidentWindowRegistry.flushIncidentWindow(window)) {
 				outstanding.remove(window);
 			}
 		}
 		if (outstanding.isEmpty()) {
-			UiSupport.disposeIncidentWindows(controller.getData());
+			IncidentWindowRegistry.disposeIncidentWindows(controller.getData());
 		} else {
 			Object[] options = {"Return to editors to save", "Discard open editors", "Cancel"};
 			int choice = JOptionPane.showOptionDialog(this,
@@ -4770,7 +4770,7 @@ public class MainFrame extends JFrame {
 				return false;
 			}
 			outstanding.forEach(java.awt.Window::dispose);
-			UiSupport.disposeIncidentWindows(controller.getData());
+			IncidentWindowRegistry.disposeIncidentWindows(controller.getData());
 		}
 		return true;
 	}

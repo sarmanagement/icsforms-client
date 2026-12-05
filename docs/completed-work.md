@@ -980,3 +980,12 @@ Human platform verification remains unrun.
 - Multi-line titled borders, compound borders and `add` calls with constraints
   were left untouched.
 - Tests: `UiSupportTest` covers both helpers.
+
+### Step R3a
+
+- Moved the incident-window registry (window registration, observing windows
+  and draft probes, rebinding after remote refresh, deferral, flush, dispose
+  and `documentRoot`) out of `UiSupport` into `IncidentWindowRegistry`, which
+  owns all of that static state.
+- `UiSupport` no longer exposes these methods; about 40 call sites and the
+  existing tests were updated. Behavior is unchanged.

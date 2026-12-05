@@ -400,7 +400,7 @@ final class ActivityEntryDialog {
 		}
 		java.awt.Window window = source instanceof java.awt.Window owner ? owner
 				: source == null ? null : javax.swing.SwingUtilities.getWindowAncestor(source);
-		java.awt.Window root = UiSupport.documentRoot(window);
+		java.awt.Window root = IncidentWindowRegistry.documentRoot(window);
 		return root != null && root.isShowing() ? root : fallback;
 	}
 

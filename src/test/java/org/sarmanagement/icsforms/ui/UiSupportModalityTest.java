@@ -47,8 +47,8 @@ class UiSupportModalityTest {
 				Window window = SwingUtilities.getWindowAncestor(content);
 				if (window instanceof JDialog dialog) {
 					modality.set(dialog.getModalityType());
-					root.set(UiSupport.documentRoot(dialog));
-					outstandingDialog.set(UiSupport.outstandingIncidentWindows(main, new AppData()).contains(dialog));
+					root.set(IncidentWindowRegistry.documentRoot(dialog));
+					outstandingDialog.set(IncidentWindowRegistry.outstandingIncidentWindows(main, new AppData()).contains(dialog));
 					((JOptionPane) SwingUtilities.getAncestorOfClass(JOptionPane.class, content))
 							.setValue(JOptionPane.CANCEL_OPTION);
 				}
@@ -60,7 +60,7 @@ class UiSupportModalityTest {
 				assertEquals(Dialog.ModalityType.DOCUMENT_MODAL, modality.get());
 				assertSame(main, root.get());
 				assertTrue(outstandingDialog.get());
-				assertSame(log, UiSupport.documentRoot(log));
+				assertSame(log, IncidentWindowRegistry.documentRoot(log));
 			} finally {
 				dismiss.stop();
 				main.dispose();
@@ -82,12 +82,12 @@ class UiSupportModalityTest {
 			main.setVisible(true);
 			log.setVisible(true);
 			try {
-				UiSupport.registerIncidentWindow(log, active);
-				assertTrue(UiSupport.outstandingIncidentWindows(main, active).contains(log));
-				assertTrue(UiSupport.outstandingIncidentWindows(main, other).isEmpty());
-				UiSupport.disposeIncidentWindows(other);
+				IncidentWindowRegistry.registerIncidentWindow(log, active);
+				assertTrue(IncidentWindowRegistry.outstandingIncidentWindows(main, active).contains(log));
+				assertTrue(IncidentWindowRegistry.outstandingIncidentWindows(main, other).isEmpty());
+				IncidentWindowRegistry.disposeIncidentWindows(other);
 				assertTrue(log.isShowing());
-				UiSupport.disposeIncidentWindows(active);
+				IncidentWindowRegistry.disposeIncidentWindows(active);
 				assertFalse(log.isDisplayable());
 			} finally {
 				main.dispose();
