@@ -1012,3 +1012,12 @@ Human platform verification remains unrun.
   `LabeledField` record and the `LABEL_TARGET_PROPERTY` and
   `REQUIRED_FIELD_BACKGROUND` constants, which alias the new owners. Task label
   helpers remain in the facade. No call site changed; this completes R3.
+
+### Shared tab layout
+
+- The incident locations and operational period history tables now open
+  showing five rows without scrolling.
+- Operational period start and end share one row, each with its own label
+  association, so the shared form normally opens without a scroll bar.
+- Test: `IncidentContextPanelTest` checks the five-row viewport and a bounded
+  preferred height.

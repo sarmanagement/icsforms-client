@@ -65,6 +65,7 @@ public class IncidentContextPanel extends JPanel {
 			return column < 3;
 		}
 	};
+	private static final int VISIBLE_TABLE_ROWS = 5;
 	private final JTable locationsTable = UiSupport.named(new JTable(locationsModel), "Incident locations");
 	private boolean loadingLocations;
 	private boolean savingLocations;
@@ -110,9 +111,8 @@ public class IncidentContextPanel extends JPanel {
 		JPanel editForm = UiSupport.formPanel();
 		UiSupport.section(editForm, "Shared Incident Context");
 		UiSupport.addRow(editForm, 0, "Incident name", incidentNameField);
-		UiSupport.addRow(editForm, 1, "Operational period start", startField);
-		UiSupport.addRow(editForm, 2, "Operational period end", endField);
-		UiSupport.addRow(editForm, 3, "Task map / CalTopo id", taskMapField);
+		UiSupport.addRow(editForm, 1, "Operational period", periodRow());
+		UiSupport.addRow(editForm, 2, "Task map / CalTopo id", taskMapField);
 
 		// Preparer / current user — plain text entry with an optional person picker.
 		JPanel userRow = new JPanel(new BorderLayout(4, 0));
@@ -122,8 +122,8 @@ public class IncidentContextPanel extends JPanel {
 		pickUserButton.setToolTipText("Select from known personnel (T-cards)");
 		pickUserButton.addActionListener(e -> UiSupport.openInstalledNamePicker(currentUserField));
 		userRow.add(pickUserButton, BorderLayout.EAST);
-		UiSupport.addRow(editForm, 4, "Preparer / current user", userRow);
-		UiSupport.addRow(editForm, 5, "Preparer position/title", currentUserPositionCombo);
+		UiSupport.addRow(editForm, 3, "Preparer / current user", userRow);
+		UiSupport.addRow(editForm, 4, "Preparer position/title", currentUserPositionCombo);
 		UiSupport.installNameAutocomplete(currentUserField, controller::getPersonnelNames,
 				selectedName -> controller.markDirty(), this::createCurrentUserPersonnelCard);
 
@@ -132,7 +132,7 @@ public class IncidentContextPanel extends JPanel {
 		UiSupport.section(historyPanel, "Operational Period History");
 		historyTable.setAutoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS);
 		historyTable.setFillsViewportHeight(false);
-		historyPanel.add(new JScrollPane(historyTable), BorderLayout.CENTER);
+		historyPanel.add(new JScrollPane(showRows(historyTable, VISIBLE_TABLE_ROWS)), BorderLayout.CENTER);
 
 		JPanel locationsPanel = new JPanel(new BorderLayout(4, 4));
 		UiSupport.section(locationsPanel, "Incident Locations");
@@ -142,7 +142,7 @@ public class IncidentContextPanel extends JPanel {
 		locationsTable.getColumnModel().getColumn(3).setMinWidth(0);
 		locationsTable.getColumnModel().getColumn(3).setMaxWidth(0);
 		locationsTable.getColumnModel().getColumn(3).setWidth(0);
-		locationsPanel.add(new JScrollPane(locationsTable), BorderLayout.CENTER);
+		locationsPanel.add(new JScrollPane(showRows(locationsTable, VISIBLE_TABLE_ROWS)), BorderLayout.CENTER);
 		JPanel locationControls = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT));
 		addLocationButton(locationControls, "Add ICP", "ICP");
 		addLocationButton(locationControls, "Add staging area", "Staging Area");
@@ -180,6 +180,36 @@ public class IncidentContextPanel extends JPanel {
 		JScrollPane scrollPane = new JScrollPane(topAligned);
 		scrollPane.setBorder(BorderFactory.createEmptyBorder());
 		add(scrollPane, BorderLayout.CENTER);
+	}
+
+	/**
+	 * Builds the single-line operational period start and end editor.
+	 *
+	 * @return panel holding both labelled date/time fields.
+	 */
+	private JPanel periodRow() {
+		JPanel row = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 6, 0));
+		row.setOpaque(false);
+		row.add(UiSupport.label("Start", startField));
+		row.add(startField);
+		row.add(UiSupport.label("End", endField));
+		row.add(endField);
+		return row;
+	}
+
+	/**
+	 * Sizes a table's scroll viewport to show a number of rows without scrolling.
+	 *
+	 * @param table
+	 *            table to size.
+	 * @param rows
+	 *            rows to keep visible by default.
+	 * @return the same table.
+	 */
+	private static JTable showRows(JTable table, int rows) {
+		table.setPreferredScrollableViewportSize(
+				new java.awt.Dimension(table.getPreferredScrollableViewportSize().width, table.getRowHeight() * rows));
+		return table;
 	}
 
 	/**
