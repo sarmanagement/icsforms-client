@@ -708,21 +708,22 @@ public class IncidentCommandRolePanel extends JPanel {
 		String recordedNote = existing == null ? "" : existing.getAssessmentNote();
 		JComboBox<ObjectiveAssessment> assessment = null;
 		JTextArea note = null;
-		JPanel form = new JPanel(new GridLayout(0, 1, 4, 4));
-		form.add(new JLabel("Objective wording"));
-		form.add(new JScrollPane(wording));
+		JPanel form = new JPanel(new java.awt.GridBagLayout());
+		int row = 0;
+		addDialogRow(form, row++, new JLabel("Objective wording"), null);
+		addDialogRow(form, row++, new JScrollPane(wording), 3.0);
 		if (showObjectiveAssessments) {
 			assessment = new JComboBox<>(ObjectiveAssessment.values());
 			assessment.setSelectedItem(recordedAssessment);
 			assessment.getAccessibleContext().setAccessibleName("Objective assessment");
-			note = new JTextArea(recordedNote, 1, 48);
+			note = new JTextArea(recordedNote, 3, 48);
 			note.setLineWrap(true);
 			note.setWrapStyleWord(true);
 			note.getAccessibleContext().setAccessibleName("Objective assessment note");
-			form.add(new JLabel("Assessment"));
-			form.add(assessment);
-			form.add(new JLabel("Assessment note"));
-			form.add(new JScrollPane(note));
+			addDialogRow(form, row++, new JLabel("Assessment"), null);
+			addDialogRow(form, row++, assessment, null);
+			addDialogRow(form, row++, new JLabel("Assessment note"), null);
+			addDialogRow(form, row, new JScrollPane(note), 1.0);
 		}
 		String title = existing == null ? "Add incident objective" : "Edit incident objective";
 		int choice = UiSupport.showResizableOptionDialog(this, title, form, new Dimension(620, 480),
@@ -732,6 +733,25 @@ public class IncidentCommandRolePanel extends JPanel {
 					assessment == null ? recordedAssessment : (ObjectiveAssessment) assessment.getSelectedItem(),
 					note == null ? recordedNote : note.getText());
 		}
+	}
+
+	/**
+	 * Adds a full-width row to a dialog form; labels and single-line controls keep their preferred height.
+	 *
+	 * @param form panel using a grid-bag layout.
+	 * @param row grid row.
+	 * @param component component to add.
+	 * @param weight vertical weight for rows that should absorb extra height, or null for a fixed-height row.
+	 */
+	private static void addDialogRow(JPanel form, int row, java.awt.Component component, Double weight) {
+		java.awt.GridBagConstraints constraints = new java.awt.GridBagConstraints();
+		constraints.gridx = 0;
+		constraints.gridy = row;
+		constraints.weightx = 1;
+		constraints.weighty = weight == null ? 0 : weight;
+		constraints.fill = weight == null ? java.awt.GridBagConstraints.HORIZONTAL : java.awt.GridBagConstraints.BOTH;
+		constraints.insets = new java.awt.Insets(row == 0 ? 0 : 2, 0, 2, 0);
+		form.add(component, constraints);
 	}
 
 	/**

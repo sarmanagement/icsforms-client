@@ -1035,3 +1035,10 @@ Human platform verification remains unrun.
 - Content-driven checks are folded into the model on refresh, so an explicit
   uncheck of a form that has content does not persist across a reload.
 - Test: `Ics202PanelTest` covers the grid, auto-check and additional items.
+
+### Incident objective dialog layout
+
+- The add/edit incident objective dialog used an equal-height grid, which gave
+  the "Objective wording" label as much height as the text area. Labels and the
+  assessment selector now keep their preferred height and the wording area
+  takes the remaining space.
