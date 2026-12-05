@@ -29,8 +29,6 @@ import javax.swing.ListSelectionModel;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
-import javax.swing.event.DocumentEvent;
-import javax.swing.event.DocumentListener;
 import org.sarmanagement.icsforms.host.HostDiscovery;
 import org.sarmanagement.icsforms.host.HostGateway;
 import org.sarmanagement.icsforms.host.HostReachability;
@@ -168,7 +166,7 @@ final class ConnectDialog extends JDialog {
 
 		JPanel centre = new JPanel(new BorderLayout(6, 6));
 		JPanel hosts = new JPanel(new BorderLayout(4, 4));
-		hosts.setBorder(BorderFactory.createTitledBorder("Hosts on this network that are ready to add a device"));
+		UiSupport.section(hosts, "Hosts on this network that are ready to add a device");
 		foundList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 		foundList.setVisibleRowCount(4);
 		foundList.addListSelectionListener(event -> {
@@ -188,47 +186,26 @@ final class ConnectDialog extends JDialog {
 
 		JPanel lower = new JPanel();
 		lower.setLayout(new BoxLayout(lower, BoxLayout.Y_AXIS));
-		JPanel deviceRow = new JPanel(new FlowLayout(FlowLayout.LEFT));
-		deviceRow.add(new JLabel("This device:"));
-		deviceRow.add(deviceField);
-		deviceRow.add(new JLabel("Your name:"));
-		deviceRow.add(userField);
+		JPanel deviceRow = UiSupport.buttonBar(FlowLayout.LEFT, UiSupport.label("This device:", deviceField), deviceField, UiSupport.label("Your name:", userField), userField);
 		lower.add(deviceRow);
 		advancedPanel.setLayout(new BoxLayout(advancedPanel, BoxLayout.Y_AXIS));
-		advancedPanel.setBorder(BorderFactory.createTitledBorder("Advanced"));
+		UiSupport.section(advancedPanel, "Advanced");
 		JPanel addressRow = new JPanel(new FlowLayout(FlowLayout.LEFT));
-		addressRow.add(new JLabel("Host address (name or IP, optionally :port; default port 8444):"));
+		addressRow.add(UiSupport.label("Host address (name or IP, optionally :port; default port 8444):",
+				addressField));
 		addressRow.add(addressField);
 		advancedPanel.add(addressRow);
 		addressHint.setAlignmentX(Component.LEFT_ALIGNMENT);
 		advancedPanel.add(addressHint);
 		JPanel pasteRow = new JPanel(new BorderLayout());
 		pasteRow.setAlignmentX(Component.LEFT_ALIGNMENT);
-		pasteRow.add(new JLabel("Or paste an invitation or QR text:"), BorderLayout.NORTH);
+		pasteRow.add(UiSupport.label("Or paste an invitation or QR text:", invitationArea), BorderLayout.NORTH);
 		invitationArea.setLineWrap(true);
 		pasteRow.add(new JScrollPane(invitationArea), BorderLayout.CENTER);
 		advancedPanel.add(pasteRow);
 		advancedPanel.setVisible(false);
 		lower.add(advancedPanel);
-		addressField.getDocument().addDocumentListener(new DocumentListener() {
-			/** {@inheritDoc} */
-			@Override
-			public void insertUpdate(DocumentEvent event) {
-				updateAddressHint();
-			}
-
-			/** {@inheritDoc} */
-			@Override
-			public void removeUpdate(DocumentEvent event) {
-				updateAddressHint();
-			}
-
-			/** {@inheritDoc} */
-			@Override
-			public void changedUpdate(DocumentEvent event) {
-				updateAddressHint();
-			}
-		});
+		UiSupport.onTextChange(addressField, this::updateAddressHint);
 		centre.add(lower, BorderLayout.SOUTH);
 		panel.add(centre, BorderLayout.CENTER);
 
@@ -237,20 +214,21 @@ final class ConnectDialog extends JDialog {
 		south.add(formMessage, BorderLayout.NORTH);
 		JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
 		advancedButton.addActionListener(event -> toggleAdvanced());
-		JButton connect = new JButton("Connect");
+		JButton connect = UiSupport.mnemonic(new JButton("Connect"), 'C');
 		connect.addActionListener(event -> connect());
 		JButton cancel = new JButton("Cancel");
 		cancel.addActionListener(event -> cancel());
-		JButton troubleshoot = new JButton("Troubleshoot...");
+		JButton troubleshoot = UiSupport.mnemonic(new JButton("Troubleshoot..."), 'T');
 		troubleshoot.setToolTipText("Checks whether the host can be pinged and its pairing and data ports reached");
 		troubleshoot.addActionListener(event -> troubleshoot());
+		UiSupport.mnemonic(advancedButton, 'A');
 		buttons.add(troubleshoot);
 		buttons.add(advancedButton);
 		buttons.add(connect);
 		buttons.add(cancel);
 		south.add(buttons, BorderLayout.SOUTH);
 		panel.add(south, BorderLayout.SOUTH);
-		getRootPane().setDefaultButton(connect);
+		UiSupport.installDialogKeys(this, connect, cancel);
 		return panel;
 	}
 
@@ -275,10 +253,10 @@ final class ConnectDialog extends JDialog {
 		south.add(instructions, BorderLayout.CENTER);
 		JButton cancel = new JButton("Cancel");
 		cancel.addActionListener(event -> cancel());
-		JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-		buttons.add(cancel);
+		JPanel buttons = UiSupport.buttonBar(FlowLayout.RIGHT, cancel);
 		south.add(buttons, BorderLayout.SOUTH);
 		panel.add(south, BorderLayout.SOUTH);
+		UiSupport.installDialogKeys(this, null, cancel);
 		return panel;
 	}
 
@@ -432,9 +410,9 @@ final class ConnectDialog extends JDialog {
 		dialog.add(scroll, BorderLayout.CENTER);
 		JButton close = new JButton("Close");
 		close.addActionListener(event -> dialog.dispose());
-		JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-		buttons.add(close);
+		JPanel buttons = UiSupport.buttonBar(FlowLayout.RIGHT, close);
 		dialog.add(buttons, BorderLayout.SOUTH);
+		UiSupport.installDialogKeys(dialog, close, close);
 		dialog.pack();
 		dialog.setLocationRelativeTo(this);
 		new SwingWorker<List<HostReachability.Step>, Void>() {

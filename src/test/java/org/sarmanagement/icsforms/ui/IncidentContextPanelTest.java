@@ -17,6 +17,7 @@ import java.lang.reflect.Field;
 import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Verifies that Shared incident locations are edited and persisted in the incident model.
@@ -45,6 +46,19 @@ class IncidentContextPanelTest {
 		assertEquals("ICP", data.getIncidentLocations().get(0).getType());
 		assertEquals("Fictional Incident Command Post", data.getIncidentLocations().get(0).getName());
 		assertEquals("10 Fictional Main Street", data.getIncidentLocations().get(0).getAddress());
+	}
+
+	@Test
+	void defaultLayoutFitsWithoutScrollingAndKeepsPeriodOnOneLine() throws Exception {
+		AppController controller = IncidentStoreTestFixtures.controller(new AppData());
+		IncidentContextPanel[] panel = new IncidentContextPanel[1];
+		SwingUtilities.invokeAndWait(() -> {
+			panel[0] = new IncidentContextPanel(controller);
+			panel[0].refreshFromModel();
+			JTable locations = table(panel[0]);
+			assertEquals(5 * locations.getRowHeight(), locations.getPreferredScrollableViewportSize().height);
+			assertTrue(panel[0].getPreferredSize().height <= 640, "preferred height " + panel[0].getPreferredSize().height);
+		});
 	}
 
 	/**

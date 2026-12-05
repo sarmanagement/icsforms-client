@@ -425,16 +425,16 @@ public class CanineMedicalPanel extends JPanel {
 		JButton save = new JButton("Save directory JSON/CSV…");
 		save.addActionListener(event -> exportDirectory());
 		JPanel base = new JPanel(new GridLayout(0, 6, 4, 3));
-		base.setBorder(BorderFactory.createTitledBorder("Staging / base location"));
-		base.add(new JLabel("Incident location"));
+		UiSupport.section(base, "Staging / base location");
+		base.add(UiSupport.label("Incident location", routingBaseLocations));
 		base.add(routingBaseLocations);
 		base.add(new JLabel(""));
 		base.add(new JLabel(""));
 		base.add(new JLabel(""));
 		base.add(new JLabel(""));
-		base.add(new JLabel("Label"));
+		base.add(UiSupport.label("Label", stagingLabel));
 		base.add(stagingLabel);
-		base.add(new JLabel("Full address"));
+		base.add(UiSupport.label("Full address", stagingAddress));
 		base.add(stagingAddress);
 		geocodeBaseButton.setText("2. Look up base address…");
 		geocodeBaseButton.addActionListener(event -> geocodeBase());
@@ -442,11 +442,11 @@ public class CanineMedicalPanel extends JPanel {
 		setBaseCoordinatesButton.setText("2. Set coordinates");
 		setBaseCoordinatesButton.addActionListener(event -> setManualBaseCoordinates());
 		base.add(setBaseCoordinatesButton);
-		base.add(new JLabel("Latitude"));
+		base.add(UiSupport.label("Latitude", stagingLatitude));
 		base.add(stagingLatitude);
-		base.add(new JLabel("Longitude"));
+		base.add(UiSupport.label("Longitude", stagingLongitude));
 		base.add(stagingLongitude);
-		base.add(new JLabel("Closest N"));
+		base.add(UiSupport.label("Closest N", shortlistLimit));
 		base.add(shortlistLimit);
 		calculateRoutesButton.addActionListener(event -> calculateRoutes());
 		base.add(calculateRoutesButton);
@@ -580,14 +580,14 @@ public class CanineMedicalPanel extends JPanel {
 		planSections.addTab("Transportation", buildTransportArea());
 		planSections.addTab("Veterinary Hospitals", buildVeterinaryHospitalArea());
 		JPanel review = new JPanel(new GridLayout(2, 4, 4, 2));
-		review.setBorder(BorderFactory.createTitledBorder("Preparation / Safety review"));
-		review.add(new JLabel("Medical Unit Leader"));
+		UiSupport.section(review, "Preparation / Safety review");
+		review.add(UiSupport.label("Medical Unit Leader", preparedBy));
 		review.add(preparedBy);
-		review.add(new JLabel("Prepared at"));
+		review.add(UiSupport.label("Prepared at", preparedAt));
 		review.add(preparedAt);
-		review.add(new JLabel("Safety Officer"));
+		review.add(UiSupport.label("Safety Officer", safetyOfficer));
 		review.add(safetyOfficer);
-		review.add(new JLabel("Review status"));
+		review.add(UiSupport.label("Review status", reviewStatus));
 		review.add(reviewStatus);
 		JPanel root = new JPanel(new BorderLayout());
 		root.add(planSections, BorderLayout.CENTER);
@@ -602,7 +602,7 @@ public class CanineMedicalPanel extends JPanel {
 	 */
 	private JPanel buildAidAndProceduresArea() {
 		JPanel fields = new JPanel(new java.awt.GridBagLayout());
-		fields.setBorder(BorderFactory.createTitledBorder("Medical aid stations and special procedures"));
+		UiSupport.section(fields, "Medical aid stations and special procedures");
 		java.awt.GridBagConstraints constraints = new java.awt.GridBagConstraints();
 		constraints.gridx = 0;
 		constraints.gridwidth = java.awt.GridBagConstraints.REMAINDER;
@@ -612,15 +612,15 @@ public class CanineMedicalPanel extends JPanel {
 		constraints.insets = new java.awt.Insets(2, 4, 2, 4);
 
 		constraints.gridy = 0;
-		fields.add(new JLabel("Medical aid stations"), constraints);
+		fields.add(UiSupport.label("Medical aid stations", aidStations), constraints);
 		constraints.gridy = 1;
 		fields.add(new JScrollPane(aidStations), constraints);
 		constraints.gridy = 2;
-		fields.add(new JLabel("Poison-control contact"), constraints);
+		fields.add(UiSupport.label("Poison-control contact", poisonContact), constraints);
 		constraints.gridy = 3;
 		fields.add(poisonContact, constraints);
 		constraints.gridy = 4;
-		fields.add(new JLabel("Special medical emergency procedures"), constraints);
+		fields.add(UiSupport.label("Special medical emergency procedures", procedures), constraints);
 		constraints.gridy = 5;
 		fields.add(new JScrollPane(procedures), constraints);
 		constraints.gridy = 6;
@@ -637,7 +637,7 @@ public class CanineMedicalPanel extends JPanel {
 	 */
 	private JPanel buildTransportArea() {
 		JPanel panel = new JPanel(new BorderLayout(4, 4));
-		panel.setBorder(BorderFactory.createTitledBorder("Canine transportation services"));
+		UiSupport.section(panel, "Canine transportation services");
 		JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEFT));
 		JButton add = new JButton("Add service");
 		add.addActionListener(event -> transportModel.addRow(new Object[] {"", "", "", "", "", "",
@@ -658,12 +658,12 @@ public class CanineMedicalPanel extends JPanel {
 		JPanel notes = new JPanel(new BorderLayout(4, 4));
 		transportServices.setLineWrap(true);
 		transportServices.setWrapStyleWord(true);
-		notes.setBorder(BorderFactory.createTitledBorder("Additional canine transport notes"));
+		UiSupport.section(notes, "Additional canine transport notes");
 		notes.add(new JScrollPane(transportServices), BorderLayout.CENTER);
 		JPanel lower = new JPanel(new BorderLayout(4, 4));
 		lower.add(notes, BorderLayout.CENTER);
 		JPanel aviationPanel = new JPanel(new BorderLayout(4, 4));
-		aviationPanel.setBorder(BorderFactory.createTitledBorder("Aviation coordination"));
+		UiSupport.section(aviationPanel, "Aviation coordination");
 		aviationUsed.setText("Aviation assets are used for rescue; coordinate with Air Operations Branch");
 		aviationPanel.add(aviationUsed, BorderLayout.CENTER);
 		lower.add(aviationPanel, BorderLayout.SOUTH);
@@ -679,9 +679,10 @@ public class CanineMedicalPanel extends JPanel {
 	private JPanel buildVeterinaryHospitalArea() {
 		JPanel hospitals = new JPanel(new BorderLayout(4, 4));
 		JPanel details = new JPanel(new GridLayout(0, 2, 6, 4));
-		details.add(new JLabel("Onsite veterinarian"));
+		details.add(UiSupport.label("Onsite veterinarian", onsiteVet));
 		details.add(onsiteVet);
-		details.add(new JLabel("Linked veterinary personnel (recorded status/location only)"));
+		details.add(UiSupport.label("Linked veterinary personnel (recorded status/location only)",
+				veterinaryPersonnel));
 		veterinaryPersonnel.setVisibleRowCount(4);
 		veterinaryPersonnel.getAccessibleContext().setAccessibleName("Linked veterinary personnel T-cards");
 		JPanel linkedPanel = new JPanel(new BorderLayout(4, 4));
@@ -695,7 +696,7 @@ public class CanineMedicalPanel extends JPanel {
 		personnelButtons.add(removePersonnel);
 		linkedPanel.add(personnelButtons, BorderLayout.SOUTH);
 		details.add(linkedPanel);
-		details.add(new JLabel("Veterinary capabilities / notes"));
+		details.add(UiSupport.label("Veterinary capabilities / notes", capabilityNotes));
 		details.add(new JScrollPane(capabilityNotes));
 		hospitals.add(details, BorderLayout.NORTH);
 		JPanel snapshots = new JPanel(new BorderLayout(4, 4));
@@ -799,7 +800,7 @@ public class CanineMedicalPanel extends JPanel {
 	 */
 	private JPanel labeledTextArea(String title, JTextArea area) {
 		JPanel panel = new JPanel(new BorderLayout(4, 4));
-		panel.setBorder(BorderFactory.createTitledBorder(title));
+		UiSupport.section(panel, title);
 		panel.add(new JScrollPane(area), BorderLayout.CENTER);
 		return panel;
 	}
@@ -923,22 +924,7 @@ public class CanineMedicalPanel extends JPanel {
 	 * Binds typed edits and explicit clearing directly to the shared role assignment.
 	 */
 	private void watchMedicalUnitLeader() {
-		preparedBy.getDocument().addDocumentListener(new DocumentListener() {
-			@Override
-			public void insertUpdate(DocumentEvent event) {
-				medicalUnitLeaderChanged();
-			}
-
-			@Override
-			public void removeUpdate(DocumentEvent event) {
-				medicalUnitLeaderChanged();
-			}
-
-			@Override
-			public void changedUpdate(DocumentEvent event) {
-				medicalUnitLeaderChanged();
-			}
-		});
+		UiSupport.onTextChange(preparedBy, this::medicalUnitLeaderChanged);
 	}
 
 	/**
@@ -993,22 +979,7 @@ public class CanineMedicalPanel extends JPanel {
 	 * @param invalidatesRouting whether an edit invalidates route requests.
 	 */
 	private void watch(JTextArea area, boolean invalidatesRouting) {
-		area.getDocument().addDocumentListener(new DocumentListener() {
-			@Override
-			public void insertUpdate(DocumentEvent event) {
-				inputChanged(invalidatesRouting);
-			}
-
-			@Override
-			public void removeUpdate(DocumentEvent event) {
-				inputChanged(invalidatesRouting);
-			}
-
-			@Override
-			public void changedUpdate(DocumentEvent event) {
-				inputChanged(invalidatesRouting);
-			}
-		});
+		UiSupport.onTextChange(area, () -> inputChanged(invalidatesRouting));
 	}
 
 	/**
@@ -1159,17 +1130,17 @@ public class CanineMedicalPanel extends JPanel {
 		for (int row = 0; row < directoryModel.getRowCount(); row++) {
 			VetFacility facility = record(directoryModel.getValueAt(row, 15));
 			String oldAddress = geocodingAddress(facility);
-			facility.setName(cell(directoryModel, row, 1));
-			facility.setTown(cell(directoryModel, row, 2));
-			facility.setAddress(cell(directoryModel, row, 3));
-			facility.setState(cell(directoryModel, row, 12));
-			facility.setPostalCode(cell(directoryModel, row, 13));
-			facility.setContactNumbers(contacts(cell(directoryModel, row, 4)));
-			facility.setAvailable24Hours(parseBoolean(cell(directoryModel, row, 5)));
-			facility.setAvailabilityNotes(cell(directoryModel, row, 6));
-			facility.setCapabilities(cell(directoryModel, row, 7));
-			Double latitude = coordinate(cell(directoryModel, row, 9), -90, 90);
-			Double longitude = coordinate(cell(directoryModel, row, 10), -180, 180);
+			facility.setName(UiSupport.cell(directoryModel, row, 1));
+			facility.setTown(UiSupport.cell(directoryModel, row, 2));
+			facility.setAddress(UiSupport.cell(directoryModel, row, 3));
+			facility.setState(UiSupport.cell(directoryModel, row, 12));
+			facility.setPostalCode(UiSupport.cell(directoryModel, row, 13));
+			facility.setContactNumbers(contacts(UiSupport.cell(directoryModel, row, 4)));
+			facility.setAvailable24Hours(parseBoolean(UiSupport.cell(directoryModel, row, 5)));
+			facility.setAvailabilityNotes(UiSupport.cell(directoryModel, row, 6));
+			facility.setCapabilities(UiSupport.cell(directoryModel, row, 7));
+			Double latitude = coordinate(UiSupport.cell(directoryModel, row, 9), -90, 90);
+			Double longitude = coordinate(UiSupport.cell(directoryModel, row, 10), -180, 180);
 			if (!oldAddress.equals(geocodingAddress(facility))) {
 				directoryModel.setValueAt("", row, 9);
 				directoryModel.setValueAt("", row, 10);
@@ -1177,8 +1148,8 @@ public class CanineMedicalPanel extends JPanel {
 					&& (!latitude.equals(facility.getLatitude()) || !longitude.equals(facility.getLongitude()))) {
 				facility.setCoordinates(latitude, longitude, "manual", "Operator-entered coordinates");
 			}
-			facility.setSourceName(cell(directoryModel, row, 11));
-			facility.setFax(cell(directoryModel, row, 14));
+			facility.setSourceName(UiSupport.cell(directoryModel, row, 11));
+			facility.setFax(UiSupport.cell(directoryModel, row, 14));
 			storeFacilityIfChanged(directoryModel, row, 15, facility);
 			storeValueIfChanged(directoryModel, row, 16, distanceMiles(facility));
 			storeValueIfChanged(directoryModel, row, 17, durationMinutes(facility));
@@ -1196,22 +1167,22 @@ public class CanineMedicalPanel extends JPanel {
 		List<VetFacility> facilities = new ArrayList<>();
 		for (int row = 0; row < selectionModel.getRowCount(); row++) {
 			VetFacility facility = record(selectionModel.getValueAt(row, 13));
-			facility.setName(cell(selectionModel, row, 0));
-			facility.setTown(cell(selectionModel, row, 1));
-			facility.setState(cell(selectionModel, row, 2));
-			facility.setPostalCode(cell(selectionModel, row, 3));
+			facility.setName(UiSupport.cell(selectionModel, row, 0));
+			facility.setTown(UiSupport.cell(selectionModel, row, 1));
+			facility.setState(UiSupport.cell(selectionModel, row, 2));
+			facility.setPostalCode(UiSupport.cell(selectionModel, row, 3));
 			String previousAddress = geocodingAddress(facility);
-			facility.setAddress(cell(selectionModel, row, 4));
-			facility.setContactNumbers(contacts(cell(selectionModel, row, 5)));
-			facility.setFax(cell(selectionModel, row, 6));
-			facility.setAvailable24Hours(parseBoolean(cell(selectionModel, row, 7)));
+			facility.setAddress(UiSupport.cell(selectionModel, row, 4));
+			facility.setContactNumbers(contacts(UiSupport.cell(selectionModel, row, 5)));
+			facility.setFax(UiSupport.cell(selectionModel, row, 6));
+			facility.setAvailable24Hours(parseBoolean(UiSupport.cell(selectionModel, row, 7)));
 			if (!previousAddress.equals(geocodingAddress(facility))) {
 				facility.clearDistance();
 				selectionModel.setValueAt("", row, 8);
 				selectionModel.setValueAt("", row, 9);
 				selectionModel.setValueAt("", row, 10);
 			}
-			facility.setCapabilities(cell(selectionModel, row, 11));
+			facility.setCapabilities(UiSupport.cell(selectionModel, row, 11));
 			storeFacilityIfChanged(selectionModel, row, 13, facility);
 			facilities.add(facility);
 		}
@@ -1261,12 +1232,12 @@ public class CanineMedicalPanel extends JPanel {
 		List<MedicalPlan.TransportService> services = new ArrayList<>();
 		for (int row = 0; row < transportModel.getRowCount(); row++) {
 			MedicalPlan.TransportService service = new MedicalPlan.TransportService(transportRecordId(row));
-			service.setService(cell(transportModel, row, 0));
-			service.setLocation(cell(transportModel, row, 1));
-			service.setContactNumbers(cell(transportModel, row, 2));
-			service.setFrequency(cell(transportModel, row, 3));
-			service.setAirOrGround(cell(transportModel, row, 4));
-			service.setLevelOfService(cell(transportModel, row, 5));
+			service.setService(UiSupport.cell(transportModel, row, 0));
+			service.setLocation(UiSupport.cell(transportModel, row, 1));
+			service.setContactNumbers(UiSupport.cell(transportModel, row, 2));
+			service.setFrequency(UiSupport.cell(transportModel, row, 3));
+			service.setAirOrGround(UiSupport.cell(transportModel, row, 4));
+			service.setLevelOfService(UiSupport.cell(transportModel, row, 5));
 			services.add(service);
 		}
 		plan.setTransportServiceEntries(services);
@@ -1418,19 +1389,19 @@ public class CanineMedicalPanel extends JPanel {
 		if (row < 0 || row >= directoryModel.getRowCount()) {
 			return;
 		}
-		JTextField name = new JTextField(cell(directoryModel, row, 1), 32);
-		JTextField address = new JTextField(cell(directoryModel, row, 3), 32);
-		JTextField town = new JTextField(cell(directoryModel, row, 2), 24);
-		JTextField state = new JTextField(cell(directoryModel, row, 12), 8);
-		JTextField postalCode = new JTextField(cell(directoryModel, row, 13), 10);
-		JTextField contacts = new JTextField(cell(directoryModel, row, 4), 24);
-		JTextField fax = new JTextField(cell(directoryModel, row, 14), 20);
+		JTextField name = new JTextField(UiSupport.cell(directoryModel, row, 1), 32);
+		JTextField address = new JTextField(UiSupport.cell(directoryModel, row, 3), 32);
+		JTextField town = new JTextField(UiSupport.cell(directoryModel, row, 2), 24);
+		JTextField state = new JTextField(UiSupport.cell(directoryModel, row, 12), 8);
+		JTextField postalCode = new JTextField(UiSupport.cell(directoryModel, row, 13), 10);
+		JTextField contacts = new JTextField(UiSupport.cell(directoryModel, row, 4), 24);
+		JTextField fax = new JTextField(UiSupport.cell(directoryModel, row, 14), 20);
 		JComboBox<String> availability = new JComboBox<>(new String[] {"Yes", "No", UNKNOWN});
-		availability.setSelectedItem(cell(directoryModel, row, 5));
-		JTextArea availabilityNotes = new JTextArea(cell(directoryModel, row, 6), 3, 32);
-		JTextArea capabilities = new JTextArea(cell(directoryModel, row, 7), 4, 32);
-		JTextField verifiedAt = new JTextField(cell(directoryModel, row, 8), 24);
-		JTextField source = new JTextField(cell(directoryModel, row, 11), 24);
+		availability.setSelectedItem(UiSupport.cell(directoryModel, row, 5));
+		JTextArea availabilityNotes = new JTextArea(UiSupport.cell(directoryModel, row, 6), 3, 32);
+		JTextArea capabilities = new JTextArea(UiSupport.cell(directoryModel, row, 7), 4, 32);
+		JTextField verifiedAt = new JTextField(UiSupport.cell(directoryModel, row, 8), 24);
+		JTextField source = new JTextField(UiSupport.cell(directoryModel, row, 11), 24);
 		JPanel fields = new JPanel(new GridLayout(0, 2, 6, 4));
 		addDetailField(fields, "Hospital name", name);
 		addDetailField(fields, "Street address", address);
@@ -1823,12 +1794,12 @@ public class CanineMedicalPanel extends JPanel {
 	 */
 	private boolean hasTransportService(MedicalPlan.TransportService candidate) {
 		for (int row = 0; row < transportModel.getRowCount(); row++) {
-			if (sameText(cell(transportModel, row, 0), candidate.getService())
-					&& sameText(cell(transportModel, row, 1), candidate.getLocation())
-					&& sameText(cell(transportModel, row, 2), candidate.getContactNumbers())
-					&& sameText(cell(transportModel, row, 3), candidate.getFrequency())
-					&& sameText(cell(transportModel, row, 4), candidate.getAirOrGround())
-					&& sameText(cell(transportModel, row, 5), candidate.getLevelOfService())) {
+			if (sameText(UiSupport.cell(transportModel, row, 0), candidate.getService())
+					&& sameText(UiSupport.cell(transportModel, row, 1), candidate.getLocation())
+					&& sameText(UiSupport.cell(transportModel, row, 2), candidate.getContactNumbers())
+					&& sameText(UiSupport.cell(transportModel, row, 3), candidate.getFrequency())
+					&& sameText(UiSupport.cell(transportModel, row, 4), candidate.getAirOrGround())
+					&& sameText(UiSupport.cell(transportModel, row, 5), candidate.getLevelOfService())) {
 				return true;
 			}
 		}
@@ -2366,19 +2337,6 @@ public class CanineMedicalPanel extends JPanel {
 	 */
 	private void stopEditing(JTable table) {
 		UiSupport.commitTableEdits(table);
-	}
-
-	/**
-	 * Returns one table value as text.
-	 *
-	 * @param model table model.
-	 * @param row row index.
-	 * @param column column index.
-	 * @return non-null display value.
-	 */
-	private static String cell(DefaultTableModel model, int row, int column) {
-		Object value = model.getValueAt(row, column);
-		return value == null ? "" : value.toString();
 	}
 
 	/**

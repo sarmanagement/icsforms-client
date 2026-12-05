@@ -148,7 +148,9 @@ public class IncidentPickerDialog extends JDialog {
 		buttons.add(cancelButton);
 		content.add(buttons, BorderLayout.SOUTH);
 
-		getRootPane().setDefaultButton(openButton);
+		UiSupport.mnemonic(openButton, 'O');
+		UiSupport.mnemonic(manageButton, 'M');
+		UiSupport.installDialogKeys(this, openButton, cancelButton);
 		setContentPane(content);
 		pack();
 		setMinimumSize(new Dimension(540, getHeight()));

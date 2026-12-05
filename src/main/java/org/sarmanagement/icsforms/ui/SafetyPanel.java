@@ -17,7 +17,6 @@ import org.sarmanagement.icsforms.safety.SafetyHazardCsvService;
 import org.sarmanagement.icsforms.safety.SafetyHazardLibraryService;
 import org.sarmanagement.icsforms.safety.SafetyMessageComposer;
 
-import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
@@ -73,7 +72,8 @@ public class SafetyPanel extends JPanel {
 			return false;
 		}
 	};
-	private final JTable analysisTable = new JTable(analysisTableModel);
+	private final JTable analysisTable = UiSupport.named(new JTable(analysisTableModel),
+			"Job hazard analysis steps");
 	private final JComboBox<Ics208Form.AuthorRole> authorRole = new JComboBox<>(Ics208Form.AuthorRole.values());
 	private final JComboBox<Ics208Form.MessageMode> messageMode = new JComboBox<>(Ics208Form.MessageMode.values());
 	private final JTextArea freeText = textArea(5);
@@ -85,7 +85,7 @@ public class SafetyPanel extends JPanel {
 			return false;
 		}
 	};
-	private final JTable messageTable = new JTable(messageTableModel);
+	private final JTable messageTable = UiSupport.named(new JTable(messageTableModel), "Safety messages");
 	private final JComboBox<String> sitePlanRequired = new JComboBox<>(new String[] {"Not answered", "Yes", "No"});
 	private final JTextField sitePlanName = new JTextField();
 	private final JTextField sitePlanLocation = new JTextField();
@@ -107,7 +107,7 @@ public class SafetyPanel extends JPanel {
 			return false;
 		}
 	};
-	private final JTable reportTable = new JTable(reportTableModel);
+	private final JTable reportTable = UiSupport.named(new JTable(reportTableModel), "Safety reports");
 	private final List<HazardReportSource> reportSources = new ArrayList<>();
 	private List<String> displayedReportIds = List.of();
 	private Consumer<String> exportRequest = this::exportPdf;
@@ -339,7 +339,7 @@ public class SafetyPanel extends JPanel {
 		UiSupport.addRow(controls, 15, "Site plan prepared (yyyy-MM-dd'T'HH:mm)", sitePlanPreparedDateTime);
 		UiSupport.addRow(controls, 16, "Message coverage", messageCoverage);
 		JPanel blocks = new JPanel(new BorderLayout(4, 4));
-		blocks.setBorder(BorderFactory.createTitledBorder("Hazard and precautions blocks"));
+		UiSupport.section(blocks, "Hazard and precautions blocks");
 		messageTable.setFillsViewportHeight(true);
 		blocks.add(new JScrollPane(messageTable), BorderLayout.CENTER);
 		JPanel blockActions = new JPanel();
@@ -408,7 +408,7 @@ public class SafetyPanel extends JPanel {
 	 */
 	private JPanel buildSiteSectionsPanel() {
 		JPanel panel = new JPanel(new BorderLayout(4, 4));
-		panel.setBorder(BorderFactory.createTitledBorder("Site Safety Plan text sections"));
+		UiSupport.section(panel, "Site Safety Plan text sections");
 		JPanel body = new JPanel();
 		body.setLayout(new BoxLayout(body, BoxLayout.Y_AXIS));
 		JPanel controls = new JPanel(new BorderLayout());

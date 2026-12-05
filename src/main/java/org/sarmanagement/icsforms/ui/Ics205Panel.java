@@ -24,8 +24,6 @@ import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.table.AbstractTableModel;
-import javax.swing.event.DocumentEvent;
-import javax.swing.event.DocumentListener;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
@@ -125,28 +123,9 @@ public final class Ics205Panel extends JPanel {
 		footer.add(validation, BorderLayout.SOUTH);
 		add(footer, BorderLayout.SOUTH);
 		refreshFromModel();
-		DocumentListener listener = new DocumentListener() {
-			/** {@inheritDoc} */
-			@Override
-			public void insertUpdate(DocumentEvent event) {
-				changed();
-			}
-
-			/** {@inheritDoc} */
-			@Override
-			public void removeUpdate(DocumentEvent event) {
-				changed();
-			}
-
-			/** {@inheritDoc} */
-			@Override
-			public void changedUpdate(DocumentEvent event) {
-				changed();
-			}
-		};
 		for (javax.swing.text.JTextComponent field : new javax.swing.text.JTextComponent[]{
 				instructions, preparedBy}) {
-			field.getDocument().addDocumentListener(listener);
+			UiSupport.onTextChange(field, this::changed);
 		}
 		preparedDatePresent.addActionListener(event -> changed());
 		preparedDate.addChangeListener(event -> {
@@ -551,16 +530,13 @@ public final class Ics205Panel extends JPanel {
 		instructions.getAccessibleContext().setAccessibleName("Special instructions");
 		preparedBy.getAccessibleContext().setAccessibleName("Prepared by name");
 		UiSupport.addRow(form, 0, "Special instructions", new JScrollPane(instructions));
-		JPanel preparer = new JPanel(new FlowLayout(FlowLayout.LEFT));
-		preparer.add(preparedBy);
+		JPanel preparer = UiSupport.buttonBar(FlowLayout.LEFT, preparedBy);
 		useLeader.addActionListener(event -> preparedBy.setText(
 				controller.getData().getOrganizationalChart().getCommunicationsUnitLeaderName()));
 		preparer.add(useLeader);
 		preparer.add(preparerRole);
 		UiSupport.addRow(form, 1, "Prepared by (override allowed)", preparer);
-		JPanel date = new JPanel(new FlowLayout(FlowLayout.LEFT));
-		date.add(preparedDatePresent);
-		date.add(preparedDate);
+		JPanel date = UiSupport.buttonBar(FlowLayout.LEFT, preparedDatePresent, preparedDate);
 		UiSupport.addRow(form, 2, "Preparation date/time", date);
 		return form;
 	}

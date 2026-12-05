@@ -1,0 +1,329 @@
+/*
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+package org.sarmanagement.icsforms.ui;
+
+import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.Insets;
+import javax.swing.BorderFactory;
+import javax.swing.JComponent;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTextArea;
+import javax.swing.JTextField;
+import javax.swing.JViewport;
+
+/**
+ * Form-building helpers: grid-bag form panels and labelled rows, required-field marking, standard text
+ * controls, titled sections, button bars, inline captioned rows and null-safe cell/text readers.
+ */
+final class FormSupport {
+	static final Color REQUIRED_FIELD_BACKGROUND = new Color(255, 248, 225);
+	private static final String FORM_SPACER_PROPERTY = "uiSupport.formSpacer";
+
+	private FormSupport() {
+	}
+
+	/**
+	 * Creates a standard form panel with grid bag layout.
+	 *
+	 * @return configured panel.
+	 */
+	static JPanel formPanel() {
+		JPanel panel = new JPanel(new GridBagLayout());
+		panel.setOpaque(false);
+		return panel;
+	}
+
+	/**
+	 * Adds a labeled component to a form panel.
+	 *
+	 * @param panel
+	 *            target panel.
+	 * @param row
+	 *            row index.
+	 * @param label
+	 *            label text.
+	 * @param component
+	 *            field component.
+	 */
+	static void addRow(JPanel panel, int row, String label, JComponent component) {
+		addRow(panel, row, label, component, false);
+	}
+
+	/**
+	 * Adds a labeled required component to a form panel.
+	 *
+	 * @param panel
+	 *            target panel.
+	 * @param row
+	 *            row index.
+	 * @param label
+	 *            label text.
+	 * @param component
+	 *            field component.
+	 */
+	static void addRequiredRow(JPanel panel, int row, String label, JComponent component) {
+		addRow(panel, row, label, component, true);
+	}
+
+	/**
+	 * Adds a full-width component row to a form panel.
+	 *
+	 * @param panel
+	 *            target panel.
+	 * @param row
+	 *            row index.
+	 * @param component
+	 *            row component.
+	 */
+	static void addWideRow(JPanel panel, int row, JComponent component) {
+		GridBagConstraints constraints = new GridBagConstraints();
+		constraints.gridx = 0;
+		constraints.gridy = row;
+		constraints.gridwidth = 2;
+		constraints.weightx = 1.0;
+		constraints.anchor = GridBagConstraints.NORTHWEST;
+		constraints.fill = GridBagConstraints.HORIZONTAL;
+		constraints.insets = new Insets(3, 3, 3, 3);
+		panel.add(component, constraints);
+		updateBottomSpacer(panel, row + 1);
+	}
+
+	static void addRow(JPanel panel, int row, String label, JComponent component, boolean required) {
+		JLabel fieldLabel = new JLabel(required ? label + " (required)" : label);
+		fieldLabel.setLabelFor(A11ySupport.labelTarget(component));
+		if (required) {
+			markRequired(component, label);
+		}
+
+		GridBagConstraints left = new GridBagConstraints();
+		left.gridx = 0;
+		left.gridy = row;
+		left.anchor = GridBagConstraints.NORTHWEST;
+		left.insets = new Insets(3, 3, 3, 8);
+		panel.add(fieldLabel, left);
+
+		GridBagConstraints right = new GridBagConstraints();
+		right.gridx = 1;
+		right.gridy = row;
+		right.weightx = 1.0;
+		right.anchor = GridBagConstraints.NORTHWEST;
+		right.fill = GridBagConstraints.HORIZONTAL;
+		right.insets = new Insets(3, 0, 3, 3);
+		panel.add(component, right);
+		updateBottomSpacer(panel, row + 1);
+	}
+
+	static void updateBottomSpacer(JPanel panel, int row) {
+		Object existing = panel.getClientProperty(FORM_SPACER_PROPERTY);
+		if (existing instanceof JPanel spacer) {
+			panel.remove(spacer);
+		}
+		JPanel spacer = new JPanel();
+		spacer.setOpaque(false);
+		GridBagConstraints filler = new GridBagConstraints();
+		filler.gridx = 0;
+		filler.gridy = row;
+		filler.gridwidth = 2;
+		filler.weightx = 1.0;
+		filler.weighty = 1.0;
+		filler.fill = GridBagConstraints.BOTH;
+		panel.add(spacer, filler);
+		panel.putClientProperty(FORM_SPACER_PROPERTY, spacer);
+	}
+
+	static void markRequired(JComponent component, String label) {
+		applyRequiredBackground(component);
+		JComponent accessibleTarget = A11ySupport.labelTarget(component);
+		if (accessibleTarget != component && component.getClientProperty(A11ySupport.LABEL_TARGET_PROPERTY) != null) {
+			applyRequiredBackground(accessibleTarget);
+		}
+		String existingDescription = accessibleTarget.getAccessibleContext().getAccessibleDescription();
+		String requiredDescription = label + " is a required field.";
+		accessibleTarget.getAccessibleContext()
+				.setAccessibleDescription(existingDescription == null || existingDescription.isBlank()
+						? requiredDescription
+						: existingDescription + " " + requiredDescription);
+	}
+
+	static void applyRequiredBackground(JComponent component) {
+		if (component instanceof JScrollPane scrollPane) {
+			JViewport viewport = scrollPane.getViewport();
+			viewport.setOpaque(true);
+			viewport.setBackground(REQUIRED_FIELD_BACKGROUND);
+			if (viewport.getView() instanceof JComponent child) {
+				child.setOpaque(true);
+				child.setBackground(REQUIRED_FIELD_BACKGROUND);
+			}
+			return;
+		}
+		component.setOpaque(true);
+		component.setBackground(REQUIRED_FIELD_BACKGROUND);
+	}
+
+	/**
+	 * Creates a multiline text area with line wrapping.
+	 *
+	 * @param rows
+	 *            preferred row count.
+	 * @return configured text area.
+	 */
+	static JTextArea textArea(int rows) {
+		JTextArea area = new JTextArea(rows, 40);
+		area.setLineWrap(true);
+		area.setWrapStyleWord(true);
+		area.setTabSize(4);
+		return area;
+	}
+
+	/**
+	 * Creates a standard text field.
+	 *
+	 * @return configured text field.
+	 */
+	static JTextField textField() {
+		return new JTextField(24);
+	}
+
+	/**
+	 * Creates a standard text field pre-filled with a value.
+	 *
+	 * @param value
+	 *            initial text; null is treated as blank.
+	 * @param editable
+	 *            whether the user may edit the field.
+	 * @param columns
+	 *            preferred column count.
+	 * @return configured text field.
+	 */
+	static JTextField textField(String value, boolean editable, int columns) {
+		JTextField field = textField();
+		field.setColumns(columns);
+		field.setText(value == null ? "" : value);
+		field.setEditable(editable);
+		return field;
+	}
+
+	/**
+	 * Creates a scrollable wrapping text area pre-filled with a value.
+	 *
+	 * @param value
+	 *            initial text; null is treated as blank.
+	 * @param rows
+	 *            preferred row count.
+	 * @param editable
+	 *            whether the user may edit the text.
+	 * @return scroll pane whose view is the text area.
+	 */
+	static JScrollPane scrollableTextArea(String value, int rows, boolean editable) {
+		JTextArea area = textArea(rows);
+		area.setText(value == null ? "" : value);
+		area.setEditable(editable);
+		return new JScrollPane(area);
+	}
+
+	/**
+	 * Builds a single row of captioned components with equal widths.
+	 *
+	 * @param fields
+	 *            captions and components, left to right.
+	 * @return transparent panel holding the captioned components.
+	 */
+	static JPanel inlineFieldPanel(UiSupport.LabeledField... fields) {
+		JPanel panel = new JPanel(new java.awt.GridLayout(1, fields.length, 8, 0));
+		panel.setOpaque(false);
+		for (UiSupport.LabeledField field : fields) {
+			JPanel cell = new JPanel(new BorderLayout(0, 2));
+			cell.setOpaque(false);
+			cell.add(new JLabel(field.label()), BorderLayout.NORTH);
+			cell.add(field.component(), BorderLayout.CENTER);
+			panel.add(cell);
+		}
+		return panel;
+	}
+
+	/**
+	 * Gives a component a titled border and, when it has none, the same text as its
+	 * accessible name so assistive technology announces the group.
+	 *
+	 * @param component
+	 *            panel or other component to frame.
+	 * @param title
+	 *            visible group title.
+	 * @param <T>
+	 *            component type.
+	 * @return the same component, for chaining.
+	 */
+	static <T extends JComponent> T section(T component, String title) {
+		component.setBorder(BorderFactory.createTitledBorder(title));
+		if (component.getAccessibleContext().getAccessibleName() == null) {
+			component.getAccessibleContext().setAccessibleName(title);
+		}
+		return component;
+	}
+
+	/**
+	 * Builds a single row of buttons or other controls with standard flow spacing.
+	 *
+	 * @param alignment
+	 *            a {@link java.awt.FlowLayout} alignment constant.
+	 * @param components
+	 *            controls to add, left to right.
+	 * @return panel holding the controls.
+	 */
+	static JPanel buttonBar(int alignment, Component... components) {
+		JPanel bar = new JPanel(new java.awt.FlowLayout(alignment));
+		for (Component component : components) {
+			bar.add(component);
+		}
+		return bar;
+	}
+
+	/**
+	 * Returns text, or blank for null.
+	 *
+	 * @param value
+	 *            nullable text.
+	 * @return non-null text.
+	 */
+	static String safe(String value) {
+		return value == null ? "" : value;
+	}
+
+	/**
+	 * Returns table cell text, or blank for null.
+	 *
+	 * @param model
+	 *            table model.
+	 * @param row
+	 *            model row index.
+	 * @param column
+	 *            model column index.
+	 * @return non-null cell text.
+	 */
+	static String cell(javax.swing.table.TableModel model, int row, int column) {
+		Object value = model.getValueAt(row, column);
+		return value == null ? "" : value.toString();
+	}
+
+	/**
+	 * Returns trimmed table cell text, or blank for null.
+	 *
+	 * @param model
+	 *            table model.
+	 * @param row
+	 *            model row index.
+	 * @param column
+	 *            model column index.
+	 * @return trimmed non-null cell text.
+	 */
+	static String trimmedCell(javax.swing.table.TableModel model, int row, int column) {
+		return cell(model, row, column).trim();
+	}
+}

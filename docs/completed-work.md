@@ -909,3 +909,129 @@ Human platform verification remains unrun.
   the unexplained duplicate K9 card, and the client's yellow safety status
   (expected to be the refresh deferral; confirm with diagnostics).
 
+
+## UI accessibility and shared-component track (step A1)
+
+- `UiSupport.named(component, name)` sets a component's accessible name and
+  returns it, so field initializers can wrap `new JTable(model)`.
+- `UiSupport.onTextChange(component, callback)` replaces the three-method
+  `DocumentListener` boilerplate; adopted first in `Ics202Panel`. Panels keep
+  their own loading/flushing guards.
+- Previously unnamed tables now have accessible names in the ICS 201, 206 and
+  215 panels, Safety, SAR task, T-card, clue log, open action tracker, incident
+  context, host sharing and incident manager windows.
+- Remaining steps are tracked in `DraftWorkPlan.md`.
+
+### Step A2 (partial)
+
+- `UiSupport.label(text, target)` creates a label whose `labelFor` is the
+  field it describes (resolving a scroll pane to its view).
+- Applied to the ICS 215 header, assignment, heading and preparer dialogs
+  (count fields also get accessible names), the Canine/Medical plan fields,
+  `HostSharingDialog` and `ConnectDialog`.
+- Step A2 completed: the `SarTaskPanel` resource picker table is named, the
+  T-card edit-assignment button and pairing QR code have accessible names, and
+  the org-chart rows were confirmed already labelled via `UiSupport.addRow`.
+
+### Step A3
+
+- `UiSupport.mnemonic(button, key)` and `UiSupport.installDialogKeys(dialog,
+  defaultButton, cancelButton)` give dialogs Enter/Escape handling (Escape is
+  ignored while a cell editor or combo popup consumes the key, and while the
+  cancel button is disabled).
+- Applied to the connect, troubleshoot, incident manager, incident picker,
+  bring-forward, diagnostics and host sharing dialogs, with Alt-key mnemonics
+  on their primary buttons.
+- Tests: helper behavior in `UiSupportTest`; every table in the ICS 206 panel
+  has an accessible name.
+
+### Step R1
+
+- Replaced the three-method anonymous `DocumentListener` classes in the
+  communications, ICS 205/206/215, role, organizational chart, radio channel,
+  clue, canine medical, SAR task, T-card, connect dialog and main frame code
+  with `UiSupport.onTextChange`. Each panel keeps its own `loading`/`flushing`
+  guards inside the callback.
+- Deliberately left: the `CanineMedicalPanel` safety officer listener (it has
+  a private helper inside the anonymous class) and the two `UiSupport` filter
+  listeners (their `changedUpdate` is intentionally empty).
+- No behavior change; the existing suite passes.
+
+### Step R2 (part 1)
+
+- Added to `UiSupport`: `textField(value, editable, columns)`,
+  `dateTimeSpinner(LocalDateTime, width)`, `scrollableTextArea(value, rows,
+  editable)`, `inlineFieldPanel` with the `LabeledField` record, `safe`,
+  `cell` and `trimmedCell`.
+- Removed the private copies from `SarTaskPanel`, `Ics204Panel`, `Ics206Panel`,
+  `CanineMedicalPanel`, `OrganizationalChartPanel`, `IcpActivityTimelineDialog`
+  and `MainFrame`; behavior (including trimming and UTC conversion) is unchanged.
+- Left in place: `readOnlyArea`/`textArea` variants with different sizing and
+  `MedicalRoleSupport.safe`, which trims.
+- Tests: `UiSupportTest` covers the new helpers.
+
+### Step R2 (part 2)
+
+- `UiSupport.section(component, title)` applies the titled border and, when no
+  accessible name is set, names the group with the title; 70 single-line
+  `setBorder(createTitledBorder(...))` calls now use it.
+- `UiSupport.buttonBar(alignment, components...)` replaces 24 flow-layout rows
+  built by consecutive `add` calls.
+- Multi-line titled borders, compound borders and `add` calls with constraints
+  were left untouched.
+- Tests: `UiSupportTest` covers both helpers.
+
+### Step R3a
+
+- Moved the incident-window registry (window registration, observing windows
+  and draft probes, rebinding after remote refresh, deferral, flush, dispose
+  and `documentRoot`) out of `UiSupport` into `IncidentWindowRegistry`, which
+  owns all of that static state.
+- `UiSupport` no longer exposes these methods; about 40 call sites and the
+  existing tests were updated. Behavior is unchanged.
+
+### Step R3b
+
+- Extracted `DateTimeUi` (display zone, formatting, parsing, date/time
+  spinners), `A11ySupport` (accessible names, label association, mnemonics,
+  dialog Enter/Escape keys, `LABEL_TARGET_PROPERTY`) and `ModelSync`
+  (`onTextChange`, change-only text updates, list/table reconciliation, table
+  edit commits, scroll to last row) from `UiSupport`.
+- `UiSupport` keeps one-line delegating methods for all of them, not
+  deprecated, so no call site changed. The display-zone state lives only in
+  `DateTimeUi`.
+
+### Step R3c
+
+- Extracted `FormSupport` (form panels and rows, required-field marking,
+  standard text controls, titled sections, button bars, inline captioned rows,
+  null-safe cell/text readers) and `DialogSupport` (resizable confirm, option
+  and message dialogs, filterable selection and name pickers, combo popup
+  behavior).
+- `UiSupport` is now a thin facade of non-deprecated delegates plus the
+  `LabeledField` record and the `LABEL_TARGET_PROPERTY` and
+  `REQUIRED_FIELD_BACKGROUND` constants, which alias the new owners. Task label
+  helpers remain in the facade. No call site changed; this completes R3.
+
+### Shared tab layout
+
+- The incident locations and operational period history tables now open
+  showing five rows without scrolling.
+- Operational period start and end share one row, each with its own label
+  association, so the shared form normally opens without a scroll bar.
+- Test: `IncidentContextPanelTest` checks the five-row viewport and a bounded
+  preferred height.
+
+### ICS 202 included forms and attachments
+
+- The included-forms area is a four-column checkbox grid (every standard form key
+  plus the map packet) with no scroll list.
+- A form is checked when it has content (`IapAttachmentStatus`). Forms with an
+  approval or review concept are green when approved and current, yellow when
+  content is unapproved or changed since approval. The state is also in the
+  tooltip and accessible description, so colour is not the only cue.
+- The additional-items scroll area is a single text field; items are separated
+  by `;` and previously stored items load unchanged.
+- Content-driven checks are folded into the model on refresh, so an explicit
+  uncheck of a form that has content does not persist across a reload.
+- Test: `Ics202PanelTest` covers the grid, auto-check and additional items.

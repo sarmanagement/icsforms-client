@@ -291,7 +291,7 @@ public final class IcpActivityTimelineDialog extends JFrame {
 						+ " — " + marker.eventLabel()
 						+ (marker.resourceIdentifier().isBlank() ? "" : " — " + marker.resourceIdentifier())
 						+ (marker.struckOut() ? " [struck out]" : "")
-						+ "\n" + safe(marker.activity()))
+						+ "\n" + UiSupport.safe(marker.activity()))
 						.collect(java.util.stream.Collectors.joining("\n\n")));
 		JPanel content = new JPanel(new BorderLayout(6, 6));
 		content.add(new JLabel("Resources assigned"), BorderLayout.NORTH);
@@ -416,7 +416,7 @@ public final class IcpActivityTimelineDialog extends JFrame {
 				options.add(quickLogOption(lane, task, type));
 			}
 		}
-		boolean returned = task != null && "returned".equalsIgnoreCase(safe(task.getTaskLifecycleStatus()).trim());
+		boolean returned = task != null && "returned".equalsIgnoreCase(UiSupport.safe(task.getTaskLifecycleStatus()).trim());
 		if (!returned) {
 			for (ActivityEventType type : eventTypes) {
 				if (type.isShowInQuickMenu() && !isLifecycleQuickLogType(type.getId())) {
@@ -438,7 +438,7 @@ public final class IcpActivityTimelineDialog extends JFrame {
 	private QuickLogOption quickLogOption(TimelineLane lane, SarTaskAssignment task, ActivityEventType type) {
 		String taskNumber = task == null
 				? (lane.label().isBlank() ? lane.resourceIdentifier() : lane.label())
-				: safe(task.getAssignmentTeamNumber()).isBlank() ? safe(task.getAssignmentId())
+				: UiSupport.safe(task.getAssignmentTeamNumber()).isBlank() ? UiSupport.safe(task.getAssignmentId())
 						: task.getAssignmentTeamNumber();
 		String suffix = switch (type.getId()) {
 			case ActivityEventType.ID_RESOURCE_DEPARTED_STAGING -> "departed staging";
@@ -457,7 +457,7 @@ public final class IcpActivityTimelineDialog extends JFrame {
 	 * @return applicable lifecycle event IDs.
 	 */
 	private static List<String> lifecycleQuickLogIds(String status) {
-		return switch (safe(status).trim().toLowerCase(java.util.Locale.ROOT)) {
+		return switch (UiSupport.safe(status).trim().toLowerCase(java.util.Locale.ROOT)) {
 			case "planned" -> List.of(ActivityEventType.ID_RESOURCE_DEPARTED_STAGING);
 			case "assigned - enroute to assignment" -> List.of(ActivityEventType.ID_RESOURCE_ON_TASK);
 			case "assigned - on task" -> List.of(ActivityEventType.ID_TASK_COMPLETED,
@@ -541,13 +541,13 @@ public final class IcpActivityTimelineDialog extends JFrame {
 			if (task == null) {
 				continue;
 			}
-			String assignmentId = safe(task.getAssignmentId());
+			String assignmentId = UiSupport.safe(task.getAssignmentId());
 			MutableLane lane = grouped.computeIfAbsent(assignmentId, ignored -> new MutableLane(assignmentId,
 					task.getTaskId(), SarTaskSupport.taskResourceDisplayLabel(task), task.getResourceIdentifier()));
 			for (SarTaskResource resource : task.getResourcesAssigned()) {
-				String name = safe(resource.getName());
+				String name = UiSupport.safe(resource.getName());
 				if (!name.isBlank()) {
-					String role = safe(resource.getFunction());
+					String role = UiSupport.safe(resource.getFunction());
 					lane.assignedResources.add(role.isBlank() ? name : name + " — " + role);
 				}
 			}
@@ -556,9 +556,9 @@ public final class IcpActivityTimelineDialog extends JFrame {
 			if (assignment == null) {
 				continue;
 			}
-			String assignmentId = safe(assignment.getAssignmentId());
-			String resource = safe(assignment.getResourceIdentifier());
-			String teamNumber = safe(assignment.getAssignmentTeamNumber());
+			String assignmentId = UiSupport.safe(assignment.getAssignmentId());
+			String resource = UiSupport.safe(assignment.getResourceIdentifier());
+			String teamNumber = UiSupport.safe(assignment.getAssignmentTeamNumber());
 			String label = teamNumber.isBlank() ? resource : teamNumber + ": " + resource;
 			MutableLane lane = grouped.computeIfAbsent(assignmentId, ignored ->
 					new MutableLane(assignmentId, "", label, resource));
@@ -566,9 +566,9 @@ public final class IcpActivityTimelineDialog extends JFrame {
 				if (!resource.isBlank()) {
 					lane.assignedResources.add(resource);
 				}
-				String leader = safe(assignment.getLeader());
+				String leader = UiSupport.safe(assignment.getLeader());
 				if (!leader.isBlank()) {
-					lane.assignedResources.add(leader + " — " + safe(assignment.getLeaderRole()));
+					lane.assignedResources.add(leader + " — " + UiSupport.safe(assignment.getLeaderRole()));
 				}
 				if (assignment.getNumberOfPersons() > 0) {
 					lane.assignedResources.add("Personnel count: " + assignment.getNumberOfPersons());
@@ -590,13 +590,13 @@ public final class IcpActivityTimelineDialog extends JFrame {
 				if (entry == null || entry.getTimestamp() == null) {
 					continue;
 				}
-				String assignmentId = safe(entry.getAssignmentId());
+				String assignmentId = UiSupport.safe(entry.getAssignmentId());
 				if (assignmentId.isBlank()) {
 					assignmentId = assignmentIdForResource(data, entry.getResourceIdentifier());
 				}
 				MutableLane lane = grouped.get(assignmentId);
 				if (lane == null) {
-					String resource = safe(entry.getResourceIdentifier());
+					String resource = UiSupport.safe(entry.getResourceIdentifier());
 					String label = resource.isBlank() ? "Unassigned" : resource;
 					lane = new MutableLane(assignmentId, "", label, resource);
 					grouped.put(assignmentId, lane);
@@ -604,7 +604,7 @@ public final class IcpActivityTimelineDialog extends JFrame {
 				String typeId = entry.getEventTypeId();
 				lane.markers.add(new TimelineMarker(entry.getTimestamp(), typeId,
 						eventLabels.getOrDefault(typeId, "Activity"), entry.getNotableActivity(),
-						safe(entry.getResourceIdentifier()),
+						UiSupport.safe(entry.getResourceIdentifier()),
 						entry.isStruckOut()));
 			}
 		}
@@ -625,7 +625,7 @@ public final class IcpActivityTimelineDialog extends JFrame {
 	 * @return matching assignment ID, or empty when no task matches.
 	 */
 	private static String assignmentIdForResource(AppData data, String resourceIdentifier) {
-		String resource = safe(resourceIdentifier);
+		String resource = UiSupport.safe(resourceIdentifier);
 		if (resource.isBlank()) {
 			return "";
 		}
@@ -650,7 +650,7 @@ public final class IcpActivityTimelineDialog extends JFrame {
 	 * @return short marker symbol.
 	 */
 	static String markerFor(String eventTypeId) {
-		return switch (safe(eventTypeId)) {
+		return switch (UiSupport.safe(eventTypeId)) {
 			case ActivityEventType.ID_RESOURCE_DEPARTED_STAGING -> "D";
 			case ActivityEventType.ID_RESOURCE_ON_TASK -> "T";
 			case ActivityEventType.ID_CLUE_DETECTED, ActivityEventType.ID_CLUE_REPORTED -> "C";
@@ -710,7 +710,7 @@ public final class IcpActivityTimelineDialog extends JFrame {
 	 * @return marker color.
 	 */
 	private static Color markerColor(String eventTypeId) {
-		return switch (safe(eventTypeId)) {
+		return switch (UiSupport.safe(eventTypeId)) {
 			case ActivityEventType.ID_RESOURCE_DEPARTED_STAGING -> new Color(178, 92, 0);
 			case ActivityEventType.ID_RESOURCE_ON_TASK -> new Color(29, 95, 155);
 			case ActivityEventType.ID_CLUE_DETECTED, ActivityEventType.ID_CLUE_REPORTED ->
@@ -723,23 +723,13 @@ public final class IcpActivityTimelineDialog extends JFrame {
 	}
 
 	/**
-	 * Returns an empty string for null display values.
-	 *
-	 * @param value source text.
-	 * @return non-null text.
-	 */
-	private static String safe(String value) {
-		return value == null ? "" : value;
-	}
-
-	/**
 	 * Escapes untrusted activity text before it is returned as Swing tooltip HTML.
 	 *
 	 * @param value text to escape.
 	 * @return escaped text.
 	 */
 	private static String escapeHtml(String value) {
-		return safe(value).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+		return UiSupport.safe(value).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
 	}
 
 	/**

@@ -30,8 +30,6 @@ import javax.swing.JScrollPane;
 import javax.swing.JSpinner;
 import javax.swing.JTable;
 import javax.swing.JTextField;
-import javax.swing.event.DocumentEvent;
-import javax.swing.event.DocumentListener;
 import javax.swing.table.DefaultTableModel;
 import java.awt.BorderLayout;
 import java.awt.Component;
@@ -198,7 +196,7 @@ public class OrganizationalChartPanel extends JPanel {
 		RadioChannelPicker.install(customPositionsTable, 3, controller);
 
 		JPanel icSection = UiSupport.formPanel();
-		icSection.setBorder(BorderFactory.createTitledBorder("Incident Command"));
+		UiSupport.section(icSection, "Incident Command");
 		incidentCommanderRowsPanel.setOpaque(false);
 		addIncidentCommanderButton.addActionListener(e -> {
 			addIncidentCommanderRow("", "", "", false);
@@ -319,7 +317,7 @@ public class OrganizationalChartPanel extends JPanel {
 
 		// ICS 207 Preparer section
 		JPanel preparerSection = UiSupport.formPanel();
-		preparerSection.setBorder(BorderFactory.createTitledBorder("ICS 207 Preparer"));
+		UiSupport.section(preparerSection, "ICS 207 Preparer");
 		UiSupport.addRow(preparerSection, 0, "Name", ics207PreparedByNameField);
 		UiSupport.addRow(preparerSection, 1, "Position / Title", ics207PreparedByPositionTitleField);
 		UiSupport.addRow(preparerSection, 2, "Date / Time", ics207PreparedDateTimeSpinner);
@@ -357,9 +355,7 @@ public class OrganizationalChartPanel extends JPanel {
 		JButton details = new JButton("ICS 203 details...");
 		details.setToolTipText("Optional organization assignment list: deputies, agencies, branches and preparer");
 		details.addActionListener(event -> showAssignmentListDialog());
-		JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT));
-		actions.add(details);
-		actions.add(new JLabel("Unified command: Name / Agency; trainees: Name (T)"));
+		JPanel actions = UiSupport.buttonBar(FlowLayout.LEFT, details, new JLabel("Unified command: Name / Agency; trainees: Name (T)"));
 		add(actions, BorderLayout.NORTH);
 	}
 
@@ -430,7 +426,7 @@ public class OrganizationalChartPanel extends JPanel {
 			include.setSelected(form.isIncludeInIap());
 			add(include);
 			JPanel roles = UiSupport.formPanel();
-			roles.setBorder(BorderFactory.createTitledBorder("Supplemental positions"));
+			UiSupport.section(roles, "Supplemental positions");
 			for (Ics203Form.Position position : Ics203Form.Position.values()) {
 				JTextField field = UiSupport.textField();
 				field.setText(form.getPosition(position));
@@ -462,7 +458,7 @@ public class OrganizationalChartPanel extends JPanel {
 			branchTable.getAccessibleContext().setAccessibleName("Operations branches");
 			branchTable.getTableHeader().setReorderingAllowed(false);
 			JPanel branchPanel = new JPanel(new BorderLayout());
-			branchPanel.setBorder(BorderFactory.createTitledBorder("Operations branches"));
+			UiSupport.section(branchPanel, "Operations branches");
 			branchPanel.add(new JScrollPane(branchTable), BorderLayout.CENTER);
 			JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT));
 			JButton addBranch = new JButton("Add branch");
@@ -490,7 +486,7 @@ public class OrganizationalChartPanel extends JPanel {
 			branchPanel.setPreferredSize(new Dimension(760, 170));
 			add(branchPanel);
 			JPanel preparer = UiSupport.formPanel();
-			preparer.setBorder(BorderFactory.createTitledBorder("ICS 203 preparer"));
+			UiSupport.section(preparer, "ICS 203 preparer");
 			preparedName.setText(form.getPreparedByName());
 			preparedTitle.setText(form.getPreparedByPositionTitle().isBlank()
 					? "Resources Unit Leader" : form.getPreparedByPositionTitle());
@@ -543,9 +539,9 @@ public class OrganizationalChartPanel extends JPanel {
 			form.setAgencyRepresentatives(agencies.getEntries());
 			for (int row = 0; row < branches.size(); row++) {
 				Ics203Form.Branch branch = branches.get(row);
-				branch.setName(cell(branchModel, row, 0));
-				branch.setDirector(cell(branchModel, row, 1));
-				branch.setDeputy(cell(branchModel, row, 2));
+				branch.setName(UiSupport.trimmedCell(branchModel, row, 0));
+				branch.setDirector(UiSupport.trimmedCell(branchModel, row, 1));
+				branch.setDeputy(UiSupport.trimmedCell(branchModel, row, 2));
 			}
 			form.setBranches(branches);
 			form.setIncludeInIap(include.isSelected());
@@ -653,11 +649,11 @@ public class OrganizationalChartPanel extends JPanel {
 		List<OrgChartEntry> getEntries() {
 			stopEditing(table);
 			for (int row = 0; row < entries.size(); row++) {
-				entries.get(row).setTitle(cell(model, row, 0));
-				entries.get(row).setName(cell(model, row, 1));
+				entries.get(row).setTitle(UiSupport.trimmedCell(model, row, 0));
+				entries.get(row).setName(UiSupport.trimmedCell(model, row, 1));
 				if (contacts) {
-					entries.get(row).setRadio(cell(model, row, 2));
-					entries.get(row).setPhone(cell(model, row, 3));
+					entries.get(row).setRadio(UiSupport.trimmedCell(model, row, 2));
+					entries.get(row).setPhone(UiSupport.trimmedCell(model, row, 3));
 				}
 			}
 			return entries;
@@ -672,18 +668,6 @@ public class OrganizationalChartPanel extends JPanel {
 		if (table.isEditing()) {
 			table.getCellEditor().stopCellEditing();
 		}
-	}
-
-	/**
-	 * Reads a nullable table cell as trimmed text.
-	 * @param model source model.
-	 * @param row row index.
-	 * @param column column index.
-	 * @return cell text, or blank.
-	 */
-	private static String cell(DefaultTableModel model, int row, int column) {
-		Object value = model.getValueAt(row, column);
-		return value == null ? "" : value.toString().trim();
 	}
 
 	/**
@@ -723,7 +707,7 @@ public class OrganizationalChartPanel extends JPanel {
 		buttons.add(removeBtn);
 
 		JPanel panel = new JPanel(new BorderLayout(0, 4));
-		panel.setBorder(BorderFactory.createTitledBorder("Additional Positions"));
+		UiSupport.section(panel, "Additional Positions");
 		panel.setOpaque(false);
 		panel.add(new JScrollPane(customPositionsTable), BorderLayout.CENTER);
 		panel.add(buttons, BorderLayout.SOUTH);
@@ -788,20 +772,7 @@ public class OrganizationalChartPanel extends JPanel {
 		RadioChannelPicker.install(radioField, controller);
 		// Show/hide contact fields based on whether the name is currently blank.
 		updateContactVisibility(nameField, radioField, phoneField);
-		nameField.getDocument().addDocumentListener(new DocumentListener() {
-			@Override
-			public void insertUpdate(DocumentEvent e) {
-				updateContactVisibility(nameField, radioField, phoneField);
-			}
-			@Override
-			public void removeUpdate(DocumentEvent e) {
-				updateContactVisibility(nameField, radioField, phoneField);
-			}
-			@Override
-			public void changedUpdate(DocumentEvent e) {
-				updateContactVisibility(nameField, radioField, phoneField);
-			}
-		});
+		UiSupport.onTextChange(nameField, () -> updateContactVisibility(nameField, radioField, phoneField));
 
 		UiSupport.installNameAutocomplete(nameField, () -> controller.getPersonnelNames(), selectedName -> {
 			var card = controller.findPersonCard(selectedName);
@@ -825,22 +796,7 @@ public class OrganizationalChartPanel extends JPanel {
 	 */
 	private void watchRoleFields(List<JTextField> fields, Runnable update) {
 		for (JTextField field : fields) {
-			field.getDocument().addDocumentListener(new DocumentListener() {
-				@Override
-				public void insertUpdate(DocumentEvent event) {
-					update.run();
-				}
-
-				@Override
-				public void removeUpdate(DocumentEvent event) {
-					update.run();
-				}
-
-				@Override
-				public void changedUpdate(DocumentEvent event) {
-					update.run();
-				}
-			});
+			UiSupport.onTextChange(field, update);
 		}
 	}
 
@@ -1337,7 +1293,7 @@ public class OrganizationalChartPanel extends JPanel {
 	private JPanel buildSection(String title, String[] labels, JTextField[] nameFields, JTextField[] radioFields,
 			JTextField[] phoneFields) {
 		JPanel panel = new JPanel(new GridBagLayout());
-		panel.setBorder(BorderFactory.createTitledBorder(title));
+		UiSupport.section(panel, title);
 		GridBagConstraints c = new GridBagConstraints();
 		c.insets = new Insets(2, 4, 2, 4);
 		c.anchor = GridBagConstraints.WEST;

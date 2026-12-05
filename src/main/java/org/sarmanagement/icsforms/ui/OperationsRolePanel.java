@@ -264,7 +264,7 @@ public class OperationsRolePanel extends JPanel {
 	 */
 	private JSplitPane buildBody() {
 		JPanel left = new JPanel(new BorderLayout());
-		left.setBorder(javax.swing.BorderFactory.createTitledBorder("Task board"));
+		UiSupport.section(left, "Task board");
 		taskBoard.setCellRenderer(new SarTaskStageListRenderer(
 				value -> value instanceof TaskChoice choice ? SarTaskStage.of(choice.task()) : null));
 		left.add(new JScrollPane(taskBoard), BorderLayout.CENTER);
@@ -292,7 +292,7 @@ public class OperationsRolePanel extends JPanel {
 		tasks.setResizeWeight(0.35);
 		tasks.setDividerLocation(380);
 		JPanel resources = new JPanel(new BorderLayout(4, 4));
-		resources.setBorder(javax.swing.BorderFactory.createTitledBorder("Recorded available resources"));
+		UiSupport.section(resources, "Recorded available resources");
 		resources.add(new JScrollPane(availableResources), BorderLayout.CENTER);
 		resources.add(resourceHint, BorderLayout.SOUTH);
 		JSplitPane body = new JSplitPane(JSplitPane.VERTICAL_SPLIT, tasks, resources);

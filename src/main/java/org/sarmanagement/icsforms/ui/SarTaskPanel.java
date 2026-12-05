@@ -181,7 +181,7 @@ public class SarTaskPanel extends JPanel {
 
 	private final AppController controller;
 	private final SarTaskTableModel tableModel = new SarTaskTableModel();
-	private final JTable table = new JTable(tableModel);
+	private final JTable table = UiSupport.named(new JTable(tableModel), "SAR task assignments");
 	private final TableRowSorter<SarTaskTableModel> rowSorter = new TableRowSorter<>(tableModel);
 	private final JComboBox<String> statusFilterCombo = new JComboBox<>(
 			new String[]{"All", "planned", "assigned", "returned"});
@@ -1351,36 +1351,11 @@ public class SarTaskPanel extends JPanel {
 		return Math.min(MAX_RESOURCE_ROWS, Math.max(existing, minimum));
 	}
 
-	private static JTextField textField(String value, boolean editable) {
-		return textField(value, editable, 24);
-	}
-
-	private static JTextField textField(String value, boolean editable, int columns) {
-		JTextField field = UiSupport.textField();
-		field.setColumns(columns);
-		field.setText(value == null ? "" : value);
-		field.setEditable(editable);
-		return field;
-	}
-
 	private static JComboBox<String> comboBox(List<String> options, String value) {
 		JComboBox<String> field = new JComboBox<>(options.toArray(String[]::new));
 		field.setEditable(true);
 		field.setSelectedItem(value == null ? "" : value);
 		return field;
-	}
-
-	private static JSpinner dateTimeSpinner(LocalDateTime value, int width) {
-		JSpinner spinner = UiSupport.dateTimeSpinner();
-		if (width > 0) {
-			spinner.setPreferredSize(new Dimension(width, spinner.getPreferredSize().height));
-		}
-		if (value == null) {
-			spinnerTextField(spinner).setText("");
-		} else {
-			spinner.setValue(AppController.toDate(value));
-		}
-		return spinner;
 	}
 
 	private static JTextField spinnerTextField(JSpinner spinner) {
@@ -1398,13 +1373,6 @@ public class SarTaskPanel extends JPanel {
 		} catch (ParseException exception) {
 			return null;
 		}
-	}
-
-	private static JScrollPane textArea(String value, int rows, boolean editable) {
-		JTextArea area = UiSupport.textArea(rows);
-		area.setText(value == null ? "" : value);
-		area.setEditable(editable);
-		return new JScrollPane(area);
 	}
 
 	private static JTextArea textAreaFrom(JScrollPane scrollPane) {
@@ -1432,7 +1400,7 @@ public class SarTaskPanel extends JPanel {
 			List<String> availableNames, List<String> canineNamesFirst, List<TCard> availableTCards,
 			Set<String> onTaskResourceIds, java.awt.Component parentComponent, AppController controller) {
 		model.setRows(editableResources(row, canineNamesFirst), minimumRows);
-		JTable table = new JTable(model);
+		JTable table = UiSupport.named(new JTable(model), "Task resources");
 		table.putClientProperty("terminateEditOnFocusLost", Boolean.TRUE);
 		table.setFillsViewportHeight(true);
 
@@ -1766,7 +1734,7 @@ public class SarTaskPanel extends JPanel {
 		};
 		selectionModel.setSelectionMode(javax.swing.ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
 
-		JTable pickerTable = new JTable(pickerModel) {
+		JTable pickerTable = UiSupport.named(new JTable(pickerModel) {
 			@Override
 			public void changeSelection(int rowIndex, int columnIndex, boolean toggle, boolean extend) {
 				if (isRowOnThisTask.test(rowIndex)) {
@@ -1793,7 +1761,7 @@ public class SarTaskPanel extends JPanel {
 				}
 				return c;
 			}
-		};
+		}, "Resources available to add to the task");
 		pickerTable.setSelectionModel(selectionModel);
 		pickerTable.getTableHeader().setReorderingAllowed(false);
 		java.util.concurrent.atomic.AtomicBoolean addViaDoubleClick = new java.util.concurrent.atomic.AtomicBoolean(
@@ -1843,7 +1811,7 @@ public class SarTaskPanel extends JPanel {
 						TCardType.FIXED_WING, TCardType.HELICOPTER, TCardType.GENERIC});
 
 		JPanel manualPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
-		manualPanel.setBorder(javax.swing.BorderFactory.createTitledBorder("Or enter manually:"));
+		UiSupport.section(manualPanel, "Or enter manually:");
 		manualPanel.add(new JLabel("Type:"));
 		manualPanel.add(manualTypeField);
 		manualPanel.add(new JLabel("Name:"));
@@ -1916,10 +1884,10 @@ public class SarTaskPanel extends JPanel {
 		}
 	}
 
-	private static JPanel compactFieldRowPanel(LabeledComponent... fields) {
+	private static JPanel compactFieldRowPanel(UiSupport.LabeledField... fields) {
 		JPanel panel = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
 		panel.setOpaque(false);
-		for (LabeledComponent field : fields) {
+		for (UiSupport.LabeledField field : fields) {
 			panel.add(new JLabel(field.label()));
 			panel.add(field.component());
 		}
@@ -1988,7 +1956,7 @@ public class SarTaskPanel extends JPanel {
 
 	private static JPanel clueEditorPanel(ClueEntriesTableModel model, List<ClueLogEntry> clues) {
 		model.setRows(clues);
-		JTable table = new JTable(model);
+		JTable table = UiSupport.named(new JTable(model), "Task clues");
 		table.putClientProperty("terminateEditOnFocusLost", Boolean.TRUE);
 		table.setFillsViewportHeight(true);
 		JScrollPane scrollPane = new JScrollPane(table);
@@ -2058,19 +2026,6 @@ public class SarTaskPanel extends JPanel {
 		panel.setOpaque(false);
 		for (String item : items) {
 			panel.add(new JLabel(item));
-		}
-		return panel;
-	}
-
-	private static JPanel inlineFieldPanel(LabeledComponent... fields) {
-		JPanel panel = new JPanel(new GridLayout(1, fields.length, 8, 0));
-		panel.setOpaque(false);
-		for (LabeledComponent field : fields) {
-			JPanel cell = new JPanel(new BorderLayout(0, 2));
-			cell.setOpaque(false);
-			cell.add(new JLabel(field.label()), BorderLayout.NORTH);
-			cell.add(field.component(), BorderLayout.CENTER);
-			panel.add(cell);
 		}
 		return panel;
 	}
@@ -2175,9 +2130,6 @@ public class SarTaskPanel extends JPanel {
 
 	private static String safeValue(String value) {
 		return value == null || value.isBlank() ? "—" : value;
-	}
-
-	private record LabeledComponent(String label, JComponent component) {
 	}
 
 	/** Detached communications controls with the original reference and fallback. */
@@ -2295,7 +2247,7 @@ public class SarTaskPanel extends JPanel {
 	private static class PodFactorEntryFields {
 		private final String factorName;
 		private final int maxScore;
-		private final JTextField scoreField = textField("", true, 2);
+		private final JTextField scoreField = UiSupport.textField("", true, 2);
 		private final JTextField descriptionField = UiSupport.textField();
 
 		private PodFactorEntryFields(PodFactorRating rating, boolean descriptionAllowed) {
@@ -2605,7 +2557,7 @@ public class SarTaskPanel extends JPanel {
 			}
 			this.tCardByDisplayName = java.util.Collections.unmodifiableMap(nameMap);
 			boolean isCanineTask = SarTaskSupport.usesCanineFactors(row.getResourceType());
-			assignmentTeamNumberField = textField(row.getAssignmentTeamNumber(), true, 10);
+			assignmentTeamNumberField = UiSupport.textField(row.getAssignmentTeamNumber(), true, 10);
 			resourceTypeField = new JComboBox<>(SarTaskSupport.resourceTypes().toArray(String[]::new));
 			resourceTypeField.setEditable(true);
 			resourceTypeField.setSelectedItem(row.getResourceType());
@@ -2617,11 +2569,11 @@ public class SarTaskPanel extends JPanel {
 			taskLifecycleField = new JComboBox<>(LIFECYCLE_OPTIONS);
 			taskLifecycleField.setSelectedItem(row.getTaskLifecycleStatus());
 			UiSupport.configureDialogComboBox(taskLifecycleField, 220);
-			incidentNameField = textField(row.getIncidentName(), false);
-			resourceIdentifierField = textField(row.getResourceIdentifier(), false);
-			leaderRoleField = textField(row.getLeaderRole(), false);
-			leaderField = textField(row.getLeader(), false);
-			contactField = textField(row.getContact(), false);
+			incidentNameField = UiSupport.textField(row.getIncidentName(), false, 24);
+			resourceIdentifierField = UiSupport.textField(row.getResourceIdentifier(), false, 24);
+			leaderRoleField = UiSupport.textField(row.getLeaderRole(), false, 24);
+			leaderField = UiSupport.textField(row.getLeader(), false, 24);
+			contactField = UiSupport.textField(row.getContact(), false, 24);
 			if (controller != null && contactField.isEditable()) {
 				RadioChannelPicker.install(contactField, controller);
 			}
@@ -2666,37 +2618,37 @@ public class SarTaskPanel extends JPanel {
 			assignmentSummaryField = inlineSummaryPanel(2, "Resource: " + safeValue(row.getResourceIdentifier()),
 					leaderLabel + safeValue(row.getLeader()), "Leader Role: " + safeValue(row.getLeaderRole()),
 					"Leader Contact: " + safeValue(row.getContact()));
-			operationsField = textArea(SarTaskTableModel.joinOperations(row), 2, false);
-			contextField = textArea(SarTaskTableModel.joinContext(row), 2, false);
+			operationsField = UiSupport.scrollableTextArea(SarTaskTableModel.joinOperations(row), 2, false);
+			contextField = UiSupport.scrollableTextArea(SarTaskTableModel.joinContext(row), 2, false);
 			List<String> leaderCanines = isCanineTask && canineForHandler != null
 					? canineForHandler.apply(row.getLeader())
 					: List.of();
 			resourcesAssignedField = resourceEditorPanel(row, resourceEntryTableModel, resourceRowCount,
 					availableResourceNames, leaderCanines == null ? List.of() : leaderCanines, availableTCards,
 					onTaskResourceIds, panel, this.controller);
-			assignmentField = textArea(row.getAssignment(), 3, true);
-			transportationField = textArea(row.getTransportationInstructions(), 2, true);
-			taskMapField = textField(row.getTaskMap(), true, 14);
-			specialEquipmentField = textArea(row.getSpecialEquipment(), 2, true);
+			assignmentField = UiSupport.scrollableTextArea(row.getAssignment(), 3, true);
+			transportationField = UiSupport.scrollableTextArea(row.getTransportationInstructions(), 2, true);
+			taskMapField = UiSupport.textField(row.getTaskMap(), true, 14);
+			specialEquipmentField = UiSupport.scrollableTextArea(row.getSpecialEquipment(), 2, true);
 			debriefingSupervisorResourceId = initialDebriefingSupervisorResourceId(row);
-			debriefingSupervisorField = textField(initialDebriefingSupervisorName(row), true, 12);
+			debriefingSupervisorField = UiSupport.textField(initialDebriefingSupervisorName(row), true, 12);
 			configureDebriefingSupervisorField();
-			assignmentStartField = dateTimeSpinner(row.getAssignmentStart(), 132);
-			assignmentEndField = dateTimeSpinner(row.getAssignmentEnd(), 132);
-			vehicleMilesField = textField(row.getVehicleMiles(), true, 6);
-			reportedPodField = textField(row.getReportedPod(), true, 2);
-			debriefNotesField = textArea(row.getDebriefNotes(), 4, true);
+			assignmentStartField = UiSupport.dateTimeSpinner(row.getAssignmentStart(), 132);
+			assignmentEndField = UiSupport.dateTimeSpinner(row.getAssignmentEnd(), 132);
+			vehicleMilesField = UiSupport.textField(row.getVehicleMiles(), true, 6);
+			reportedPodField = UiSupport.textField(row.getReportedPod(), true, 2);
+			debriefNotesField = UiSupport.scrollableTextArea(row.getDebriefNotes(), 4, true);
 			clueEntriesField = clueEditorPanel(clueEntryTableModel, cluesForTask(row, clueLogEntries));
 			canineSearchTypeField = comboBox(CANINE_SEARCH_TYPE_OPTIONS, row.getCanineSearchType());
 			canineImprintField = comboBox(CANINE_IMPRINT_OPTIONS, row.getCanineImprint());
 			UiSupport.configureDialogComboBox(canineSearchTypeField, 170);
 			UiSupport.configureDialogComboBox(canineImprintField, 170);
-			canineSunAngleField = textField(row.getCanineSunAngle(), true, 8);
-			canineDayNightField = textField(row.getCanineDayNight(), true, 8);
-			canineCloudCoverField = textField(row.getCanineCloudCover(), true, 8);
-			canineWindSpeedField = textField(row.getCanineWindSpeed(), true, 8);
-			areasNotCoveredField = textArea(row.getAreasNotCovered(), 3, true);
-			hazardsObservedField = textArea(row.getHazardsObserved(), 3, true);
+			canineSunAngleField = UiSupport.textField(row.getCanineSunAngle(), true, 8);
+			canineDayNightField = UiSupport.textField(row.getCanineDayNight(), true, 8);
+			canineCloudCoverField = UiSupport.textField(row.getCanineCloudCover(), true, 8);
+			canineWindSpeedField = UiSupport.textField(row.getCanineWindSpeed(), true, 8);
+			areasNotCoveredField = UiSupport.scrollableTextArea(row.getAreasNotCovered(), 3, true);
+			hazardsObservedField = UiSupport.scrollableTextArea(row.getHazardsObserved(), 3, true);
 
 			podFactorsField.setOpaque(false);
 			rebuildPodFactorFields(row.getResourceType(), row.getQualitativePodFactors());
@@ -2707,8 +2659,8 @@ public class SarTaskPanel extends JPanel {
 			UiSupport.addRequiredRow(panel, rowIndex++, "Assignment/Team #", numberFieldWithHint());
 			UiSupport.addRow(panel, rowIndex++, "Inherited task data", assignmentSummaryField);
 			UiSupport.addRow(panel, rowIndex++, "Task setup",
-					inlineFieldPanel(new LabeledComponent("Resource type", resourceTypeField),
-							new LabeledComponent("Task Geometry", taskTypeField)));
+					UiSupport.inlineFieldPanel(new UiSupport.LabeledField("Resource type", resourceTypeField),
+							new UiSupport.LabeledField("Task Geometry", taskTypeField)));
 			if (mode == EditorMode.ASSIGNMENT) {
 				UiSupport.addRow(panel, rowIndex++, "Task status", taskLifecycleField);
 				UiSupport.addRow(panel, rowIndex++, "Operations personnel", operationsField);
@@ -2716,18 +2668,18 @@ public class SarTaskPanel extends JPanel {
 				UiSupport.addRow(panel, rowIndex++, "Resources assigned", resourcesAssignedField);
 				UiSupport.addRow(panel, rowIndex++, "Work assignment", assignmentField);
 				UiSupport.addRow(panel, rowIndex++, "Field details",
-						inlineFieldPanel(new LabeledComponent("Transportation", transportationField),
-								new LabeledComponent("Task map", taskMapField)));
+						UiSupport.inlineFieldPanel(new UiSupport.LabeledField("Transportation", transportationField),
+								new UiSupport.LabeledField("Task map", taskMapField)));
 				UiSupport.addRow(panel, rowIndex++, "Special equipment", specialEquipmentField);
 				return;
 			}
 			UiSupport.addRow(panel, rowIndex++, "Debrief details",
-					inlineFieldPanel(new LabeledComponent("Debrief supervisor", debriefingSupervisorPickerField()),
-							new LabeledComponent("Reported POD (%)", reportedPodField),
-							new LabeledComponent("Vehicle miles", vehicleMilesField)));
+					UiSupport.inlineFieldPanel(new UiSupport.LabeledField("Debrief supervisor", debriefingSupervisorPickerField()),
+							new UiSupport.LabeledField("Reported POD (%)", reportedPodField),
+							new UiSupport.LabeledField("Vehicle miles", vehicleMilesField)));
 			UiSupport.addRow(panel, rowIndex++, "Time on assignment",
-					inlineFieldPanel(new LabeledComponent("Assignment start", assignmentStartField),
-							new LabeledComponent("Assignment end", assignmentEndField)));
+					UiSupport.inlineFieldPanel(new UiSupport.LabeledField("Assignment start", assignmentStartField),
+							new UiSupport.LabeledField("Assignment end", assignmentEndField)));
 			UiSupport.addRow(panel, rowIndex++, "Debriefing", debriefNotesField);
 			UiSupport.addRow(panel, rowIndex++, "Clues detected", clueEntriesField);
 			UiSupport.addWideRow(panel, rowIndex++, podFactorsField);
@@ -2799,17 +2751,17 @@ public class SarTaskPanel extends JPanel {
 
 		private int addCanineResourceDetailRow(int rowIndex) {
 			addPodFactorDetailCell(
-					compactFieldRowPanel(new LabeledComponent("Canine resource type", canineSearchTypeField),
-							new LabeledComponent("Dog imprinted on", canineImprintField)),
+					compactFieldRowPanel(new UiSupport.LabeledField("Canine resource type", canineSearchTypeField),
+							new UiSupport.LabeledField("Dog imprinted on", canineImprintField)),
 					rowIndex++);
 			return rowIndex;
 		}
 
 		private int addCanineWeatherRows(int rowIndex) {
-			addPodFactorDetailCell(compactFieldRowPanel(new LabeledComponent("Sun angle", canineSunAngleField),
-					new LabeledComponent("Day/night", canineDayNightField)), rowIndex++);
-			addPodFactorDetailCell(compactFieldRowPanel(new LabeledComponent("Cloud cover", canineCloudCoverField),
-					new LabeledComponent("Wind speed", canineWindSpeedField)), rowIndex++);
+			addPodFactorDetailCell(compactFieldRowPanel(new UiSupport.LabeledField("Sun angle", canineSunAngleField),
+					new UiSupport.LabeledField("Day/night", canineDayNightField)), rowIndex++);
+			addPodFactorDetailCell(compactFieldRowPanel(new UiSupport.LabeledField("Cloud cover", canineCloudCoverField),
+					new UiSupport.LabeledField("Wind speed", canineWindSpeedField)), rowIndex++);
 			return rowIndex;
 		}
 
@@ -3148,22 +3100,7 @@ public class SarTaskPanel extends JPanel {
 					use.setActionCommand(free);
 				}
 			};
-			assignmentTeamNumberField.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
-				@Override
-				public void insertUpdate(javax.swing.event.DocumentEvent event) {
-					refresh.run();
-				}
-
-				@Override
-				public void removeUpdate(javax.swing.event.DocumentEvent event) {
-					refresh.run();
-				}
-
-				@Override
-				public void changedUpdate(javax.swing.event.DocumentEvent event) {
-					refresh.run();
-				}
-			});
+			UiSupport.onTextChange(assignmentTeamNumberField, refresh);
 			JPanel box = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 6, 0));
 			box.setOpaque(false);
 			box.putClientProperty(UiSupport.LABEL_TARGET_PROPERTY, assignmentTeamNumberField);

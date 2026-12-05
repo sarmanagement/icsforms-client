@@ -684,6 +684,29 @@ class Ics202PanelTest {
 		assertTrue(controller.getData().getCanineMedicalPlan().isActive());
 	}
 
+	@Test
+	void attachmentsUseFourColumnsAutoCheckContentAndKeepAdditionalItems() throws Exception {
+		AppController controller = sampleController();
+		controller.getData().getForm202().setIncidentActionPlanAttachments(List.of("Mystery sheet", "Radio plan"));
+		controller.getData().getSarTaskAssignments().add(new org.sarmanagement.icsforms.model.SarTaskAssignment());
+		Ics202Panel panel = new Ics202Panel(controller);
+		SwingUtilities.invokeAndWait(() -> {
+			panel.refreshFromModel();
+			JCheckBox sar = (JCheckBox) fieldValue(panel, "includeSarTaskAssignment");
+			assertTrue(sar.isSelected());
+			assertTrue(sar.getAccessibleContext().getAccessibleDescription().contains("content"));
+			java.awt.Container grid = sar.getParent();
+			assertEquals(4, ((java.awt.GridLayout) grid.getLayout()).getColumns());
+			assertEquals("Mystery sheet; Radio plan",
+					((javax.swing.JTextField) fieldValue(panel, "additionalFormsField")).getText());
+			panel.pushToModel();
+		});
+		List<String> saved = controller.getData().getForm202().getIncidentActionPlanAttachments();
+		assertTrue(saved.contains("Mystery sheet"));
+		assertTrue(saved.contains("Radio plan"));
+		assertTrue(saved.contains("SAR Task Assignment"));
+	}
+
 	private static Object fieldValue(Object instance, String fieldName) {
 		try {
 			Field field = instance.getClass().getDeclaredField(fieldName);

@@ -20,7 +20,6 @@ import org.sarmanagement.icsforms.model.TCard;
 import org.sarmanagement.icsforms.model.TCardType;
 import org.sarmanagement.icsforms.model.UtcTimestamp;
 
-import javax.swing.BorderFactory;
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
@@ -36,8 +35,6 @@ import javax.swing.JTabbedPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
-import javax.swing.event.DocumentEvent;
-import javax.swing.event.DocumentListener;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
@@ -105,7 +102,7 @@ public final class CommunicationsConsolePanel extends JPanel {
 		logs.setCellRenderer(plainText);
 		channels.setRenderer(plainText);
 		JPanel board = new JPanel(new BorderLayout(4, 4));
-		board.setBorder(BorderFactory.createTitledBorder("Task assignment board — recorded status"));
+		UiSupport.section(board, "Task assignment board — recorded status");
 		board.add(buildActions(), BorderLayout.SOUTH);
 		tasks.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 		tasks.getAccessibleContext().setAccessibleName("Communications task assignment board");
@@ -140,25 +137,7 @@ public final class CommunicationsConsolePanel extends JPanel {
 		});
 		allIncident.addActionListener(event -> refreshLogs());
 		logs.addListSelectionListener(event -> details.setEnabled(logs.getSelectedValue() != null));
-		lookup.getDocument().addDocumentListener(new DocumentListener() {
-			/** {@inheritDoc} */
-			@Override
-			public void insertUpdate(DocumentEvent event) {
-				refreshContacts();
-			}
-
-			/** {@inheritDoc} */
-			@Override
-			public void removeUpdate(DocumentEvent event) {
-				refreshContacts();
-			}
-
-			/** {@inheritDoc} */
-			@Override
-			public void changedUpdate(DocumentEvent event) {
-				refreshContacts();
-			}
-		});
+		UiSupport.onTextChange(lookup, this::refreshContacts);
 		refreshFromModel();
 		subscription = controller.addIncidentChangeListener(change -> {
 			if (!disposed && controller.isCurrent(change.binding())) {
@@ -315,8 +294,7 @@ public final class CommunicationsConsolePanel extends JPanel {
 	 */
 	private JPanel buildContacts() {
 		JPanel panel = new JPanel(new BorderLayout(4, 4));
-		JPanel search = new JPanel(new FlowLayout(FlowLayout.LEADING));
-		search.add(new JLabel("Find resource / contact"));
+		JPanel search = UiSupport.buttonBar(FlowLayout.LEADING, new JLabel("Find resource / contact"));
 		lookup.getAccessibleContext().setAccessibleName("Find communications resource or contact");
 		search.add(lookup);
 		panel.add(search, BorderLayout.NORTH);
@@ -378,9 +356,7 @@ public final class CommunicationsConsolePanel extends JPanel {
 		record.addActionListener(event -> recordCheck());
 		JButton reload = new JButton("Reload current channel baseline");
 		reload.addActionListener(event -> reloadCheckBaseline());
-		JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEADING));
-		actions.add(record);
-		actions.add(reload);
+		JPanel actions = UiSupport.buttonBar(FlowLayout.LEADING, record, reload);
 		UiSupport.addRow(form, 6, "", actions);
 		UiSupport.addRow(form, 7, "", feedback);
 		JPanel panel = new JPanel(new BorderLayout());

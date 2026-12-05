@@ -44,9 +44,10 @@ public class Ics201Panel extends JPanel {
 	private final JTextArea situationSummaryArea = UiSupport.textArea(8);
 	private final JTextArea objectivesArea = UiSupport.textArea(8);
 	private final ActionTableModel actionTableModel = new ActionTableModel();
-	private final JTable actionTable = new JTable(actionTableModel);
+	private final JTable actionTable = UiSupport.named(new JTable(actionTableModel), "Current and planned actions");
 	private final ResourceSummaryTableModel resourceSummaryTableModel = new ResourceSummaryTableModel();
-	private final JTable resourceSummaryTable = new JTable(resourceSummaryTableModel);
+	private final JTable resourceSummaryTable = UiSupport.named(new JTable(resourceSummaryTableModel),
+			"Resources summary");
 	private final JTextArea incidentCommandersArea = readOnlyTextArea(4);
 	private final JLabel safetyOfficerLabel = new JLabel();
 	private final JLabel publicInformationOfficerLabel = new JLabel();
@@ -147,7 +148,7 @@ public class Ics201Panel extends JPanel {
 
 	private JPanel buildPageOne() {
 		JPanel form = UiSupport.formPanel();
-		form.setBorder(BorderFactory.createTitledBorder("ICS 201 - Page 1"));
+		UiSupport.section(form, "ICS 201 - Page 1");
 		UiSupport.addRow(form, 0, "1. Incident Name", incidentNameField);
 		UiSupport.addRow(form, 1, "2. Incident Number", incidentNumberField);
 		UiSupport.addRow(form, 2, "3. Date/Time Initiated", dateTimeInitiatedSpinner);
@@ -160,17 +161,17 @@ public class Ics201Panel extends JPanel {
 
 	private JPanel buildPageTwo() {
 		JPanel page = new JPanel(new BorderLayout(8, 8));
-		page.setBorder(BorderFactory.createTitledBorder("ICS 201 - Page 2"));
+		UiSupport.section(page, "ICS 201 - Page 2");
 
 		JPanel objectivesPanel = new JPanel(new BorderLayout());
 		objectivesPanel.setOpaque(false);
-		objectivesPanel.setBorder(BorderFactory.createTitledBorder("7. Current and Planned Objectives"));
+		UiSupport.section(objectivesPanel, "7. Current and Planned Objectives");
 		objectivesPanel.add(new JScrollPane(objectivesArea), BorderLayout.CENTER);
 
 		actionTable.setFillsViewportHeight(true);
 		JPanel actionsPanel = new JPanel(new BorderLayout());
 		actionsPanel.setOpaque(false);
-		actionsPanel.setBorder(BorderFactory.createTitledBorder("8. Current and Planned Actions"));
+		UiSupport.section(actionsPanel, "8. Current and Planned Actions");
 		actionsPanel.add(new JScrollPane(actionTable), BorderLayout.CENTER);
 		actionsPanel.add(buttonsPanel(() -> {
 			actionTableModel.addRow();
@@ -190,10 +191,10 @@ public class Ics201Panel extends JPanel {
 
 	private JPanel buildPageThree() {
 		JPanel page = new JPanel(new BorderLayout(8, 8));
-		page.setBorder(BorderFactory.createTitledBorder("ICS 201 - Page 3"));
+		UiSupport.section(page, "ICS 201 - Page 3");
 
 		JPanel orgPanel = UiSupport.formPanel();
-		orgPanel.setBorder(BorderFactory.createTitledBorder("9. Current Organization"));
+		UiSupport.section(orgPanel, "9. Current Organization");
 		UiSupport.addRow(orgPanel, 0, "Incident Commander(s)", new JScrollPane(incidentCommandersArea));
 		UiSupport.addRow(orgPanel, 1, "Safety Officer", safetyOfficerLabel);
 		UiSupport.addRow(orgPanel, 2, "Public Information Officer", publicInformationOfficerLabel);
@@ -210,12 +211,12 @@ public class Ics201Panel extends JPanel {
 
 	private JPanel buildPageFour() {
 		JPanel page = new JPanel(new BorderLayout(8, 8));
-		page.setBorder(BorderFactory.createTitledBorder("ICS 201 - Page 4"));
+		UiSupport.section(page, "ICS 201 - Page 4");
 
 		resourceSummaryTable.setFillsViewportHeight(true);
 		JPanel resourcesPanel = new JPanel(new BorderLayout());
 		resourcesPanel.setOpaque(false);
-		resourcesPanel.setBorder(BorderFactory.createTitledBorder("10. Resource Summary"));
+		UiSupport.section(resourcesPanel, "10. Resource Summary");
 		resourcesPanel.add(new JScrollPane(resourceSummaryTable), BorderLayout.CENTER);
 		resourcesPanel.add(buttonsPanel(() -> {
 			resourceSummaryTableModel.addRow();
@@ -242,7 +243,7 @@ public class Ics201Panel extends JPanel {
 
 	private JPanel buildPreparerPanel() {
 		JPanel panel = UiSupport.formPanel();
-		panel.setBorder(BorderFactory.createTitledBorder("6. Prepared by"));
+		UiSupport.section(panel, "6. Prepared by");
 		UiSupport.addRow(panel, 0, "Name", preparedByNameField);
 		UiSupport.addRow(panel, 1, "Position/Title", preparedByPositionField);
 		UiSupport.addRow(panel, 2, "Date/Time", preparedDateTimeSpinner);

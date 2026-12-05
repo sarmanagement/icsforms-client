@@ -32,8 +32,6 @@ import javax.swing.JSplitPane;
 import javax.swing.JTextField;
 import javax.swing.JTextArea;
 import javax.swing.SwingConstants;
-import javax.swing.event.DocumentEvent;
-import javax.swing.event.DocumentListener;
 import javax.swing.text.JTextComponent;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.DefaultTableCellRenderer;
@@ -215,27 +213,8 @@ public class IncidentCommandRolePanel extends JPanel {
 
 	/** Tracks approval drafts so live changes cannot replace partially typed values. */
 	private void installApprovalDraftListeners() {
-		DocumentListener listener = new DocumentListener() {
-			/** {@inheritDoc} */
-			@Override
-			public void insertUpdate(DocumentEvent event) {
-				markApprovalDraftDirty();
-			}
-
-			/** {@inheritDoc} */
-			@Override
-			public void removeUpdate(DocumentEvent event) {
-				markApprovalDraftDirty();
-			}
-
-			/** {@inheritDoc} */
-			@Override
-			public void changedUpdate(DocumentEvent event) {
-				markApprovalDraftDirty();
-			}
-		};
 		for (JTextComponent field : new JTextComponent[] { approver, signature }) {
-			field.getDocument().addDocumentListener(listener);
+			UiSupport.onTextChange(field, this::markApprovalDraftDirty);
 		}
 	}
 
@@ -293,7 +272,7 @@ public class IncidentCommandRolePanel extends JPanel {
 	 */
 	private JSplitPane buildBody() {
 		JPanel planning = new JPanel(new BorderLayout(6, 6));
-		planning.setBorder(javax.swing.BorderFactory.createTitledBorder("IAP planning cycle and objectives"));
+		UiSupport.section(planning, "IAP planning cycle and objectives");
 		JPanel stage = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEADING));
 		stage.add(new JLabel("Planning stage"));
 		resourceGrouping.setSelectedIndex(1);
@@ -460,7 +439,7 @@ public class IncidentCommandRolePanel extends JPanel {
 		planning.add(buildApprovalPanel(), BorderLayout.SOUTH);
 
 		JPanel resourcePanel = new JPanel(new BorderLayout());
-		resourcePanel.setBorder(javax.swing.BorderFactory.createTitledBorder("Recorded resource overview"));
+		UiSupport.section(resourcePanel, "Recorded resource overview");
 		resources.getAccessibleContext().setAccessibleName("Unique resources by type and exact recorded status");
 		resources.setToolTipText("Each stable resource identity is counted once using its first recorded card; "
 				+ "header cards are excluded. Grouping does not change status totals.");
@@ -527,7 +506,7 @@ public class IncidentCommandRolePanel extends JPanel {
 	 */
 	private JPanel contextSection(String title, JTextArea content) {
 		JPanel section = new JPanel(new BorderLayout());
-		section.setBorder(javax.swing.BorderFactory.createTitledBorder(title));
+		UiSupport.section(section, title);
 		content.getAccessibleContext().setAccessibleName(title);
 		section.add(new JScrollPane(content), BorderLayout.CENTER);
 		return section;

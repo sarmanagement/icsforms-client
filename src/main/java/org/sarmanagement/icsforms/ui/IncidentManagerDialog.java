@@ -79,6 +79,7 @@ public class IncidentManagerDialog extends JDialog {
 	 */
 	IncidentManagerDialog(Window owner, IncidentStore store, IncidentId activeId, Dialogs dialogs) {
 		super(owner, "Manage Incidents", ModalityType.APPLICATION_MODAL);
+		UiSupport.named(table, "Incidents");
 		this.store = store;
 		this.activeId = activeId;
 		this.dialogs = dialogs;
@@ -106,15 +107,15 @@ public class IncidentManagerDialog extends JDialog {
 				: "This store shares one incident; the host operator creates incidents.");
 		JButton closeButton = new JButton("Close");
 		closeButton.addActionListener(event -> dispose());
-		JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-		buttons.add(openButton);
-		buttons.add(openNewPeriodButton);
-		buttons.add(newButton);
-		buttons.add(importButton);
-		buttons.add(backupButton);
-		buttons.add(deleteButton);
-		buttons.add(refreshButton);
-		buttons.add(closeButton);
+		JPanel buttons = UiSupport.buttonBar(FlowLayout.RIGHT, openButton, openNewPeriodButton, newButton, importButton, backupButton, deleteButton, refreshButton, closeButton);
+		UiSupport.mnemonic(openButton, 'O');
+		UiSupport.mnemonic(newButton, 'N');
+		UiSupport.mnemonic(importButton, 'L');
+		UiSupport.mnemonic(backupButton, 'B');
+		UiSupport.mnemonic(deleteButton, 'D');
+		UiSupport.mnemonic(refreshButton, 'R');
+		UiSupport.mnemonic(closeButton, 'C');
+		UiSupport.installDialogKeys(this, openButton, closeButton);
 		JPanel content = new JPanel(new BorderLayout(8, 8));
 		content.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
 		var descriptor = PersistenceWorker.call(this, store::describe);

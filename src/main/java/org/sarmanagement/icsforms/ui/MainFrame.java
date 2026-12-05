@@ -3186,7 +3186,7 @@ public class MainFrame extends JFrame {
 	 * @param form incident briefing, possibly absent in an older document.
 	 * @return true when briefing-specific content was entered.
 	 */
-	private static boolean hasBriefingContent(Ics201Form form) {
+	static boolean hasBriefingContent(Ics201Form form) {
 		return form != null && (!form.getIncidentNumber().isBlank()
 				|| !form.getMapSketch().isBlank()
 				|| !form.getSituationSummary().isBlank()
@@ -3692,7 +3692,7 @@ public class MainFrame extends JFrame {
 	private void refreshEditorsAfterCommit(AppController.IncidentChange change) {
 		AppData shown = controller.getData();
 		if (change.kind() == AppController.IncidentChangeKind.REMOTE_REFRESHED && windowData != null) {
-			UiSupport.rebindIncidentWindows(windowData, shown);
+			IncidentWindowRegistry.rebindIncidentWindows(windowData, shown);
 		}
 		windowData = shown;
 		if (!controller.isCurrent(change.binding()) || editorCommitBinding == null) {
@@ -3768,7 +3768,7 @@ public class MainFrame extends JFrame {
 				}
 			}
 		}
-		java.util.List<java.awt.Window> windows = UiSupport.windowsDeferringRefresh(this, controller.getData());
+		java.util.List<java.awt.Window> windows = IncidentWindowRegistry.windowsDeferringRefresh(this, controller.getData());
 		if (!windows.isEmpty()) {
 			String title = windows.get(0) instanceof java.awt.Dialog dialog ? dialog.getTitle()
 					: windows.get(0) instanceof java.awt.Frame frame ? frame.getTitle() : "window";
@@ -4101,27 +4101,8 @@ public class MainFrame extends JFrame {
 		pendingDraftComponents.add(component);
 		component.addKeyListener(pendingDraftKeyListener);
 		if (component instanceof JTextComponent text) {
-			javax.swing.event.DocumentListener listener = new javax.swing.event.DocumentListener() {
-				/** {@inheritDoc} */
-				@Override
-				public void insertUpdate(javax.swing.event.DocumentEvent event) {
-					confirmPendingDraft(component);
-				}
-
-				/** {@inheritDoc} */
-				@Override
-				public void removeUpdate(javax.swing.event.DocumentEvent event) {
-					confirmPendingDraft(component);
-				}
-
-				/** {@inheritDoc} */
-				@Override
-				public void changedUpdate(javax.swing.event.DocumentEvent event) {
-					confirmPendingDraft(component);
-				}
-			};
-			text.getDocument().addDocumentListener(listener);
-			pendingDraftDocumentListeners.put(component, listener);
+			pendingDraftDocumentListeners.put(component,
+					UiSupport.onTextChange(text, () -> confirmPendingDraft(component)));
 		}
 	}
 
@@ -4703,7 +4684,7 @@ public class MainFrame extends JFrame {
 	/** Pauses user input during synchronous worker waits without blocking Swing dispatch or asynchronous saves. */
 	private void refreshIncidentInputAvailability() {
 		if (hostTransitionActive || controller.isAtomicSavePending() || controller.isPersistenceWaitPending()) {
-			List<java.awt.Window> windows = new ArrayList<>(UiSupport.outstandingIncidentWindows(this,
+			List<java.awt.Window> windows = new ArrayList<>(IncidentWindowRegistry.outstandingIncidentWindows(this,
 					controller.getData()));
 			windows.add(this);
 			for (java.awt.Window window : windows) {
@@ -4766,14 +4747,14 @@ public class MainFrame extends JFrame {
 	 */
 	private boolean resolveOutstandingEditors() {
 		List<java.awt.Window> outstanding = new ArrayList<>(
-				UiSupport.outstandingIncidentWindows(this, controller.getData()));
+				IncidentWindowRegistry.outstandingIncidentWindows(this, controller.getData()));
 		for (java.awt.Window window : new ArrayList<>(outstanding)) {
-			if (UiSupport.flushIncidentWindow(window)) {
+			if (IncidentWindowRegistry.flushIncidentWindow(window)) {
 				outstanding.remove(window);
 			}
 		}
 		if (outstanding.isEmpty()) {
-			UiSupport.disposeIncidentWindows(controller.getData());
+			IncidentWindowRegistry.disposeIncidentWindows(controller.getData());
 		} else {
 			Object[] options = {"Return to editors to save", "Discard open editors", "Cancel"};
 			int choice = JOptionPane.showOptionDialog(this,
@@ -4789,7 +4770,7 @@ public class MainFrame extends JFrame {
 				return false;
 			}
 			outstanding.forEach(java.awt.Window::dispose);
-			UiSupport.disposeIncidentWindows(controller.getData());
+			IncidentWindowRegistry.disposeIncidentWindows(controller.getData());
 		}
 		return true;
 	}
@@ -5624,15 +5605,6 @@ public class MainFrame extends JFrame {
 		}
 		String trimmed = value.trim();
 		return trimmed.length() <= maxLength ? trimmed : trimmed.substring(0, maxLength);
-	}
-
-	/**
-	 * Normalizes optional text for display.
-	 * @param value nullable text
-	 * @return nonnull display text
-	 */
-	private static String safe(String value) {
-		return value == null ? "" : value;
 	}
 
 	/**
