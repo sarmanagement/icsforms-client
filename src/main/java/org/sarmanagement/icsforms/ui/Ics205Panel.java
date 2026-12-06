@@ -118,7 +118,10 @@ public final class Ics205Panel extends JPanel {
 				BorderLayout.SOUTH);
 		JPanel content = new JPanel(new BorderLayout(6, 6));
 		content.add(heading, BorderLayout.NORTH);
-		content.add(new JScrollPane(table), BorderLayout.CENTER);
+		JPanel tablePanel = new JPanel(new BorderLayout());
+		tablePanel.add(new JScrollPane(table), BorderLayout.CENTER);
+		tablePanel.add(buildChannelButtons(), BorderLayout.SOUTH);
+		content.add(tablePanel, BorderLayout.CENTER);
 		JPanel footer = new JPanel(new BorderLayout(4, 4));
 		footer.add(buildPreparationEditor(), BorderLayout.CENTER);
 		footer.add(validation, BorderLayout.SOUTH);
@@ -353,7 +356,7 @@ public final class Ics205Panel extends JPanel {
 	}
 
 	/**
-	 * Builds channel actions and explicit file interchange controls.
+	 * Builds the page-level toolbar above the table.
 	 *
 	 * @return toolbar.
 	 */
@@ -362,6 +365,16 @@ public final class Ics205Panel extends JPanel {
 		bringForward.addActionListener(event -> BringForwardDialog.showFromEditorIfCurrent(this, controller,
 				this::pushToModel, this::refreshFromModel));
 		panel.add(bringForward);
+		return panel;
+	}
+
+	/**
+	 * Builds channel actions and explicit file interchange controls shown below the table.
+	 *
+	 * @return channel button bar.
+	 */
+	private JPanel buildChannelButtons() {
+		JPanel panel = new JPanel(new FlowLayout(FlowLayout.LEFT));
 		addButton(panel, "Add…", () -> editChannel(true));
 		for (Action action : new Action[]{edit, duplicate, remove, up, down}) {
 			panel.add(new JButton(action));
