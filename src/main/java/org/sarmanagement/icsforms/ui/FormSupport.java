@@ -277,8 +277,21 @@ final class FormSupport {
 	 * @return scroll pane showing the content at the viewport width.
 	 */
 	static JScrollPane verticalScroll(JComponent content) {
+		return verticalScroll(content, true);
+	}
+
+	/**
+	 * Wraps content in a scroll pane that follows the viewport width and always scrolls vertically at the content's
+	 * preferred height, never stretching or squeezing it.
+	 *
+	 * @param content content to scroll.
+	 * @param fillHeight whether content grows to fill a taller viewport.
+	 * @return scroll pane showing the content at the viewport width.
+	 */
+	static JScrollPane verticalScroll(JComponent content, boolean fillHeight) {
 		compactDefaultTables(content);
-		JPanel view = new ViewportTrackingPanel(new BorderLayout());
+		ViewportTrackingPanel view = new ViewportTrackingPanel(new BorderLayout());
+		view.fillHeight = fillHeight;
 		view.add(content, BorderLayout.CENTER);
 		JScrollPane scroll = new JScrollPane(view);
 		scroll.setBorder(BorderFactory.createEmptyBorder());
@@ -308,6 +321,8 @@ final class FormSupport {
 	/** Scroll view that follows the viewport width, and its height whenever the content fits. */
 	private static final class ViewportTrackingPanel extends JPanel implements javax.swing.Scrollable {
 		private static final long serialVersionUID = 1L;
+		/** Whether the view stretches to a taller viewport. */
+		private boolean fillHeight = true;
 
 		/**
 		 * Creates the view.
@@ -345,7 +360,7 @@ final class FormSupport {
 		/** {@inheritDoc} */
 		@Override
 		public boolean getScrollableTracksViewportHeight() {
-			return getParent() instanceof JViewport viewport && viewport.getHeight() >= getPreferredSize().height;
+			return fillHeight && getParent() instanceof JViewport viewport && viewport.getHeight() >= getPreferredSize().height;
 		}
 	}
 

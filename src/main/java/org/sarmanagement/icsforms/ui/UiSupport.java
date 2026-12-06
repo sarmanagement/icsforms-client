@@ -459,6 +459,17 @@ final class UiSupport {
 	}
 
 	/**
+	 * Wraps content in a scroll pane that follows the viewport width and keeps the content at its preferred height.
+	 *
+	 * @param content content to scroll.
+	 * @param fillHeight whether content grows to fill a taller viewport.
+	 * @return scroll pane showing the content at the viewport width.
+	 */
+	static javax.swing.JScrollPane verticalScroll(javax.swing.JComponent content, boolean fillHeight) {
+		return FormSupport.verticalScroll(content, fillHeight);
+	}
+
+	/**
 	 * Returns text, or blank for null.
 	 *
 	 * @param value
