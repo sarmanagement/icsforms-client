@@ -39,6 +39,30 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 class Ics202PanelTest {
 
 	@Test
+	void objectiveRowButtonsFollowSelectionAndContextMenuMirrorsThem() throws Exception {
+		AppController controller = sampleController();
+		controller.getData().getForm202().setStructuredObjectives(
+				List.of(new IncidentObjective("First", 0), new IncidentObjective("Second", 1)));
+		SwingUtilities.invokeAndWait(() -> {
+			Ics202Panel panel = new Ics202Panel(controller);
+			panel.refreshFromModel();
+			JTable table = (JTable) fieldValue(panel, "objectivesTable");
+			table.clearSelection();
+			JButton up = findButton(panel, "Move up");
+			JButton down = findButton(panel, "Move down");
+			JButton edit = findButton(panel, "Edit objective…");
+			assertFalse(edit.isEnabled());
+			assertFalse(up.isEnabled());
+			assertFalse(down.isEnabled());
+			table.setRowSelectionInterval(0, 0);
+			assertTrue(edit.isEnabled());
+			assertFalse(up.isEnabled());
+			assertTrue(down.isEnabled());
+			assertEquals(5, table.getComponentPopupMenu().getComponentCount());
+		});
+	}
+
+	@Test
 	void compactTableCommitsUntrimmedTextAndRetainsAssessmentAndIdentity() throws Exception {
 		AppController controller = sampleController();
 		IncidentObjective objective = new IncidentObjective("Original", 0);
