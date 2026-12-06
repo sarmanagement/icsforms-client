@@ -270,6 +270,29 @@ final class FormSupport {
 	}
 
 	/**
+	 * Titles a section with the row count of its table, for example "Resources Assigned (36)", and keeps the count
+	 * current as rows are added, removed or replaced. The accessible name stays the plain title.
+	 *
+	 * @param <T> panel type.
+	 * @param component panel to title.
+	 * @param title base title without the count.
+	 * @param table table whose row count is shown.
+	 * @return the same panel.
+	 */
+	static <T extends JComponent> T countedSection(T component, String title, javax.swing.JTable table) {
+		component.getAccessibleContext().setAccessibleName(title);
+		javax.swing.border.TitledBorder border = BorderFactory.createTitledBorder(title);
+		component.setBorder(border);
+		Runnable update = () -> {
+			border.setTitle(title + " (" + table.getRowCount() + ")");
+			component.repaint();
+		};
+		update.run();
+		table.getModel().addTableModelListener(e -> update.run());
+		return component;
+	}
+
+	/**
 	 * Wraps a stack of regions in a scroll pane that scrolls vertically only when the viewport is shorter than the
 	 * content, and otherwise lets the content fill the viewport, so a table inside never collapses to nothing.
 	 *

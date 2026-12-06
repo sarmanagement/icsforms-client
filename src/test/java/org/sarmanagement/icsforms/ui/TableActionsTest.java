@@ -54,4 +54,18 @@ class TableActionsTest {
 		item.doClick(0);
 		assertEquals(1, clicks.get());
 	}
+
+	@Test
+	void countedSectionTitleTracksRowCount() {
+		DefaultTableModel model = new DefaultTableModel(new Object[] {"a"}, 2);
+		JTable table = new JTable(model);
+		javax.swing.JPanel panel = UiSupport.countedSection(new javax.swing.JPanel(), "Resources Assigned", table);
+		javax.swing.border.TitledBorder border = (javax.swing.border.TitledBorder) panel.getBorder();
+		assertEquals("Resources Assigned (2)", border.getTitle());
+		model.addRow(new Object[] {"x"});
+		assertEquals("Resources Assigned (3)", border.getTitle());
+		model.setRowCount(0);
+		assertEquals("Resources Assigned (0)", border.getTitle());
+		assertEquals("Resources Assigned", panel.getAccessibleContext().getAccessibleName());
+	}
 }

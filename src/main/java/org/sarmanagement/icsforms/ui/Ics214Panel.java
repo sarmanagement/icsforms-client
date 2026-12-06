@@ -155,7 +155,7 @@ public class Ics214Panel extends JPanel {
 		});
 
 		JPanel resourcesPanel = new JPanel(new BorderLayout());
-		UiSupport.section(resourcesPanel, "Section 6 - Resources Assigned");
+		UiSupport.countedSection(resourcesPanel, "Section 6 - Resources Assigned", resourcesTable);
 		syncResourcesBtn.addActionListener(e -> syncResources());
 		JPanel resourcesButtonRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
 		resourcesButtonRow.add(syncResourcesBtn);
@@ -163,7 +163,7 @@ public class Ics214Panel extends JPanel {
 		resourcesPanel.add(resourcesButtonRow, BorderLayout.SOUTH);
 
 		JPanel activityPanel = new JPanel(new BorderLayout());
-		UiSupport.section(activityPanel, "Section 7 - Activity Log");
+		UiSupport.countedSection(activityPanel, "Section 7 - Activity Log", activityLogTable);
 		activityPanel.add(activityLogScrollPane, BorderLayout.CENTER);
 		activityPanel.add(activityButtonsPanel(), BorderLayout.SOUTH);
 		installActivityContextMenu();

@@ -436,6 +436,19 @@ final class UiSupport {
 	}
 
 	/**
+	 * Titles a section with the live row count of its table, for example "Resources Assigned (36)".
+	 *
+	 * @param <T> panel type.
+	 * @param component panel to title.
+	 * @param title base title without the count.
+	 * @param table table whose row count is shown.
+	 * @return the same panel.
+	 */
+	static <T extends JComponent> T countedSection(T component, String title, javax.swing.JTable table) {
+		return FormSupport.countedSection(component, title, table);
+	}
+
+	/**
 	 * Builds a single row of buttons or other controls with standard flow spacing.
 	 *
 	 * @param alignment

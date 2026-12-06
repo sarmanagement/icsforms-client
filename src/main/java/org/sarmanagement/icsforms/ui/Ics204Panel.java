@@ -164,7 +164,7 @@ public class Ics204Panel extends JPanel {
 		installResourceRowEditor();
 
 		JPanel resourcesPanel = new JPanel(new BorderLayout());
-		UiSupport.section(resourcesPanel, "Resources Assigned");
+		UiSupport.countedSection(resourcesPanel, "Resources Assigned", resourceTable);
 		resourcesPanel.add(new JScrollPane(resourceTable), BorderLayout.CENTER);
 		resourcesPanel.add(resourcesButtonsPanel(), BorderLayout.SOUTH);
 
