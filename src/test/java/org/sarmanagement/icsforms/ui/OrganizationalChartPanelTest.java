@@ -621,6 +621,47 @@ class OrganizationalChartPanelTest {
 		});
 	}
 
+	@Test
+	void branchRowActionsNeedASelectionAndAreOfferedInTheContextMenu() throws Exception {
+		assumeFalse(GraphicsEnvironment.isHeadless());
+		SwingUtilities.invokeAndWait(() -> {
+			var editor = new OrganizationalChartPanel.AssignmentListEditor(new Ics203Form());
+			JButton remove = button(editor, "Remove branch");
+			JButton divisions = button(editor, "Edit selected branch divisions / groups...");
+			assertFalse(remove.isEnabled());
+			assertFalse(divisions.isEnabled());
+			button(editor, "Add branch").doClick();
+			assertTrue(remove.isEnabled());
+			assertTrue(divisions.isEnabled());
+			var menu = findTable(editor, "Operations branches").getComponentPopupMenu();
+			assertNotNull(menu);
+			assertEquals(2, menu.getComponentCount());
+			remove.doClick();
+			assertFalse(remove.isEnabled());
+		});
+	}
+
+	/**
+	 * Finds a table by accessible name.
+	 * @param root component tree.
+	 * @param name accessible name.
+	 * @return matching table, or null.
+	 */
+	private static JTable findTable(Component root, String name) {
+		if (root instanceof JTable table && name.equals(table.getAccessibleContext().getAccessibleName())) {
+			return table;
+		}
+		if (root instanceof Container container) {
+			for (Component child : container.getComponents()) {
+				JTable match = findTable(child, name);
+				if (match != null) {
+					return match;
+				}
+			}
+		}
+		return null;
+	}
+
 	/**
 	 * Finds the visible agency/division table inside a modal editor.
 	 * @param root dialog component tree.

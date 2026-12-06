@@ -482,6 +482,8 @@ public class OrganizationalChartPanel extends JPanel {
 			buttons.add(addBranch);
 			buttons.add(removeBranch);
 			buttons.add(divisions);
+			TableActions.enableOnSelection(branchTable, removeBranch, divisions);
+			TableActions.installContextMenu(branchTable, removeBranch, divisions);
 			branchPanel.add(buttons, BorderLayout.SOUTH);
 			branchPanel.setPreferredSize(new Dimension(760, 170));
 			add(branchPanel);
@@ -613,6 +615,8 @@ public class OrganizationalChartPanel extends JPanel {
 			});
 			buttons.add(addEntry);
 			buttons.add(removeEntry);
+			TableActions.enableOnSelection(table, removeEntry);
+			TableActions.installContextMenu(table, removeEntry);
 			add(buttons, BorderLayout.SOUTH);
 			setPreferredSize(new Dimension(760, 170));
 		}
@@ -705,6 +709,8 @@ public class OrganizationalChartPanel extends JPanel {
 		buttons.setOpaque(false);
 		buttons.add(addBtn);
 		buttons.add(removeBtn);
+		TableActions.enableOnSelection(customPositionsTable, removeBtn);
+		TableActions.installContextMenu(customPositionsTable, removeBtn);
 
 		JPanel panel = new JPanel(new BorderLayout(0, 4));
 		UiSupport.section(panel, "Additional Positions");
