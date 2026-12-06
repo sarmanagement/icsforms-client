@@ -1123,3 +1123,18 @@ Human platform verification remains unrun.
   many hours after the start. All of them mark the document dirty.
 - Section titles for the ICS 204 Resources Assigned table and the ICS 214 Resources Assigned and Activity Log tables
   show a live row count, for example "Resources Assigned (36)", through `UiSupport.countedSection`.
+
+## T-card resource lifecycle
+
+- The T-cards tab has a **Check In / Demobilize…** button (also in the table and directory context menus) that opens
+  a dialog with three lists, each with its actions below the table: **Requested / enroute** (Mark enroute, Check in
+  on scene, Mark requested), **On scene** (Demobilize) and **Demobilized** (Return to scene). Actions apply to all
+  selected rows, record check-in and check-out events, and mark the document dirty.
+- The Directory View lists every resource card, including requested, enroute and demobilized resources and
+  non-personnel resources, and has a Status filter that always offers the standard statuses. The ICS 205A list still
+  uses named personnel only.
+- Default rack columns are now only ICP, Available, Assigned and Out of Service. "Ordered" and "Enroute" columns are
+  no longer created automatically, though operators may add them; incoming and demobilized resources without a
+  matching column are left off the rack and are managed from the dialog, table and directory.
+- A demobilized status is sticky: SAR task synchronisation no longer resets a demobilized resource to Assigned or
+  available, and does not reset requested or enroute resources to available.

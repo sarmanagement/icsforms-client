@@ -15,6 +15,7 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.sarmanagement.icsforms.model.ActivityEventType;
 import org.sarmanagement.icsforms.model.ActivityEventTypeCatalog;
 import org.sarmanagement.icsforms.model.ActivityLogEntry;
+import org.sarmanagement.icsforms.model.ResourceLifecycle;
 import org.sarmanagement.icsforms.model.AppData;
 import org.sarmanagement.icsforms.model.ClueLogEntry;
 import org.sarmanagement.icsforms.model.Ics201Form;
@@ -3587,7 +3588,12 @@ public class AppController implements AutoCloseable {
 
 		// Apply lifecycle-driven statuses to task resource cards.
 		for (Map.Entry<TCard, String> entry : taskDrivenStatus.entrySet()) {
-			entry.getKey().setStatus(entry.getValue());
+			TCard target = entry.getKey();
+			if (ResourceLifecycle.isDemobilized(target.getStatus())
+					|| (entry.getValue().isBlank() && ResourceLifecycle.isIncoming(target.getStatus()))) {
+				continue; // Demobilized or not-yet-arrived resources keep their lifecycle status.
+			}
+			target.setStatus(entry.getValue());
 		}
 
 		// Rebuild the card list: keep unlinked cards first, then linked
@@ -3624,9 +3630,7 @@ public class AppController implements AutoCloseable {
 	}
 
 	/** Default HEADER card labels used when no HEADER cards exist yet. */
-	private static final String[] DEFAULT_HEADER_LABELS = {"ICP", "Available", "Assigned", "Out of Service", "Enroute"};
-	/** Extra HEADER label added in pre-operational-period mode. */
-	private static final String ORDERED_HEADER_LABEL = "Ordered";
+	private static final String[] DEFAULT_HEADER_LABELS = {"ICP", "Available", "Assigned", "Out of Service"};
 
 	/**
 	 * Derives the identity of a default rack column so that independently created defaults, for example on the host
@@ -3645,16 +3649,16 @@ public class AppController implements AutoCloseable {
 	 *
 	 * <p>
 	 * If no HEADER cards are present the default labels (ICP, Available, Assigned,
-	 * Out of Service, Enroute) are prepended; in
-	 * {@link org.sarmanagement.icsforms.model.IapPhase#PRE_OP} mode an additional
-	 * "Ordered" column is inserted after "ICP". Once any HEADER card is present no
-	 * defaults are added so as not to override operator customisation.
+	 * Out of Service) are prepended. Columns for other statuses, such as "Ordered"
+	 * or "Enroute", are never created automatically but operators may add them.
+	 * Once any HEADER card is present no defaults are added so as not to override
+	 * operator customisation.
 	 * </p>
 	 *
 	 * @param cards
 	 *            mutable card list to modify in-place.
 	 * @param phase
-	 *            current IAP phase (used to include/exclude the Ordered column).
+	 *            current IAP phase; retained for callers, as the defaults no longer vary by phase.
 	 */
 	static void ensureDefaultHeaderCards(List<TCard> cards, org.sarmanagement.icsforms.model.IapPhase phase) {
 		boolean hasHeader = cards.stream().anyMatch(c -> c.getCardType() == TCardType.HEADER);
@@ -3667,13 +3671,6 @@ public class AppController implements AutoCloseable {
 			h.setCardType(TCardType.HEADER);
 			h.setResourceIdentifier(label);
 			headers.add(h);
-			// Insert "Ordered" after "ICP" in pre-op mode.
-			if ("ICP".equals(label) && phase == org.sarmanagement.icsforms.model.IapPhase.PRE_OP) {
-				TCard ordered = new TCard(defaultHeaderId(ORDERED_HEADER_LABEL));
-				ordered.setCardType(TCardType.HEADER);
-				ordered.setResourceIdentifier(ORDERED_HEADER_LABEL);
-				headers.add(ordered);
-			}
 		}
 		cards.addAll(0, headers);
 	}
@@ -4055,7 +4052,7 @@ public class AppController implements AutoCloseable {
 				continue;
 			}
 			TCard card = cardsById.get(resource.getResourceId());
-			if (card != null) {
+			if (card != null && !ResourceLifecycle.isDemobilized(card.getStatus())) {
 				card.setStatus(status);
 			}
 		}

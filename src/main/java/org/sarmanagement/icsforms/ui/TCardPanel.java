@@ -7,6 +7,7 @@ import org.sarmanagement.icsforms.model.SarTaskAssignment;
 import org.sarmanagement.icsforms.model.SarTaskResource;
 import org.sarmanagement.icsforms.model.ResourceDirectoryEntry;
 import org.sarmanagement.icsforms.model.ResourceDirectorySource;
+import org.sarmanagement.icsforms.model.ResourceLifecycle;
 import org.sarmanagement.icsforms.model.ResourceStatus;
 import org.sarmanagement.icsforms.model.IdentityMigration;
 import org.sarmanagement.icsforms.model.TCard;
@@ -101,6 +102,7 @@ public class TCardPanel extends JPanel {
 	private final JTextField directoryNameFilterField = UiSupport.textField();
 	private final JComboBox<String> directoryPositionFilter = new JComboBox<>(new String[]{"All"});
 	private final JComboBox<String> directoryStateFilter = new JComboBox<>(new String[]{"All"});
+	private final JComboBox<String> directoryStatusFilter = new JComboBox<>(new String[]{"All"});
 	private final JComboBox<String> directoryUnitFilter = new JComboBox<>(new String[]{"All"});
 	private final JComboBox<String> directoryAssignmentFilter = new JComboBox<>(new String[]{"All"});
 	private final JButton clearDirectoryFiltersBtn = new JButton("Clear Filters");
@@ -270,12 +272,15 @@ public class TCardPanel extends JPanel {
 		JButton addCardBtn = new JButton("Add Card…");
 		JButton editBtn = new JButton("Edit Selected…");
 		JButton removeBtn = new JButton("Remove Selected");
+		JButton statusBtn = new JButton("Check In / Demobilize…");
+		statusBtn.setToolTipText("List requested, enroute, on-scene and demobilized resources and change their status");
 		JButton mergeDupBtn = new JButton("Merge Duplicates…");
 		JButton importCsvBtn = new JButton("Import from CSV…");
 
 		addCardBtn.addActionListener(e -> addCardWithTypeChoice());
 		editBtn.addActionListener(e -> editSelectedCard());
 		removeBtn.addActionListener(e -> removeSelectedCard());
+		statusBtn.addActionListener(e -> showStatusDialog());
 		mergeDupBtn.addActionListener(e -> mergeDuplicates());
 		importCsvBtn.addActionListener(e -> importFromCsv());
 		viewSelector.addActionListener(e -> switchView(selectedViewKey()));
@@ -285,6 +290,7 @@ public class TCardPanel extends JPanel {
 		buttonRow.add(addCardBtn);
 		buttonRow.add(editBtn);
 		buttonRow.add(removeBtn);
+		buttonRow.add(statusBtn);
 		buttonRow.add(mergeDupBtn);
 		buttonRow.add(importCsvBtn);
 
@@ -297,8 +303,8 @@ public class TCardPanel extends JPanel {
 		table.getSelectionModel().addListSelectionListener(e -> rowButtonState.run());
 		directoryTable.getSelectionModel().addListSelectionListener(e -> rowButtonState.run());
 		rowButtonState.run();
-		TableActions.installContextMenu(table, editBtn, removeBtn);
-		TableActions.installContextMenu(directoryTable, editBtn, removeBtn);
+		TableActions.installContextMenu(table, editBtn, removeBtn, statusBtn);
+		TableActions.installContextMenu(directoryTable, editBtn, removeBtn, statusBtn);
 
 		add(viewContainer, BorderLayout.CENTER);
 		add(buttonRow, BorderLayout.SOUTH);
@@ -350,6 +356,8 @@ public class TCardPanel extends JPanel {
 		row1.add(directoryPositionFilter);
 		row1.add(new JLabel("State:"));
 		row1.add(directoryStateFilter);
+		row2.add(new JLabel("Status:"));
+		row2.add(directoryStatusFilter);
 		row2.add(new JLabel("Unit:"));
 		row2.add(directoryUnitFilter);
 		row2.add(new JLabel("Assignment:"));
@@ -365,6 +373,7 @@ public class TCardPanel extends JPanel {
 		UiSupport.onTextChange(directoryNameFilterField, this::applyDirectoryFilters);
 		directoryPositionFilter.addActionListener(e -> applyDirectoryFilters());
 		directoryStateFilter.addActionListener(e -> applyDirectoryFilters());
+		directoryStatusFilter.addActionListener(e -> applyDirectoryFilters());
 		directoryUnitFilter.addActionListener(e -> applyDirectoryFilters());
 		directoryAssignmentFilter.addActionListener(e -> applyDirectoryFilters());
 	}
@@ -478,7 +487,7 @@ public class TCardPanel extends JPanel {
 		TCard directorySelection = VIEW_DIRECTORY.equals(currentView)
 				? (preferredDirectorySelection != null ? preferredDirectorySelection : selectedCard())
 				: null;
-		directoryTableModel.setEntries(ResourceDirectorySource.build(controller.getData(), tableModel.getCards()));
+		directoryTableModel.setEntries(ResourceDirectorySource.buildAllResources(controller.getData(), tableModel.getCards()));
 		refreshDirectoryFilterChoices();
 		updateDirectoryColumnSizing();
 		applyDirectoryFilters();
@@ -507,8 +516,41 @@ public class TCardPanel extends JPanel {
 	private void refreshDirectoryFilterChoices() {
 		refreshFilterCombo(directoryPositionFilter, directoryTableModel.distinctAssignedPositions());
 		refreshFilterCombo(directoryStateFilter, directoryTableModel.distinctStates());
+		refreshFilterCombo(directoryStatusFilter, directoryStatusChoices());
 		refreshFilterCombo(directoryUnitFilter, directoryTableModel.distinctUnits());
 		refreshFilterCombo(directoryAssignmentFilter, directoryTableModel.distinctAssignments());
+	}
+
+	/**
+	 * Lists the statuses offered by the directory status filter: every standard lifecycle status, so requested,
+	 * enroute and demobilized resources can always be selected, followed by any other status in use.
+	 *
+	 * @return status filter choices.
+	 */
+	private List<String> directoryStatusChoices() {
+		List<String> choices = new ArrayList<>(ResourceLifecycle.STANDARD_STATUSES);
+		for (ResourceDirectoryEntry entry : directoryTableModel.entries) {
+			String status = directoryStatus(entry);
+			if (choices.stream().noneMatch(status::equalsIgnoreCase)) {
+				choices.add(status);
+			}
+		}
+		return choices;
+	}
+
+	/**
+	 * Normalises a directory row's status for filtering: a blank status is an available resource and the legacy
+	 * "Ordered" is "Requested".
+	 *
+	 * @param entry directory row.
+	 * @return status used by the status filter.
+	 */
+	private static String directoryStatus(ResourceDirectoryEntry entry) {
+		String status = entry.status() == null ? "" : entry.status().trim();
+		if (status.isBlank()) {
+			return ResourceLifecycle.AVAILABLE;
+		}
+		return ResourceLifecycle.isRequested(status) ? ResourceLifecycle.REQUESTED : status;
 	}
 
 	private void refreshFilterCombo(JComboBox<String> combo, List<String> values) {
@@ -550,6 +592,7 @@ public class TCardPanel extends JPanel {
 		}
 		addExactFilter(filters, directoryStateFilter, ResourceDirectoryEntry::state);
 		addExactFilter(filters, directoryPositionFilter, ResourceDirectoryEntry::assignedPosition);
+		addExactFilter(filters, directoryStatusFilter, TCardPanel::directoryStatus);
 		addExactFilter(filters, directoryUnitFilter, ResourceDirectoryEntry::unit);
 		addExactFilter(filters, directoryAssignmentFilter, ResourceDirectoryEntry::assignment);
 		directorySorter.setRowFilter(filters.isEmpty() ? null : RowFilter.andFilter(filters));
@@ -582,6 +625,7 @@ public class TCardPanel extends JPanel {
 		directoryNameFilterField.setText("");
 		directoryPositionFilter.setSelectedIndex(0);
 		directoryStateFilter.setSelectedIndex(0);
+		directoryStatusFilter.setSelectedIndex(0);
 		directoryUnitFilter.setSelectedIndex(0);
 		directoryAssignmentFilter.setSelectedIndex(0);
 		applyDirectoryFilters();
@@ -706,6 +750,15 @@ public class TCardPanel extends JPanel {
 			String matchStatus = card.getStatus() == null ? "" : card.getStatus();
 			String matchLocation = card.getLocation() == null ? "" : card.getLocation();
 			boolean matched = false;
+			if (ResourceLifecycle.isDemobilized(matchStatus)
+					&& sectionHeaders.stream().noneMatch(h -> ResourceLifecycle.isDemobilized(h.getDisplayLabel()))) {
+				continue;
+			}
+			if (ResourceLifecycle.isRequested(matchStatus)) {
+				matchStatus = sectionHeaders.stream().anyMatch(h -> "Ordered".equalsIgnoreCase(h.getDisplayLabel()))
+						? "Ordered"
+						: "Requested";
+			}
 			for (int i = 0; i < sectionHeaders.size(); i++) {
 				String headerLabel = sectionHeaders.get(i).getDisplayLabel();
 				if (!matchStatus.isBlank() && headerLabel.equalsIgnoreCase(matchStatus)) {
@@ -714,14 +767,19 @@ public class TCardPanel extends JPanel {
 					break;
 				}
 			}
-			if (!matched) {
+			if (!matched && !ResourceLifecycle.isIncoming(matchStatus)) {
 				for (int i = 0; i < sectionHeaders.size(); i++) {
 					String headerLabel = sectionHeaders.get(i).getDisplayLabel();
 					if (!matchLocation.isBlank() && headerLabel.equalsIgnoreCase(matchLocation)) {
 						colIndex = i;
+						matched = true;
 						break;
 					}
 				}
+			}
+			// Incoming resources have no on-scene column unless the operator created one for them.
+			if (!matched && ResourceLifecycle.isIncoming(matchStatus)) {
+				continue;
 			}
 			sectionCards.get(colIndex).add(card);
 		}
@@ -1494,6 +1552,53 @@ public class TCardPanel extends JPanel {
 		}
 		refreshDerivedViewsFromTableModel(copy);
 		controller.markDirty();
+	}
+
+	/**
+	 * Returns the cards currently held by the table model.
+	 *
+	 * @return copy of the card list.
+	 */
+	List<TCard> cardsForTest() {
+		return tableModel.getCards();
+	}
+
+	/** Opens the dialog that moves resources between requested, enroute, on scene and demobilized. */
+	private void showStatusDialog() {
+		new TCardStatusDialog(tableModel::getCards, this::applyLifecycle, isSarMode()).show(this);
+	}
+
+	/**
+	 * Applies a lifecycle transition to cards, recording check-in and check-out events for the operator.
+	 *
+	 * @param selected cards to change.
+	 * @param transition lifecycle change.
+	 */
+	void applyLifecycle(List<TCard> selected, ResourceLifecycle.Transition transition) {
+		java.time.LocalDateTime now = UtcTimestamp.now().withSecond(0).withNano(0);
+		boolean changed = false;
+		for (TCard card : selected) {
+			int row = tableModel.indexOfIdentity(card.peekResourceId());
+			if (row < 0) {
+				continue;
+			}
+			TCard copy = copyCard(card);
+			boolean event = ResourceLifecycle.apply(copy, transition, now);
+			tableModel.replaceCard(row, copy);
+			if (event && transition == ResourceLifecycle.Transition.CHECK_IN) {
+				controller.recordTCardCheckIn(copy, UtcTimestamp.nowInstant());
+			} else if (event) {
+				controller.recordTCardCheckOut(copy, UtcTimestamp.nowInstant());
+			}
+			if (selectedRackCard == card) {
+				selectedRackCard = copy;
+			}
+			changed = true;
+		}
+		if (changed) {
+			refreshDerivedViewsFromTableModel();
+			controller.markDirty();
+		}
 	}
 
 	/** Confirms removal of the selected resource without blocking other document roots. */
@@ -2888,7 +2993,7 @@ public class TCardPanel extends JPanel {
 		private static final String[] COLUMNS = {"Name", "Contact", "Assigned Position", "Unit", "State", "Assignment",
 				"Status"};
 
-		private final List<ResourceDirectoryEntry> entries = new ArrayList<>();
+		final List<ResourceDirectoryEntry> entries = new ArrayList<>();
 
 		void setEntries(List<ResourceDirectoryEntry> newEntries) {
 			entries.clear();

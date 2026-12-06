@@ -49,6 +49,29 @@ public final class ResourceDirectorySource {
 	 * @return canonical directory rows
 	 */
 	public static List<ResourceDirectoryEntry> build(AppData data, List<TCard> cards) {
+		return build(data, cards, false);
+	}
+
+	/**
+	 * Builds directory rows for every resource card, whatever its type or status, for the T-card Directory View.
+	 *
+	 * <p>
+	 * Unlike {@link #build(AppData, List)}, which lists named personnel for the communications list, this includes
+	 * requested, enroute, demobilized and non-personnel resources. A resource without a person name is listed under
+	 * its resource identifier or card label.
+	 * </p>
+	 *
+	 * @param data
+	 *            incident document
+	 * @param cards
+	 *            T-cards to project into directory rows
+	 * @return one directory row per resource card
+	 */
+	public static List<ResourceDirectoryEntry> buildAllResources(AppData data, List<TCard> cards) {
+		return build(data, cards, true);
+	}
+
+	private static List<ResourceDirectoryEntry> build(AppData data, List<TCard> cards, boolean allResources) {
 		AppData safeData = data == null ? new AppData() : data;
 		Map<String, SarTaskAssignment> tasksById = new LinkedHashMap<>();
 		for (SarTaskAssignment task : safeData.getSarTaskAssignments()) {
@@ -62,10 +85,14 @@ public final class ResourceDirectorySource {
 			return rows;
 		}
 		for (TCard card : cards) {
-			if (card == null || card.getCardType() != TCardType.PERSONNEL) {
+			if (card == null || card.getCardType() == TCardType.HEADER
+					|| (!allResources && card.getCardType() != TCardType.PERSONNEL)) {
 				continue;
 			}
 			String name = safe(card.getPersonName());
+			if (allResources && name.isBlank()) {
+				name = coalesce(card.getResourceIdentifier(), card.getDisplayLabel());
+			}
 			if (name.isBlank()) {
 				continue;
 			}

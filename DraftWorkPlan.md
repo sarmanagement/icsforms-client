@@ -731,6 +731,7 @@ behavior. Delivered steps are recorded in
 | R1 | Delivered | `onTextChange` rolled out to the hand-written `DocumentListener` classes; see `docs/completed-work.md`. |
 | R2 | Delivered | Shared builders, `buttonBar` and a naming `section` helper are in `UiSupport`; see `docs/completed-work.md`. The `readOnlyArea`/per-panel `textArea` variants and multi-line or compound-border sites were left as they are. |
 | R3 | Delivered | `UiSupport` is now a non-deprecated facade over `FormSupport`, `A11ySupport`, `ModelSync`, `DateTimeUi` and `DialogSupport`; the stateful registry moved to `IncidentWindowRegistry`. See `docs/completed-work.md`. |
+| T1 | Delivered | T-card resource lifecycle: requested/enroute/on-scene/demobilized dialog, all-resource Directory view and Status filter, four default rack headers (ICP, Available, Assigned, Out of Service); demobilized status survives SAR task sync. See `docs/completed-work.md`. |
 | R4 | Planned | Contrast, font-scaling and theme review (high-contrast and dark options) and a consistent `JOptionPane` title/parent policy. |
 
 Exit criteria for each step: existing panel tests pass unchanged, new helpers
