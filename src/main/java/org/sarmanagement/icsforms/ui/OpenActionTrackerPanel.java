@@ -105,6 +105,8 @@ public class OpenActionTrackerPanel extends JPanel {
 		buttons.add(add);
 		buttons.add(edit);
 		buttons.add(remove);
+		TableActions.enableOnSelection(table, edit, remove);
+		TableActions.installContextMenu(table, edit, remove);
 		add(buttons, BorderLayout.SOUTH);
 		refreshFromModel();
 	}
