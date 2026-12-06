@@ -386,23 +386,18 @@ public class IncidentCommandRolePanel extends JPanel {
 		editObjective.setMargin(actionButtonInsets);
 		linkedWork.setMargin(actionButtonInsets);
 		addObjective.setMargin(actionButtonInsets);
-		editObjective.setEnabled(false);
-		linkedWork.setEnabled(false);
-		stage.add(addObjective);
-		stage.add(editObjective);
-		stage.add(linkedWork);
-		objectives.getSelectionModel().addListSelectionListener(event -> {
-			if (!event.getValueIsAdjusting()) {
-				boolean selected = objectives.getSelectedRow() >= 0;
-				editObjective.setEnabled(selected);
-				linkedWork.setEnabled(selected);
-			}
-		});
+		JPanel objectiveActions = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEADING));
+		objectiveActions.add(addObjective);
+		objectiveActions.add(editObjective);
+		objectiveActions.add(linkedWork);
+		TableActions.enableOnSelection(objectives, editObjective, linkedWork);
+		TableActions.installContextMenu(objectives, editObjective, linkedWork);
 		planning.add(stage, BorderLayout.NORTH);
 		JButton editContext = new JButton("Edit command emphasis and situational awareness");
 		editContext.addActionListener(event -> editIcs202Context());
 		JPanel objectiveTablePanel = new JPanel(new BorderLayout(0, 4));
 		objectiveTablePanel.add(new JScrollPane(objectives), BorderLayout.CENTER);
+		objectiveTablePanel.add(objectiveActions, BorderLayout.SOUTH);
 		planProgress.getAccessibleContext().setAccessibleName("Recorded IAP progress summary");
 		planProgress.setBorder(javax.swing.BorderFactory.createEmptyBorder(2, 4, 2, 4));
 		for (String area : List.of("Objectives", "Assignment coverage", "Communications", "Safety", "Human medical",

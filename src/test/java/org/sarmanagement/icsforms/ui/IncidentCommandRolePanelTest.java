@@ -127,13 +127,19 @@ class IncidentCommandRolePanelTest {
 			JButton editObjective = button(panel, "Edit objective");
 			JButton linkedWork = button(panel, "Linked work");
 			JPanel stageRow = (JPanel) stage.getParent();
-			assertEquals(5, stageRow.getComponents().length);
+			assertEquals(2, stageRow.getComponents().length);
 			assertTrue(java.util.Arrays.stream(stageRow.getComponents())
 					.filter(JLabel.class::isInstance).map(JLabel.class::cast)
 					.anyMatch(label -> "Planning stage".equals(label.getText())));
-			assertSame(stageRow, addObjective.getParent());
-			assertSame(stageRow, editObjective.getParent());
-			assertSame(stageRow, linkedWork.getParent());
+			JPanel objectiveActions = (JPanel) addObjective.getParent();
+			assertSame(objectiveActions, editObjective.getParent());
+			assertSame(objectiveActions, linkedWork.getParent());
+			JPanel objectiveTablePanel = (JPanel) objectiveActions.getParent();
+			assertSame(objectiveActions,
+					((BorderLayout) objectiveTablePanel.getLayout()).getLayoutComponent(BorderLayout.SOUTH));
+			assertTrue(java.util.Arrays.stream(((JTable) field(panel, "objectives")).getComponentPopupMenu()
+					.getComponents()).filter(JMenuItem.class::isInstance).map(JMenuItem.class::cast)
+					.anyMatch(item -> "Linked work".equals(item.getText())));
 			JPanel planning = (JPanel) stageRow.getParent();
 			assertSame(stageRow, ((BorderLayout) planning.getLayout()).getLayoutComponent(BorderLayout.NORTH));
 			assertFalse(addObjective.getText().endsWith("…"));
