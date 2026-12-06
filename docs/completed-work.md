@@ -1087,3 +1087,17 @@ Human platform verification remains unrun.
   bar appears and the regional veterinary directory table keeps a usable height
   (about eight rows) so loading, selecting and adding vets from the directory
   remains possible. When there is enough space, no scroll bar is shown.
+
+### Vertical scrolling on short windows
+
+- Added `UiSupport.verticalScroll`, a scroll wrapper whose content fills the
+  viewport when it fits and scrolls vertically (never horizontally) when the
+  window is shorter than the content. It also gives tables still on Swing's
+  default 400-pixel viewport a six-row height.
+- Applied to ICS 204, ICS 205, the human ICS 206 editor, the ICS 215A, Reported
+  SAR Hazards and ICS 208 pages, and the canine plan page. The ICS 208 form
+  area now has a bounded height and the canine hospitals details use a
+  `GridBagLayout`, so no page needs scrolling at the default 1120x820 size.
+- `ScrollAvailabilityAuditTest` walks every workspace and nested tab at a short
+  size (no collapsed tables or text areas, no squeezed controls) and at the
+  default size (no scroll bars on the wrapped pages).

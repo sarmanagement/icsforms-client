@@ -96,7 +96,7 @@ public class Ics206Panel extends JPanel {
 		header.add(bringForward);
 		header.add(new PlanReviewStrip(controller, PlanReviewArea.HUMAN_MEDICAL, this::commitBeforeReview));
 		add(header, BorderLayout.NORTH);
-		add(buildEditor(), BorderLayout.CENTER);
+		add(UiSupport.verticalScroll(buildEditor()), BorderLayout.CENTER);
 		add(validation, BorderLayout.SOUTH);
 		configureListeners();
 		refreshFromModel();

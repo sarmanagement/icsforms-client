@@ -6,6 +6,7 @@ package org.sarmanagement.icsforms.ui;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Container;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
@@ -276,12 +277,32 @@ final class FormSupport {
 	 * @return scroll pane showing the content at the viewport width.
 	 */
 	static JScrollPane verticalScroll(JComponent content) {
+		compactDefaultTables(content);
 		JPanel view = new ViewportTrackingPanel(new BorderLayout());
 		view.add(content, BorderLayout.CENTER);
 		JScrollPane scroll = new JScrollPane(view);
 		scroll.setBorder(BorderFactory.createEmptyBorder());
 		scroll.getVerticalScrollBar().setUnitIncrement(16);
 		return scroll;
+	}
+
+	/**
+	 * Gives tables that still have Swing's 450x400 default viewport a compact height, so several tables stacked in a
+	 * scrolled page do not demand a full 400 pixels each.
+	 *
+	 * @param root container to search.
+	 */
+	private static void compactDefaultTables(Component root) {
+		if (root instanceof javax.swing.JTable table
+				&& table.getPreferredScrollableViewportSize().equals(new java.awt.Dimension(450, 400))) {
+			table.setPreferredScrollableViewportSize(
+					new java.awt.Dimension(450, Math.max(table.getRowHeight(), 16) * 6));
+		}
+		if (root instanceof Container container) {
+			for (Component child : container.getComponents()) {
+				compactDefaultTables(child);
+			}
+		}
 	}
 
 	/** Scroll view that follows the viewport width, and its height whenever the content fits. */

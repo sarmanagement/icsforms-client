@@ -116,12 +116,14 @@ public final class Ics205Panel extends JPanel {
 		heading.add(new PlanReviewStrip(controller,
 				org.sarmanagement.icsforms.model.PlanReviewArea.COMMUNICATIONS, this::commitBeforeReview),
 				BorderLayout.SOUTH);
-		add(heading, BorderLayout.NORTH);
-		add(new JScrollPane(table), BorderLayout.CENTER);
+		JPanel content = new JPanel(new BorderLayout(6, 6));
+		content.add(heading, BorderLayout.NORTH);
+		content.add(new JScrollPane(table), BorderLayout.CENTER);
 		JPanel footer = new JPanel(new BorderLayout(4, 4));
 		footer.add(buildPreparationEditor(), BorderLayout.CENTER);
 		footer.add(validation, BorderLayout.SOUTH);
-		add(footer, BorderLayout.SOUTH);
+		content.add(footer, BorderLayout.SOUTH);
+		add(UiSupport.verticalScroll(content), BorderLayout.CENTER);
 		refreshFromModel();
 		for (javax.swing.text.JTextComponent field : new javax.swing.text.JTextComponent[]{
 				instructions, preparedBy}) {

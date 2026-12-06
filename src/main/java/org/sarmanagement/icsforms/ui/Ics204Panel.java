@@ -198,8 +198,10 @@ public class Ics204Panel extends JPanel {
 		JScrollPane formScrollPane = new JScrollPane(form);
 		formScrollPane.setBorder(BorderFactory.createEmptyBorder());
 		formScrollPane.setPreferredSize(new Dimension(0, 260));
-		add(formScrollPane, BorderLayout.NORTH);
-		add(tablesPanel, BorderLayout.CENTER);
+		JPanel content = new JPanel(new BorderLayout(8, 8));
+		content.add(formScrollPane, BorderLayout.NORTH);
+		content.add(tablesPanel, BorderLayout.CENTER);
+		add(UiSupport.verticalScroll(content), BorderLayout.CENTER);
 	}
 
 	/**

@@ -124,7 +124,7 @@ public class CanineMedicalPanel extends JPanel {
 	private final javax.swing.DefaultListModel<PersonChoice> linkedPersonnel = new javax.swing.DefaultListModel<>();
 	private final JList<PersonChoice> veterinaryPersonnel = new JList<>(linkedPersonnel);
 	private transient List<PersonChoice> personnelCards = List.of();
-	private final JTextArea capabilityNotes = new JTextArea(3, 50);
+	private final JTextArea capabilityNotes = new JTextArea(2, 50);
 	private final JTextArea procedures = new JTextArea(2, 70);
 	private final JCheckBox aviationUsed = new JCheckBox("Aviation assets are used; coordinate with Air Operations");
 	private final JTextField preparedBy = new JTextField();
@@ -253,7 +253,7 @@ public class CanineMedicalPanel extends JPanel {
 				}),
 				BorderLayout.SOUTH);
 		add(heading, BorderLayout.NORTH);
-		workspace.addTab("Canine ICS 206CANINE plan", buildPlanFields());
+		workspace.addTab("Canine ICS 206CANINE plan", UiSupport.verticalScroll(buildPlanFields()));
 		workspace.addTab("Veterinary facilities and routes", buildDirectoryArea());
 		add(workspace, BorderLayout.CENTER);
 		progress.setIndeterminate(true);
@@ -680,12 +680,8 @@ public class CanineMedicalPanel extends JPanel {
 	 */
 	private JPanel buildVeterinaryHospitalArea() {
 		JPanel hospitals = new JPanel(new BorderLayout(4, 4));
-		JPanel details = new JPanel(new GridLayout(0, 2, 6, 4));
-		details.add(UiSupport.label("Onsite veterinarian", onsiteVet));
-		details.add(onsiteVet);
-		details.add(UiSupport.label("Linked veterinary personnel (recorded status/location only)",
-				veterinaryPersonnel));
-		veterinaryPersonnel.setVisibleRowCount(4);
+		JPanel details = UiSupport.formPanel();
+		veterinaryPersonnel.setVisibleRowCount(3);
 		veterinaryPersonnel.getAccessibleContext().setAccessibleName("Linked veterinary personnel T-cards");
 		JPanel linkedPanel = new JPanel(new BorderLayout(4, 4));
 		linkedPanel.add(new JScrollPane(veterinaryPersonnel), BorderLayout.CENTER);
@@ -697,13 +693,15 @@ public class CanineMedicalPanel extends JPanel {
 		personnelButtons.add(addPersonnel);
 		personnelButtons.add(removePersonnel);
 		linkedPanel.add(personnelButtons, BorderLayout.SOUTH);
-		details.add(linkedPanel);
-		details.add(UiSupport.label("Veterinary capabilities / notes", capabilityNotes));
-		details.add(new JScrollPane(capabilityNotes));
+		UiSupport.addRow(details, 0, "Onsite veterinarian", onsiteVet);
+		UiSupport.addRow(details, 1, "Linked veterinary personnel (recorded status/location only)", linkedPanel);
+		UiSupport.addRow(details, 2, "Veterinary capabilities / notes", new JScrollPane(capabilityNotes));
 		hospitals.add(details, BorderLayout.NORTH);
 		JPanel snapshots = new JPanel(new BorderLayout(4, 4));
 		snapshots.setBorder(BorderFactory.createTitledBorder(
 				"Accepted veterinary hospital snapshots (directory records remain intact)"));
+		selectionTable.setPreferredScrollableViewportSize(
+				new java.awt.Dimension(600, Math.max(selectionTable.getRowHeight(), 16) * 4));
 		snapshots.add(new JScrollPane(selectionTable), BorderLayout.CENTER);
 		JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEFT));
 		JButton excludeSelected = new JButton("Exclude selected");

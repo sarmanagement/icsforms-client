@@ -64,8 +64,11 @@ public class SafetyPanel extends JPanel {
 	private final JTextField operationsChiefField = new JTextField();
 	private final JTextField analysisPreparedField = new JTextField();
 	private final JLabel hazardReportCoverage = new JLabel("No SAR-reported hazards to account for.");
-	private final JPanel reportedHazardsPanel;
 	private final JPanel messagePanel;
+	/** Scrolling tab page that hosts the reported-hazards panel. */
+	private final JScrollPane reportedHazardsPage;
+	/** Scrolling tab page that hosts the ICS 208 message panel. */
+	private final JScrollPane messagePage;
 	private final DefaultTableModel analysisTableModel = new DefaultTableModel(
 			new String[] {"Incident Area", "Hazards / Risks", "Mitigations"}, 0) {
 		@Override
@@ -123,11 +126,13 @@ public class SafetyPanel extends JPanel {
 		super(new BorderLayout());
 		this.controller = controller;
 		editorCommitGuard = controller.createEditorCommitGuard();
-		sections.addTab("ICS 215A Analysis", buildAnalysisPanel());
-		reportedHazardsPanel = buildReportsPanel();
+		sections.addTab("ICS 215A Analysis", UiSupport.verticalScroll(buildAnalysisPanel()));
+		JPanel reportedHazardsPanel = buildReportsPanel();
 		messagePanel = buildMessagePanel();
-		sections.addTab("Reported SAR Hazards", reportedHazardsPanel);
-		sections.addTab("ICS 208 Message / Plan", messagePanel);
+		reportedHazardsPage = UiSupport.verticalScroll(reportedHazardsPanel);
+		messagePage = UiSupport.verticalScroll(messagePanel);
+		sections.addTab("Reported SAR Hazards", reportedHazardsPage);
+		sections.addTab("ICS 208 Message / Plan", messagePage);
 		configureReportedHazardsTab(controller.getIncidentMode() == IncidentMode.SAR);
 		JPanel heading = new JPanel(new BorderLayout());
 		heading.add(new PlanReviewStrip(controller, org.sarmanagement.icsforms.model.PlanReviewArea.SAFETY,
@@ -236,9 +241,9 @@ public class SafetyPanel extends JPanel {
 	 */
 	private void configureReportedHazardsTab(boolean visible) {
 		Component selected = sections.getSelectedComponent();
-		int index = sections.indexOfComponent(reportedHazardsPanel);
+		int index = sections.indexOfComponent(reportedHazardsPage);
 		if (visible && index < 0) {
-			sections.insertTab("Reported SAR Hazards", null, reportedHazardsPanel, null, 1);
+			sections.insertTab("Reported SAR Hazards", null, reportedHazardsPage, null, 1);
 		} else if (!visible && index >= 0) {
 			sections.removeTabAt(index);
 		}
@@ -464,7 +469,9 @@ public class SafetyPanel extends JPanel {
 		button(blockActions, "Export ICS 208 PDF", () -> exportRequest.accept("ICS 208"));
 		installDoubleClickEditor(messageTable, this::editMessageBlock);
 		blocks.add(blockActions, BorderLayout.SOUTH);
-		JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, new JScrollPane(controls), blocks);
+		JScrollPane controlsScroll = new JScrollPane(controls);
+		controlsScroll.setPreferredSize(new java.awt.Dimension(600, 240));
+		JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, controlsScroll, blocks);
 		split.setResizeWeight(0.5);
 		panel.add(split, BorderLayout.CENTER);
 		panel.add(buildSiteSectionsPanel(), BorderLayout.SOUTH);
@@ -542,7 +549,7 @@ public class SafetyPanel extends JPanel {
 	private void buildSiteSections(Map<String, String> savedSections) {
 		for (int index = 0; index < sections.getTabCount(); index++) {
 			if ("ICS 208 Message / Plan".equals(sections.getTitleAt(index))) {
-				JPanel page = (JPanel) sections.getComponentAt(index);
+				JPanel page = messagePanel;
 				JPanel south = (JPanel) ((BorderLayout) page.getLayout()).getLayoutComponent(BorderLayout.SOUTH);
 				JScrollPane scroll = (JScrollPane) ((BorderLayout) south.getLayout()).getLayoutComponent(BorderLayout.CENTER);
 				JPanel body = (JPanel) scroll.getViewport().getView();
