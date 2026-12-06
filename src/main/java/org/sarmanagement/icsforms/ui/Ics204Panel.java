@@ -189,6 +189,8 @@ public class Ics204Panel extends JPanel {
 		commButtons.add(addStaffBtn);
 		commButtons.add(planChannelBtn);
 		commButtons.add(removeCommBtn);
+		TableActions.enableOnSelection(communicationsTable, removeCommBtn);
+		TableActions.installContextMenu(communicationsTable, removeCommBtn);
 		communicationsPanel.add(commButtons, BorderLayout.SOUTH);
 
 		JPanel tablesPanel = new JPanel(new GridLayout(2, 1, 8, 8));
@@ -504,15 +506,8 @@ public class Ics204Panel extends JPanel {
 		JButton edit = new JButton("Edit…");
 		JButton remove = new JButton("Remove");
 		JButton editSarTask = new JButton("Edit linked SAR task…");
-		edit.setEnabled(false);
-		remove.setEnabled(false);
-		editSarTask.setEnabled(false);
-		resourceTable.getSelectionModel().addListSelectionListener(e -> {
-			boolean selected = resourceTable.getSelectedRow() >= 0;
-			edit.setEnabled(selected);
-			remove.setEnabled(selected);
-			editSarTask.setEnabled(selected && onEditSarTaskRequest != null);
-		});
+		TableActions.enableOnSelection(resourceTable, edit, remove);
+		TableActions.enableWhen(resourceTable, editSarTask, row -> onEditSarTaskRequest != null);
 		add.addActionListener(event -> openNewAssignmentEditor());
 		edit.addActionListener(event -> openSelectedResourceEditor());
 		remove.addActionListener(event -> removeSelectedResourceRow());
