@@ -173,7 +173,7 @@ public class Ics201Panel extends JPanel {
 		actionsPanel.setOpaque(false);
 		UiSupport.section(actionsPanel, "8. Current and Planned Actions");
 		actionsPanel.add(new JScrollPane(actionTable), BorderLayout.CENTER);
-		actionsPanel.add(buttonsPanel(() -> {
+		actionsPanel.add(buttonsPanel(actionTable, () -> {
 			actionTableModel.addRow();
 			controller.markDirty();
 		}, () -> {
@@ -218,7 +218,7 @@ public class Ics201Panel extends JPanel {
 		resourcesPanel.setOpaque(false);
 		UiSupport.section(resourcesPanel, "10. Resource Summary");
 		resourcesPanel.add(new JScrollPane(resourceSummaryTable), BorderLayout.CENTER);
-		resourcesPanel.add(buttonsPanel(() -> {
+		resourcesPanel.add(buttonsPanel(resourceSummaryTable, () -> {
 			resourceSummaryTableModel.addRow();
 			controller.markDirty();
 		}, () -> {
@@ -251,7 +251,16 @@ public class Ics201Panel extends JPanel {
 		return panel;
 	}
 
-	private JPanel buttonsPanel(Runnable addAction, Runnable removeAction) {
+	/**
+	 * Builds the add/remove buttons placed below a table; Remove follows the selection and is mirrored in the
+	 * table's context menu.
+	 *
+	 * @param table table the buttons belong to.
+	 * @param addAction action that adds a row.
+	 * @param removeAction action that removes the selected row.
+	 * @return the button panel.
+	 */
+	private JPanel buttonsPanel(JTable table, Runnable addAction, Runnable removeAction) {
 		JPanel panel = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
 		JButton addButton = new JButton("Add Row");
 		JButton removeButton = new JButton("Remove");
@@ -259,6 +268,8 @@ public class Ics201Panel extends JPanel {
 		removeButton.addActionListener(event -> removeAction.run());
 		panel.add(addButton);
 		panel.add(removeButton);
+		TableActions.enableOnSelection(table, removeButton);
+		TableActions.installContextMenu(table, removeButton);
 		return panel;
 	}
 
