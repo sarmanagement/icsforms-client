@@ -1101,3 +1101,17 @@ Human platform verification remains unrun.
 - `ScrollAvailabilityAuditTest` walks every workspace and nested tab at a short
   size (no collapsed tables or text areas, no squeezed controls) and at the
   default size (no scroll bars on the wrapped pages).
+
+### Table button conventions
+
+- New `TableActions` helper. Across the tables in the workspace tabs and dialogs:
+  buttons for a table sit below it; buttons that act on a row are enabled only
+  while a row is selected (Move up/down also respect the first/last row in model
+  order, so they stay correct when the table is sorted); and every row action
+  is also in the table's context menu, which selects the row under a right click.
+- Applied per panel: ICS 201, 202, 204, 205, 206, 215, 215A/208 (Safety), Shared
+  locations, canine plan and directory tables, SAR tasks, open actions, ICS 214,
+  T-cards, org chart, Incident Command objectives, incident manager and host
+  sharing.
+- ICS 202: the objectives table is one row taller by default and its label is
+  now "Objectives".
