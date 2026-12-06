@@ -265,21 +265,10 @@ public class SarTaskPanel extends JPanel {
 		JButton open204Btn = new JButton("Edit ICS 204 Assignment…");
 		JButton removeBtn = new JButton("Remove Task");
 
-		editBtn.setEnabled(false);
-		debriefBtn.setEnabled(false);
-		open214Btn.setEnabled(false);
-		open204Btn.setEnabled(false);
-		removeBtn.setEnabled(false);
-
-		table.getSelectionModel().addListSelectionListener(event -> {
-			SarTaskAssignment selectedTask = selectedTaskFromTable();
-			boolean selected = selectedTask != null;
-			editBtn.setEnabled(selected);
-			debriefBtn.setEnabled(selected && isReadyForDebrief(selectedTask));
-			open214Btn.setEnabled(selected && on214Request != null);
-			open204Btn.setEnabled(selected && onEditIcs204AssignmentRequest != null);
-			removeBtn.setEnabled(selected);
-		});
+		TableActions.enableOnSelection(table, editBtn, removeBtn);
+		TableActions.enableWhen(table, debriefBtn, row -> isReadyForDebrief(selectedTaskFromTable()));
+		TableActions.enableWhen(table, open214Btn, row -> on214Request != null);
+		TableActions.enableWhen(table, open204Btn, row -> onEditIcs204AssignmentRequest != null);
 
 		addBtn.addActionListener(e -> addNewTask());
 		editBtn.addActionListener(e -> openSelectedRowEditor(EditorMode.ASSIGNMENT));
@@ -297,6 +286,8 @@ public class SarTaskPanel extends JPanel {
 		row.add(open214Btn);
 		row.add(open204Btn);
 		row.add(removeBtn);
+		// The popup already offers the ICS 214 action as "Open ICS 214 for Task…".
+		TableActions.installContextMenu(table, editBtn, debriefBtn, open204Btn, removeBtn);
 		return row;
 	}
 
@@ -1473,9 +1464,7 @@ public class SarTaskPanel extends JPanel {
 			}
 		});
 		JButton removeButton = new JButton("Remove");
-		removeButton.setEnabled(false);
-		table.getSelectionModel()
-				.addListSelectionListener(event -> removeButton.setEnabled(table.getSelectedRow() >= 0));
+		TableActions.enableOnSelection(table, removeButton);
 		removeButton.addActionListener(event -> {
 			if (table.isEditing() && table.getCellEditor() != null) {
 				table.getCellEditor().stopCellEditing();
@@ -1494,6 +1483,8 @@ public class SarTaskPanel extends JPanel {
 				model.removeRow(selected);
 			}
 		});
+
+		TableActions.installContextMenu(table, removeButton);
 
 		JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
 		buttons.setOpaque(false);
