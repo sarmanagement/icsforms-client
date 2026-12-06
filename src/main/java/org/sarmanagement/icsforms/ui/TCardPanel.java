@@ -110,6 +110,9 @@ public class TCardPanel extends JPanel {
 	 * Currently selected card in rack view; {@code null} when nothing is selected.
 	 */
 	private TCard selectedRackCard = null;
+	/** Re-evaluates whether the Edit and Remove buttons have a selected card in the current view. */
+	private Runnable rowButtonState = () -> {
+	};
 	/**
 	 * Assignment ID → team number, used to label task groups in table and rack
 	 * views.
@@ -286,6 +289,16 @@ public class TCardPanel extends JPanel {
 		buttonRow.add(importCsvBtn);
 
 		installTablePopupMenu();
+		rowButtonState = () -> {
+			boolean selected = selectedCard() != null;
+			editBtn.setEnabled(selected);
+			removeBtn.setEnabled(selected);
+		};
+		table.getSelectionModel().addListSelectionListener(e -> rowButtonState.run());
+		directoryTable.getSelectionModel().addListSelectionListener(e -> rowButtonState.run());
+		rowButtonState.run();
+		TableActions.installContextMenu(table, editBtn, removeBtn);
+		TableActions.installContextMenu(directoryTable, editBtn, removeBtn);
 
 		add(viewContainer, BorderLayout.CENTER);
 		add(buttonRow, BorderLayout.SOUTH);
@@ -443,6 +456,7 @@ public class TCardPanel extends JPanel {
 			rebuildRackView();
 		}
 		viewLayout.show(viewContainer, currentView);
+		rowButtonState.run();
 	}
 
 	private String selectedViewKey() {
@@ -472,6 +486,7 @@ public class TCardPanel extends JPanel {
 		if (VIEW_RACK.equals(currentView)) {
 			rebuildRackView();
 		}
+		rowButtonState.run();
 	}
 
 	private void restoreDirectorySelection(TCard selectedCard) {
@@ -1366,6 +1381,7 @@ public class TCardPanel extends JPanel {
 			}
 		}
 		selectedRackCard = card;
+		rowButtonState.run();
 		JPanel p = rackCardWidgets.get(card);
 		if (p != null) {
 			p.putClientProperty("indented", indented);
@@ -2049,9 +2065,11 @@ public class TCardPanel extends JPanel {
 
 		// --- Assemble dialog content ---
 		JPanel content = new JPanel(new BorderLayout(4, 4));
-		content.add(selPanel, BorderLayout.NORTH);
+		JPanel importControls = new JPanel(new BorderLayout(4, 4));
+		importControls.add(selPanel, BorderLayout.NORTH);
+		importControls.add(statusPanel, BorderLayout.CENTER);
 		content.add(scroll, BorderLayout.CENTER);
-		content.add(statusPanel, BorderLayout.SOUTH);
+		content.add(importControls, BorderLayout.SOUTH);
 
 		int choice = ActivityEntryDialog.showDocumentConfirm(this, content, "Select resources to import",
 				JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
@@ -2596,6 +2614,8 @@ public class TCardPanel extends JPanel {
 
 		tabs.setPreferredSize(new Dimension(500, 230));
 
+		TableActions.enableOnSelection(sarTable, addAsResBtn, setAsLeaderBtn);
+		TableActions.installContextMenu(sarTable, addAsResBtn, setAsLeaderBtn);
 		if (tasks.isEmpty()) {
 			sarTable.setEnabled(false);
 			addAsResBtn.setEnabled(false);
