@@ -91,6 +91,8 @@ public class Ics215Panel extends JPanel {
 	private final JMenuItem popupMoveHeadingRight = new JMenuItem("Move heading right");
 	private final JMenuItem popupReviewTCards = new JMenuItem("Review T-cards…");
 	private final JMenuItem popupRemoveAssignment = new JMenuItem("Remove assignment");
+	private final JMenuItem popupReviewAcceptedHave = new JMenuItem("Review accepted Have…");
+	private final JMenuItem popupCreateIcs204 = new JMenuItem("Create ICS 204 draft…");
 	private final JMenuItem popupRemoveHeading = new JMenuItem("Remove resource heading");
 	private final JTextArea detail = new JTextArea();
 	private String selectedRowId = "";
@@ -284,6 +286,8 @@ public class Ics215Panel extends JPanel {
 		popup.addSeparator();
 		addPopupItem(popupEditCounts, this::editCounts, popup);
 		addPopupItem(popupReviewTCards, this::reviewTCards, popup);
+		addPopupItem(popupReviewAcceptedHave, this::reviewAcceptedHave, popup);
+		addPopupItem(popupCreateIcs204, this::createIcs204Draft, popup);
 		addPopupItem(popupEditHeading, this::editHeading, popup);
 		addPopupItem(popupMoveHeadingLeft, () -> moveHeading(-1), popup);
 		addPopupItem(popupMoveHeadingRight, () -> moveHeading(1), popup);
@@ -433,6 +437,8 @@ public class Ics215Panel extends JPanel {
 		popupMoveHeadingLeft.setEnabled(hasHeading && headingIndex > 0);
 		popupMoveHeadingRight.setEnabled(hasHeading && headingIndex < form.getResourceHeadings().size() - 1);
 		popupReviewTCards.setEnabled(hasHeading);
+		popupReviewAcceptedHave.setEnabled(hasCell);
+		popupCreateIcs204.setEnabled(hasRow);
 		popupRemoveAssignment.setEnabled(hasRow);
 		popupRemoveHeading.setEnabled(hasHeading);
 	}
