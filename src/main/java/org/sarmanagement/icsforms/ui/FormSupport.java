@@ -269,6 +269,66 @@ final class FormSupport {
 	}
 
 	/**
+	 * Wraps a stack of regions in a scroll pane that scrolls vertically only when the viewport is shorter than the
+	 * content, and otherwise lets the content fill the viewport, so a table inside never collapses to nothing.
+	 *
+	 * @param content content whose preferred height must stay reachable.
+	 * @return scroll pane showing the content at the viewport width.
+	 */
+	static JScrollPane verticalScroll(JComponent content) {
+		JPanel view = new ViewportTrackingPanel(new BorderLayout());
+		view.add(content, BorderLayout.CENTER);
+		JScrollPane scroll = new JScrollPane(view);
+		scroll.setBorder(BorderFactory.createEmptyBorder());
+		scroll.getVerticalScrollBar().setUnitIncrement(16);
+		return scroll;
+	}
+
+	/** Scroll view that follows the viewport width, and its height whenever the content fits. */
+	private static final class ViewportTrackingPanel extends JPanel implements javax.swing.Scrollable {
+		private static final long serialVersionUID = 1L;
+
+		/**
+		 * Creates the view.
+		 *
+		 * @param layout layout manager for the single content region.
+		 */
+		ViewportTrackingPanel(java.awt.LayoutManager layout) {
+			super(layout);
+		}
+
+		/** {@inheritDoc} */
+		@Override
+		public java.awt.Dimension getPreferredScrollableViewportSize() {
+			return getPreferredSize();
+		}
+
+		/** {@inheritDoc} */
+		@Override
+		public int getScrollableUnitIncrement(java.awt.Rectangle visible, int orientation, int direction) {
+			return 16;
+		}
+
+		/** {@inheritDoc} */
+		@Override
+		public int getScrollableBlockIncrement(java.awt.Rectangle visible, int orientation, int direction) {
+			return Math.max(16, visible.height - 16);
+		}
+
+		/** {@inheritDoc} */
+		@Override
+		public boolean getScrollableTracksViewportWidth() {
+			return true;
+		}
+
+		/** {@inheritDoc} */
+		@Override
+		public boolean getScrollableTracksViewportHeight() {
+			return getParent() instanceof JViewport viewport && viewport.getHeight() >= getPreferredSize().height;
+		}
+	}
+
+	/**
 	 * Builds a single row of buttons or other controls with standard flow spacing.
 	 *
 	 * @param alignment

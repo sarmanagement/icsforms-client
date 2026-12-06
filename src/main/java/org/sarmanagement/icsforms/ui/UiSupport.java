@@ -449,6 +449,16 @@ final class UiSupport {
 	}
 
 	/**
+	 * Wraps content in a scroll pane that scrolls vertically only when the viewport is too short for it.
+	 *
+	 * @param content content whose preferred height must stay reachable.
+	 * @return scroll pane showing the content at the viewport width.
+	 */
+	static javax.swing.JScrollPane verticalScroll(javax.swing.JComponent content) {
+		return FormSupport.verticalScroll(content);
+	}
+
+	/**
 	 * Returns text, or blank for null.
 	 *
 	 * @param value

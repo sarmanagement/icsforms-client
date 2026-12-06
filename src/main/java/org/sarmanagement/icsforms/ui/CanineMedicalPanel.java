@@ -537,10 +537,12 @@ public class CanineMedicalPanel extends JPanel {
 	/**
 	 * Builds the directory and accepted-plan tables without truncating source data.
 	 *
-	 * @return table area.
+	 * @return table area, scrolled vertically when the tab is too short for the base-location controls and table.
 	 */
-	private JPanel buildDirectoryArea() {
+	private JScrollPane buildDirectoryArea() {
 		configureTables();
+		directoryTable.setPreferredScrollableViewportSize(new java.awt.Dimension(
+				directoryTable.getPreferredScrollableViewportSize().width, directoryTable.getRowHeight() * 8));
 		JPanel directory = new JPanel(new BorderLayout(4, 4));
 		directory.setBorder(BorderFactory.createTitledBorder(
 				"Regional veterinary directory — 24-hour availability is explicit and editable"));
@@ -561,7 +563,7 @@ public class CanineMedicalPanel extends JPanel {
 		JPanel area = new JPanel(new BorderLayout(4, 4));
 		area.add(buildBaseLocationPanel(), BorderLayout.NORTH);
 		area.add(directory, BorderLayout.CENTER);
-		return area;
+		return UiSupport.verticalScroll(area);
 	}
 
 	/**

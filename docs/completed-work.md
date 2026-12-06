@@ -1079,3 +1079,11 @@ Human platform verification remains unrun.
   document is marked dirty (title `*`) and autosave runs. Loading values does
   not mark the document dirty. A partially typed date/time stays as a draft
   until it is blank or complete.
+
+### Canine medical plan veterinary tab scrolling
+
+- The "Veterinary facilities and routes" sub-tab is now wrapped in a vertical
+  scroll pane (`UiSupport.verticalScroll`). When the window is short, a scroll
+  bar appears and the regional veterinary directory table keeps a usable height
+  (about eight rows) so loading, selecting and adding vets from the directory
+  remains possible. When there is enough space, no scroll bar is shown.

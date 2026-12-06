@@ -95,6 +95,33 @@ class CanineMedicalPanelTest {
 	}
 
 	@Test
+	void shortVeterinaryTabScrollsAndKeepsDirectoryTableUsable() throws Exception {
+		org.junit.jupiter.api.Assumptions.assumeFalse(java.awt.GraphicsEnvironment.isHeadless());
+		AppController controller = IncidentStoreTestFixtures.controller(new AppData());
+		CanineMedicalPanel panel = new CanineMedicalPanel(controller, tempDirectory);
+		SwingUtilities.invokeAndWait(() -> {
+			javax.swing.JFrame frame = new javax.swing.JFrame();
+			try {
+				frame.add(panel);
+				panel.workspaceTabs().setSelectedIndex(1);
+				javax.swing.JScrollPane scroll = (javax.swing.JScrollPane) panel.workspaceTabs().getComponentAt(1);
+				JTable directory = (JTable) fieldValue(panel, "directoryTable");
+				frame.setSize(1100, 380);
+				frame.setVisible(true);
+				frame.validate();
+				assertTrue(scroll.getVerticalScrollBar().isVisible(), "scrolls when short");
+				assertTrue(directory.getParent().getParent().getHeight() >= directory.getRowHeight() * 6,
+						"directory table keeps usable height");
+				frame.setSize(1100, 1600);
+				frame.validate();
+				assertFalse(scroll.getVerticalScrollBar().isVisible(), "no scroll bar when tall");
+			} finally {
+				frame.dispose();
+			}
+		});
+	}
+
+	@Test
 	void caninePlanHasMatchingSectionsAndCanSelectSharedRoutingBase() throws Exception {
 		AppData data = new AppData();
 		IncidentLocation base = new IncidentLocation();
