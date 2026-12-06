@@ -1070,3 +1070,12 @@ Human platform verification remains unrun.
   wording field to phrase objectives as SMART (Specific, Measurable,
   Actionable/Achievable, Realistic, Time-bound), with the example "complete
   {some action} by {time}".
+
+### Safety panel dirty tracking
+
+- Edits to the ICS 215A analysis header, ICS 208 free text, general requirements,
+  site-plan fields, prepared-by fields, date/time fields, message selectors and
+  additional site sections now commit to the model as they change, so the
+  document is marked dirty (title `*`) and autosave runs. Loading values does
+  not mark the document dirty. A partially typed date/time stays as a draft
+  until it is blank or complete.

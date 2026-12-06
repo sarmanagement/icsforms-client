@@ -46,6 +46,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
+import java.util.function.Supplier;
 
 /**
  * Shared safety workspace for the ICS 215A, ICS 208, and SAR hazard reports.
@@ -111,6 +112,7 @@ public class SafetyPanel extends JPanel {
 	private final List<HazardReportSource> reportSources = new ArrayList<>();
 	private List<String> displayedReportIds = List.of();
 	private Consumer<String> exportRequest = this::exportPdf;
+	private boolean loading;
 
 	/**
 	 * Creates the shared Safety workspace.
@@ -136,6 +138,86 @@ public class SafetyPanel extends JPanel {
 		add(heading, BorderLayout.NORTH);
 		add(sections, BorderLayout.CENTER);
 		bringForward.setEnabled(controller.canReusePlans());
+		watchEditorFields();
+	}
+
+	/**
+	 * Commits each edited field to the model as it changes so the document is marked dirty and autosave runs.
+	 */
+	private void watchEditorFields() {
+		Supplier<Ics215aForm> analysis = () -> controller.getData().getForm215a();
+		Supplier<Ics208Form> message = () -> controller.getData().getForm208();
+		watch(incidentNumberField, value -> analysis.get().setIncidentNumber(value.trim()));
+		watch(safetyOfficerField, value -> analysis.get().setSafetyOfficerName(value.trim()));
+		watch(operationsChiefField, value -> analysis.get().setOperationsSectionChiefName(value.trim()));
+		watchDateTime(analysisPreparedField, value -> analysis.get().setPreparedDateTime(value));
+		watch(freeText, value -> message.get().setFreeText(value));
+		watch(generalRequirements, value -> message.get().setGeneralRequirements(value));
+		watch(sitePlanName, value -> message.get().getSiteSafetyPlan().setPlanName(value.trim()));
+		watch(sitePlanLocation, value -> message.get().getSiteSafetyPlan().setLocatedAt(value.trim()));
+		watch(sitePlanRevision, value -> message.get().getSiteSafetyPlan().setRevision(value.trim()));
+		watch(sitePlanPreparer, value -> message.get().getSiteSafetyPlan().setPreparedByName(value.trim()));
+		watch(sitePlanPreparerTitle,
+				value -> message.get().getSiteSafetyPlan().setPreparedByPositionTitle(value.trim()));
+		watch(sitePlanSignature, value -> message.get().getSiteSafetyPlan().setPreparedBySignature(value.trim()));
+		watchDateTime(sitePlanPreparedDateTime, value -> message.get().getSiteSafetyPlan().setPreparedDateTime(value));
+		watch(preparedBy, value -> message.get().setPreparedByName(value.trim()));
+		watch(preparedByPosition, value -> message.get().setPreparedByPositionTitle(value.trim()));
+		watch(preparedBySignature, value -> message.get().setPreparedBySignature(value.trim()));
+		watchDateTime(preparedDateTime, value -> message.get().setPreparedDateTime(value));
+		authorRole.addActionListener(event -> commitChange(() -> {
+			message.get().setAuthorRole((Ics208Form.AuthorRole) authorRole.getSelectedItem());
+			message.get().setMessageType(
+					message.get().getAuthorRole() == Ics208Form.AuthorRole.HAZARDOUS_MATERIALS_GROUP_SUPERVISOR
+							? Ics208Form.MessageType.HAZARDOUS_MATERIALS_SITE_SAFETY_PLAN
+							: Ics208Form.MessageType.SAFETY_MESSAGE_PLAN);
+		}));
+		messageMode.addActionListener(
+				event -> commitChange(() -> message.get().setMessageMode((Ics208Form.MessageMode) messageMode.getSelectedItem())));
+		sitePlanRequired.addActionListener(event -> commitChange(() -> {
+			String answer = (String) sitePlanRequired.getSelectedItem();
+			message.get().setSiteSafetyPlanRequired(
+					"Yes".equals(answer) ? Boolean.TRUE : "No".equals(answer) ? Boolean.FALSE : null);
+		}));
+	}
+
+	/**
+	 * Commits a text field's value whenever it changes.
+	 *
+	 * @param component edited text component.
+	 * @param update applies the current text to the model.
+	 */
+	private void watch(javax.swing.text.JTextComponent component, Consumer<String> update) {
+		UiSupport.onTextChange(component, () -> commitChange(() -> update.accept(component.getText())));
+	}
+
+	/**
+	 * Commits a typed date/time once it is blank or complete; a partial entry stays in the field as a draft.
+	 *
+	 * @param component edited text field.
+	 * @param update applies the parsed value to the model.
+	 */
+	private void watchDateTime(JTextField component, Consumer<LocalDateTime> update) {
+		UiSupport.onTextChange(component, () -> {
+			String text = component.getText();
+			LocalDateTime parsed = parseDateTime(text);
+			if (parsed != null || text.isBlank()) {
+				commitChange(() -> update.accept(parsed));
+			} else if (!loading) {
+				controller.markEditorDraftDirty();
+			}
+		});
+	}
+
+	/**
+	 * Applies a single edit to the model unless the panel is loading values from it.
+	 *
+	 * @param update exact model change.
+	 */
+	private void commitChange(Runnable update) {
+		if (!loading) {
+			editorCommitGuard.commitField(update);
+		}
 	}
 
 	/**
@@ -171,6 +253,19 @@ public class SafetyPanel extends JPanel {
 	 * Loads safety form values into the panel.
 	 */
 	public void refreshFromModel() {
+		loading = true;
+		try {
+			loadFromModel();
+		} finally {
+			loading = false;
+		}
+		editorCommitGuard.rebase();
+	}
+
+	/**
+	 * Copies model values into the controls.
+	 */
+	private void loadFromModel() {
 		PlanReviewStrip.refreshAll(this);
 		bringForward.setEnabled(controller.canReusePlans());
 		AppData data = controller.getData();
@@ -212,7 +307,6 @@ public class SafetyPanel extends JPanel {
 		refreshCoverage(data);
 		refreshReportedHazards(data);
 		configureReportedHazardsTab(data.getIncidentMode() == IncidentMode.SAR);
-		editorCommitGuard.rebase();
 	}
 
 	/**
@@ -483,11 +577,15 @@ public class SafetyPanel extends JPanel {
 		section.add(heading, BorderLayout.NORTH);
 		section.add(new JScrollPane(text), BorderLayout.CENTER);
 		JButton remove = new JButton("Remove");
+		Runnable sectionsChanged = () -> commitChange(
+				() -> controller.getData().getForm208().getSiteSafetyPlan().setTextSections(readSiteSections()));
+		UiSupport.onTextChange(text, sectionsChanged);
 		remove.addActionListener(event -> {
 			siteTextAreas.remove(heading.getText());
 			sectionBody.remove(section);
 			sectionBody.revalidate();
 			sectionBody.repaint();
+			sectionsChanged.run();
 		});
 		section.add(remove, BorderLayout.EAST);
 		sectionBody.add(section);

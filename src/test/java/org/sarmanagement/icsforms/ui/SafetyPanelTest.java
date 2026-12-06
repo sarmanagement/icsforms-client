@@ -64,6 +64,26 @@ class SafetyPanelTest {
 	}
 
 	@Test
+	void typingInMessageAndPreparedFieldsMarksDirtyButLoadingDoesNot() throws Exception {
+		AppController controller = IncidentStoreTestFixtures.controller(new AppData());
+		SwingUtilities.invokeAndWait(() -> {
+			try {
+				SafetyPanel panel = new SafetyPanel(controller);
+				panel.refreshFromModel();
+				org.junit.jupiter.api.Assertions.assertFalse(controller.isDirty());
+				((javax.swing.JTextArea) field(panel, "freeText")).setText("Watch for heat stress");
+				assertTrue(controller.isDirty());
+				assertEquals("Watch for heat stress", controller.getData().getForm208().getFreeText());
+				((javax.swing.JTextField) field(panel, "preparedDateTime")).setText("2026-10-10T07:30");
+				org.junit.jupiter.api.Assertions
+						.assertNotNull(controller.getData().getForm208().getPreparedDateTime());
+			} catch (ReflectiveOperationException exception) {
+				throw new IllegalStateException(exception);
+			}
+		});
+	}
+
+	@Test
 	void analysisRowButtonsFollowTableSelection() throws Exception {
 		AppData data = new AppData();
 		for (String hazard : new String[] {"Flooding", "Heat"}) {
