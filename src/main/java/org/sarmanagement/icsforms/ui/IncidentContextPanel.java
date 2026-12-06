@@ -22,6 +22,7 @@ import javax.swing.JTextField;
 import javax.swing.table.DefaultTableModel;
 import java.awt.BorderLayout;
 import java.time.LocalDateTime;
+import org.sarmanagement.icsforms.model.UtcTimestamp;
 import java.time.format.DateTimeFormatter;
 import java.util.Date;
 import java.util.List;
@@ -53,6 +54,10 @@ public class IncidentContextPanel extends JPanel {
 
 	// Editable fields
 	private final JTextField incidentNameField = UiSupport.textField();
+	/** Period lengths, in hours, offered as end-time shortcuts. */
+	private static final int[] PERIOD_LENGTH_HOURS = {8, 12, 24};
+	/** Length, in hours, of the period offered when starting now. */
+	private static final int DEFAULT_PERIOD_HOURS = 8;
 	private final JSpinner startField = UiSupport.dateTimeSpinner();
 	private final JSpinner endField = UiSupport.dateTimeSpinner();
 	private final JTextField taskMapField = UiSupport.textField();
@@ -185,18 +190,94 @@ public class IncidentContextPanel extends JPanel {
 	}
 
 	/**
-	 * Builds the single-line operational period start and end editor.
+	 * Builds the operational period editor: start and end fields, plus one-click shortcuts to start now and to set
+	 * the end 8, 12 or 24 hours after the start.
 	 *
-	 * @return panel holding both labelled date/time fields.
+	 * @return panel holding the labelled date/time fields and shortcut buttons.
 	 */
 	private JPanel periodRow() {
-		JPanel row = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 6, 0));
+		JPanel fields = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 6, 0));
+		fields.setOpaque(false);
+		fields.add(UiSupport.label("Start", startField));
+		fields.add(startField);
+		fields.add(UiSupport.label("End", endField));
+		fields.add(endField);
+
+		JPanel shortcuts = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 6, 0));
+		shortcuts.setOpaque(false);
+		JButton startNow = new JButton("Start now");
+		startNow.setToolTipText("Start the period now and end it at the hour nearest 8 hours from now");
+		startNow.addActionListener(event -> startPeriodNow());
+		shortcuts.add(startNow);
+		shortcuts.add(new JLabel("End after:"));
+		for (int hours : PERIOD_LENGTH_HOURS) {
+			JButton button = new JButton(hours + " h");
+			button.setToolTipText("End the period " + hours + " hours after its start");
+			button.getAccessibleContext().setAccessibleName("End " + hours + " hours after start");
+			button.addActionListener(event -> setPeriodLength(hours));
+			shortcuts.add(button);
+		}
+
+		JPanel row = new JPanel();
+		row.setLayout(new javax.swing.BoxLayout(row, javax.swing.BoxLayout.Y_AXIS));
 		row.setOpaque(false);
-		row.add(UiSupport.label("Start", startField));
-		row.add(startField);
-		row.add(UiSupport.label("End", endField));
-		row.add(endField);
+		fields.setAlignmentX(LEFT_ALIGNMENT);
+		shortcuts.setAlignmentX(LEFT_ALIGNMENT);
+		row.add(fields);
+		row.add(Box.createVerticalStrut(3));
+		row.add(shortcuts);
 		return row;
+	}
+
+	/**
+	 * Starts the operational period at the current minute and ends it at the hour nearest eight hours later.
+	 */
+	private void startPeriodNow() {
+		LocalDateTime start = UtcTimestamp.now().withSecond(0).withNano(0);
+		applyPeriod(start, defaultPeriodEnd(start, UiSupport.getDateTimeDisplayZone()));
+	}
+
+	/**
+	 * Ends the operational period a number of hours after its current start, starting now when no start is set.
+	 *
+	 * @param hours period length in hours.
+	 */
+	private void setPeriodLength(int hours) {
+		LocalDateTime start = UiSupport.readDateTime(startField);
+		if (start == null) {
+			start = UtcTimestamp.now().withSecond(0).withNano(0);
+		}
+		applyPeriod(start, start.plusHours(hours));
+	}
+
+	/**
+	 * Shows a period in the editors and records the change.
+	 *
+	 * @param start period start in UTC.
+	 * @param end period end in UTC.
+	 */
+	private void applyPeriod(LocalDateTime start, LocalDateTime end) {
+		startField.setValue(AppController.toDate(start));
+		endField.setValue(AppController.toDate(end));
+		editorCommitGuard.commitField(this::flushToModel);
+	}
+
+	/**
+	 * Computes the default end of a period starting at the given time: the whole hour, in the display zone, nearest
+	 * to eight hours after the start.
+	 *
+	 * @param start period start in UTC.
+	 * @param zone zone in which hours are rounded.
+	 * @return period end in UTC.
+	 */
+	static LocalDateTime defaultPeriodEnd(LocalDateTime start, java.time.ZoneId zone) {
+		java.time.ZonedDateTime target = start.atOffset(java.time.ZoneOffset.UTC).atZoneSameInstant(zone)
+				.plusHours(DEFAULT_PERIOD_HOURS);
+		java.time.ZonedDateTime hour = target.truncatedTo(java.time.temporal.ChronoUnit.HOURS);
+		if (target.getMinute() >= 30) {
+			hour = hour.plusHours(1);
+		}
+		return hour.withZoneSameInstant(java.time.ZoneOffset.UTC).toLocalDateTime();
 	}
 
 	/**

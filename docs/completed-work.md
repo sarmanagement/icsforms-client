@@ -1115,3 +1115,11 @@ Human platform verification remains unrun.
   sharing.
 - ICS 202: the objectives table is one row taller by default and its label is
   now "Objectives".
+
+## Operational period shortcuts and table row counts
+
+- The Shared tab's operational period row has a **Start now** button (start at the current minute, end at the whole
+  hour nearest eight hours later, rounded in the display zone) and **8 h / 12 h / 24 h** buttons that set the end that
+  many hours after the start. All of them mark the document dirty.
+- Section titles for the ICS 204 Resources Assigned table and the ICS 214 Resources Assigned and Activity Log tables
+  show a live row count, for example "Resources Assigned (36)", through `UiSupport.countedSection`.

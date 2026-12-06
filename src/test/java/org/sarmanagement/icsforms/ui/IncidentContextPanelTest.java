@@ -49,6 +49,36 @@ class IncidentContextPanelTest {
 	}
 
 	@Test
+	void periodShortcutsSetEndFromStartAndStartNow() throws Exception {
+		AppData data = new AppData();
+		AppController controller = IncidentStoreTestFixtures.controller(data);
+		SwingUtilities.invokeAndWait(() -> {
+			IncidentContextPanel panel = new IncidentContextPanel(controller);
+			panel.refreshFromModel();
+			button(panel, "Start now").doClick();
+			java.time.LocalDateTime start = data.getIncidentContext().getOperationalPeriodStart();
+			java.time.LocalDateTime end = data.getIncidentContext().getOperationalPeriodEnd();
+			assertEquals(IncidentContextPanel.defaultPeriodEnd(start, UiSupport.getDateTimeDisplayZone()), end);
+			assertTrue(controller.isDirty());
+			for (int hours : new int[] {8, 12, 24}) {
+				button(panel, hours + " h").doClick();
+				assertEquals(start.plusHours(hours), data.getIncidentContext().getOperationalPeriodEnd());
+			}
+		});
+	}
+
+	@Test
+	void defaultPeriodEndRoundsToNearestHourEightHoursOn() {
+		java.time.ZoneId utc = java.time.ZoneOffset.UTC;
+		assertEquals(java.time.LocalDateTime.of(2026, 1, 1, 16, 0),
+				IncidentContextPanel.defaultPeriodEnd(java.time.LocalDateTime.of(2026, 1, 1, 8, 29), utc));
+		assertEquals(java.time.LocalDateTime.of(2026, 1, 1, 17, 0),
+				IncidentContextPanel.defaultPeriodEnd(java.time.LocalDateTime.of(2026, 1, 1, 8, 30), utc));
+		assertEquals(java.time.LocalDateTime.of(2026, 1, 2, 0, 0),
+				IncidentContextPanel.defaultPeriodEnd(java.time.LocalDateTime.of(2026, 1, 1, 16, 10), utc));
+	}
+
+	@Test
 	void removeSelectedFollowsSelectionAndIsInContextMenu() throws Exception {
 		AppController controller = IncidentStoreTestFixtures.controller(new AppData());
 		SwingUtilities.invokeAndWait(() -> {
