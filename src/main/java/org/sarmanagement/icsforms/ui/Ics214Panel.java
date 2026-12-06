@@ -167,7 +167,8 @@ public class Ics214Panel extends JPanel {
 		activityPanel.add(activityLogScrollPane, BorderLayout.CENTER);
 		activityPanel.add(activityButtonsPanel(), BorderLayout.SOUTH);
 		installActivityContextMenu();
-		activityLogTable.getSelectionModel().addListSelectionListener(e -> updateActivityButtonsState());
+		TableActions.installContextMenu(activityLogTable, viewDetailsActivityBtn, classifyActivityBtn,
+				strikeOutActivityBtn);
 
 		JPanel tablesPanel = new JPanel(new GridLayout(2, 1, 8, 8));
 		tablesPanel.add(resourcesPanel);
@@ -348,7 +349,6 @@ public class Ics214Panel extends JPanel {
 		entry.reclassifyEventType(eventTypeId, changedAt);
 		activityLogTableModel.setRows(currentForm.getActivityLog(), resolvedEventTypes());
 		controller.markDirty();
-		updateActivityButtonsState();
 		return true;
 	}
 
@@ -399,7 +399,6 @@ public class Ics214Panel extends JPanel {
 			loadedResources = List.of();
 			clearFields();
 			pickPreparerButton.setEnabled(false);
-			updateActivityButtonsState();
 			editorCommitGuard.rebase();
 			return;
 		}
@@ -423,7 +422,6 @@ public class Ics214Panel extends JPanel {
 			scrollActivityLogToLatestEntry();
 		}, currentForm.getActivityLog(), eventTypes, System.identityHashCode(currentForm),
 				UiSupport.getDateTimeDisplayZone().getId());
-		updateActivityButtonsState();
 		boolean isTask = currentForm.getLogScope() == ActivityLogScope.TASK_ASSIGNMENT;
 		pickPreparerButton.setEnabled(isTask && !linkedTaskResources().isEmpty());
 		if (isTask) {
@@ -1127,7 +1125,6 @@ public class Ics214Panel extends JPanel {
 		currentForm.getActivityLog().get(row).setStruckOut(true);
 		activityLogTableModel.setRows(currentForm.getActivityLog(), resolvedEventTypes());
 		scrollActivityLogToLatestEntry();
-		updateActivityButtonsState();
 		controller.markDirty();
 	}
 
@@ -1147,22 +1144,6 @@ public class Ics214Panel extends JPanel {
 	}
 
 	/**
-	 * Synchronizes the enablement of activity action buttons with the table selection.
-	 */
-	private void updateActivityButtonsState() {
-		boolean hasSelection = activityLogTable != null && activityLogTable.getSelectedRow() >= 0;
-		if (viewDetailsActivityBtn != null) {
-			viewDetailsActivityBtn.setEnabled(hasSelection);
-		}
-		if (strikeOutActivityBtn != null) {
-			strikeOutActivityBtn.setEnabled(hasSelection);
-		}
-		if (classifyActivityBtn != null) {
-			classifyActivityBtn.setEnabled(isNoteEntry(selectedActivityEntry()));
-		}
-	}
-
-	/**
 	 * Creates entry actions using view-to-model conversion for selected rows.
 	 *
 	 * @return activity action buttons
@@ -1177,9 +1158,8 @@ public class Ics214Panel extends JPanel {
 			removeSelectedActivityEntry(row < 0 ? -1 : activityLogTable.convertRowIndexToModel(row));
 		});
 		classifyActivityBtn.addActionListener(event -> classifySelectedNote());
-		viewDetailsActivityBtn.setEnabled(false);
-		strikeOutActivityBtn.setEnabled(false);
-		classifyActivityBtn.setEnabled(false);
+		TableActions.enableOnSelection(activityLogTable, viewDetailsActivityBtn, strikeOutActivityBtn);
+		TableActions.enableWhen(activityLogTable, classifyActivityBtn, row -> isNoteEntry(selectedActivityEntry()));
 		panel.add(add);
 		panel.add(viewDetailsActivityBtn);
 		panel.add(classifyActivityBtn);
@@ -1722,9 +1702,9 @@ public class Ics214Panel extends JPanel {
 
 			JButton add = new JButton("Add Custom Type");
 			add.addActionListener(e -> addCustomType());
-			removeButton.setEnabled(false);
 			removeButton.addActionListener(e -> removeSelected());
-			table.getSelectionModel().addListSelectionListener(event -> updateRemoveButton());
+			TableActions.enableWhen(table, removeButton, this::isCustomTypeRow);
+			TableActions.installContextMenu(table, removeButton);
 			actionPanel.add(add);
 			actionPanel.add(removeButton);
 
@@ -1807,12 +1787,15 @@ public class Ics214Panel extends JPanel {
 			}
 		}
 
-		/** Enables removal only when the selected row represents a custom type. */
-		private void updateRemoveButton() {
-			int viewRow = table.getSelectedRow();
-			int row = viewRow < 0 ? -1 : table.convertRowIndexToModel(viewRow);
-			removeButton.setEnabled(row >= 0 && row < tableModel.getTypes().size()
-					&& !tableModel.getTypes().get(row).isBuiltIn());
+		/**
+		 * Tells whether a view row represents a custom, removable type.
+		 *
+		 * @param viewRow selected view row.
+		 * @return true when the row is a custom type.
+		 */
+		private boolean isCustomTypeRow(int viewRow) {
+			int row = table.convertRowIndexToModel(viewRow);
+			return row >= 0 && row < tableModel.getTypes().size() && !tableModel.getTypes().get(row).isBuiltIn();
 		}
 
 		List<ActivityEventType> getEventTypes() {
