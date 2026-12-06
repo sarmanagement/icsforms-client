@@ -1063,3 +1063,10 @@ Human platform verification remains unrun.
   label no longer carries a separator hint.
 - The read-only "IAP page (auto)" field is removed from the tab; the page is
   still assigned during PDF export.
+
+### Objective dialog SMART guidance
+
+- The add/edit incident objective dialog shows a one-line reminder under the
+  wording field to phrase objectives as SMART (Specific, Measurable,
+  Actionable/Achievable, Realistic, Time-bound), with the example "complete
+  {some action} by {time}".

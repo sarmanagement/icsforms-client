@@ -712,6 +712,10 @@ public class IncidentCommandRolePanel extends JPanel {
 		int row = 0;
 		addDialogRow(form, row++, new JLabel("Objective wording"), null);
 		addDialogRow(form, row++, new JScrollPane(wording), 3.0);
+		JLabel guidance = new JLabel("<html>Phrase as SMART objectives: Specific, Measurable, Actionable/Achievable, "
+				+ "Realistic, Time-bound. For example: <i>complete {some action} by {time}</i>.</html>");
+		guidance.setFont(guidance.getFont().deriveFont(java.awt.Font.PLAIN));
+		addDialogRow(form, row++, guidance, null);
 		if (showObjectiveAssessments) {
 			assessment = new JComboBox<>(ObjectiveAssessment.values());
 			assessment.setSelectedItem(recordedAssessment);
