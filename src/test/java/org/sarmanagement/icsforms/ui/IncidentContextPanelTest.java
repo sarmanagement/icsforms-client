@@ -49,6 +49,25 @@ class IncidentContextPanelTest {
 	}
 
 	@Test
+	void removeSelectedFollowsSelectionAndIsInContextMenu() throws Exception {
+		AppController controller = IncidentStoreTestFixtures.controller(new AppData());
+		SwingUtilities.invokeAndWait(() -> {
+			IncidentContextPanel panel = new IncidentContextPanel(controller);
+			panel.refreshFromModel();
+			button(panel, "Add ICP").doClick();
+			JTable table = table(panel);
+			table.clearSelection();
+			JButton remove = button(panel, "Remove selected");
+			assertTrue(!remove.isEnabled());
+			table.setRowSelectionInterval(0, 0);
+			assertTrue(remove.isEnabled());
+			assertTrue(java.util.Arrays.stream(table.getComponentPopupMenu().getComponents())
+					.anyMatch(item -> item instanceof javax.swing.JMenuItem menu
+							&& "Remove selected".equals(menu.getText())));
+		});
+	}
+
+	@Test
 	void defaultLayoutFitsWithoutScrollingAndKeepsPeriodOnOneLine() throws Exception {
 		AppController controller = IncidentStoreTestFixtures.controller(new AppData());
 		IncidentContextPanel[] panel = new IncidentContextPanel[1];

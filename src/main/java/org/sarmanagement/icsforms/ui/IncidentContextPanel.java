@@ -156,6 +156,8 @@ public class IncidentContextPanel extends JPanel {
 			}
 		});
 		locationControls.add(removeLocation);
+		TableActions.enableOnSelection(locationsTable, removeLocation);
+		TableActions.installContextMenu(locationsTable, removeLocation);
 		locationsPanel.add(locationControls, BorderLayout.SOUTH);
 		locationsModel.addTableModelListener(event -> {
 			if (!loadingLocations && !savingLocations) {
