@@ -23,8 +23,6 @@ import javax.swing.JButton;
 import javax.swing.JFileChooser;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
-import javax.swing.JMenuItem;
-import javax.swing.JPopupMenu;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
@@ -572,43 +570,9 @@ public class HostSharingDialog extends JDialog {
 				refreshButtons();
 			}
 		});
-		JMenuItem revokeItem = new JMenuItem("Revoke selected device");
-		revokeItem.addActionListener(event -> revokeSelected());
-		JMenuItem detailsItem = new JMenuItem("Details...");
-		detailsItem.addActionListener(event -> showSelectedDeviceDetails());
-		JPopupMenu deviceMenu = new JPopupMenu();
-		deviceMenu.add(detailsItem);
-		deviceMenu.add(revokeItem);
-		deviceTable.addMouseListener(new java.awt.event.MouseAdapter() {
-			/** {@inheritDoc} */
-			@Override
-			public void mousePressed(java.awt.event.MouseEvent event) {
-				showDeviceMenu(event);
-			}
-
-			/** {@inheritDoc} */
-			@Override
-			public void mouseReleased(java.awt.event.MouseEvent event) {
-				showDeviceMenu(event);
-			}
-
-			/**
-			 * Selects the row under the pointer and shows the contextual menu.
-			 *
-			 * @param event mouse event
-			 */
-			private void showDeviceMenu(java.awt.event.MouseEvent event) {
-				if (!event.isPopupTrigger()) {
-					return;
-				}
-				int row = deviceTable.rowAtPoint(event.getPoint());
-				if (row >= 0) {
-					deviceTable.setRowSelectionInterval(row, row);
-					revokeItem.setEnabled(revokeButton.isEnabled());
-					deviceMenu.show(deviceTable, event.getX(), event.getY());
-				}
-			}
-		});
+		TableActions.enableOnSelection(deviceTable, detailsButton);
+		TableActions.enableWhen(deviceTable, revokeButton, row -> canRevoke());
+		TableActions.installContextMenu(deviceTable, detailsButton, revokeButton);
 		JPanel devices = new JPanel(new BorderLayout());
 		UiSupport.section(devices, "Paired devices");
 		devices.add(new JScrollPane(deviceTable), BorderLayout.CENTER);
@@ -1569,10 +1533,18 @@ public class HostSharingDialog extends JDialog {
 
 	/** Updates the buttons that depend on the selected device. */
 	private void refreshButtons() {
+		revokeButton.setEnabled(canRevoke() && TableActions.hasSelection(deviceTable));
+		detailsButton.setEnabled(TableActions.hasSelection(deviceTable));
+	}
+
+	/**
+	 * Tells whether the host is running and not stopping, so a paired device may be revoked.
+	 *
+	 * @return true when revocation is currently allowed apart from the row selection.
+	 */
+	private boolean canRevoke() {
 		HostSession current = session;
-		boolean running = current != null && current.state() == HostState.RUNNING;
-		revokeButton.setEnabled(running && !stopping && deviceTable.getSelectedRow() >= 0);
-		detailsButton.setEnabled(deviceTable.getSelectedRow() >= 0);
+		return current != null && current.state() == HostState.RUNNING && !stopping;
 	}
 
 	/**

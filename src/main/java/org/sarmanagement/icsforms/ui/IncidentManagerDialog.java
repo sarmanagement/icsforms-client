@@ -86,7 +86,6 @@ public class IncidentManagerDialog extends JDialog {
 		setDefaultCloseOperation(DISPOSE_ON_CLOSE);
 		table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 		table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
-		table.getSelectionModel().addListSelectionListener(event -> updateButtons());
 		backupButton.addActionListener(event -> backupSelected());
 		deleteButton.addActionListener(event -> deleteSelected());
 		openButton.addActionListener(event -> openSelected());
@@ -116,6 +115,12 @@ public class IncidentManagerDialog extends JDialog {
 		UiSupport.mnemonic(refreshButton, 'R');
 		UiSupport.mnemonic(closeButton, 'C');
 		UiSupport.installDialogKeys(this, openButton, closeButton);
+		TableActions.enableWhen(table, openButton, this::isInactive);
+		TableActions.enableWhen(table, openNewPeriodButton, this::isInactive);
+		TableActions.enableWhen(table, backupButton, row -> store.supportsBackup());
+		TableActions.enableWhen(table, deleteButton, row -> store.supportsDelete() && isInactive(row));
+		TableActions.installContextMenu(table, openButton, openNewPeriodButton, backupButton, deleteButton);
+		updateButtons();
 		JPanel content = new JPanel(new BorderLayout(8, 8));
 		content.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
 		var descriptor = PersistenceWorker.call(this, store::describe);
@@ -142,17 +147,21 @@ public class IncidentManagerDialog extends JDialog {
 		return row < 0 ? null : summaries.get(row);
 	}
 
-	/** Enables actions only for a selection and a supported backup backend. */
+	/**
+	 * Tells whether a view row holds a saved incident other than the active one.
+	 *
+	 * @param row selected view row.
+	 * @return true when the row exists and is not the active incident.
+	 */
+	private boolean isInactive(int row) {
+		return row >= 0 && row < summaries.size() && !summaries.get(row).incidentId().equals(activeId);
+	}
+
+	/** Refreshes the tooltips that depend on the backup and delete capabilities of the store. */
 	private void updateButtons() {
-		boolean selected = table.getSelectedRow() >= 0;
-		IncidentSummary summary = selected();
-		openButton.setEnabled(selected && !summary.incidentId().equals(activeId));
-		openNewPeriodButton.setEnabled(selected && !summary.incidentId().equals(activeId));
-		backupButton.setEnabled(selected && store.supportsBackup());
 		backupButton.setToolTipText(store.supportsBackup()
 				? "Create a new JSON file outside the live store; existing files are never overwritten."
 				: "This store does not support safe incident backups.");
-		deleteButton.setEnabled(selected && store.supportsDelete() && !summary.incidentId().equals(activeId));
 		deleteButton.setToolTipText(store.supportsDelete() ? "Delete the selected incident."
 				: "This store does not allow deleting incidents from this device.");
 	}
