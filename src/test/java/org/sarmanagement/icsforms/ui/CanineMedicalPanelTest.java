@@ -397,13 +397,37 @@ class CanineMedicalPanelTest {
 				IncidentStoreTestFixtures.controller(new AppData()), tempDirectory);
 		javax.swing.JPopupMenu menu = (javax.swing.JPopupMenu) fieldValue(panel, "directoryPopupMenu");
 
-		assertEquals(3, menu.getComponentCount());
+		assertEquals(4, menu.getComponentCount());
 		assertEquals("Lookup coordinates from address…",
 				((javax.swing.JMenuItem) menu.getComponent(0)).getText());
 		assertEquals("Edit details…",
 				((javax.swing.JMenuItem) menu.getComponent(1)).getText());
 		assertEquals("Include in plan",
 				((javax.swing.JMenuItem) menu.getComponent(2)).getText());
+		assertEquals("Remove selected",
+				((javax.swing.JMenuItem) menu.getComponent(3)).getText());
+	}
+
+	@Test
+	void selectionTableButtonsFollowSelectionAndHaveContextMenu() throws Exception {
+		AppData data = new AppData();
+		for (String name : new String[] {"First", "Second"}) {
+			VetFacility facility = new VetFacility();
+			facility.setName(name);
+			data.getCanineMedicalPlan().getSelectedFacilities().add(facility);
+		}
+		CanineMedicalPanel panel = new CanineMedicalPanel(IncidentStoreTestFixtures.controller(data), tempDirectory);
+		JTable table = (JTable) fieldValue(panel, "selectionTable");
+		SwingUtilities.invokeAndWait(() -> {
+			javax.swing.JPopupMenu menu = table.getComponentPopupMenu();
+			assertEquals(3, menu.getComponentCount());
+			table.clearSelection();
+			assertFalse(menu.getComponent(0).isEnabled());
+			table.setRowSelectionInterval(0, 0);
+			assertTrue(menu.getComponent(0).isEnabled());
+			assertFalse(menu.getComponent(1).isEnabled());
+			assertTrue(menu.getComponent(2).isEnabled());
+		});
 	}
 
 	@Test

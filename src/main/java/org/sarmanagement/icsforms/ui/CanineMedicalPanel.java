@@ -554,6 +554,8 @@ public class CanineMedicalPanel extends JPanel {
 		remove.addActionListener(event -> removeDirectoryRows());
 		directoryControls.add(add);
 		directoryControls.add(remove);
+		TableActions.enableOnSelection(directoryTable, remove);
+		TableActions.installContextMenu(directoryTable, remove);
 		geocodeVetButton.addActionListener(event -> geocodeSelectedVet());
 		directoryControls.add(geocodeVetButton);
 		directory.add(directoryControls, BorderLayout.SOUTH);
@@ -655,8 +657,12 @@ public class CanineMedicalPanel extends JPanel {
 		for (JButton button : List.of(add, remove, importCsv, exportCsv, copyAmbulance)) {
 			controls.add(button);
 		}
-		panel.add(controls, BorderLayout.NORTH);
-		panel.add(new JScrollPane(transportTable), BorderLayout.CENTER);
+		TableActions.enableOnSelection(transportTable, remove);
+		TableActions.installContextMenu(transportTable, remove);
+		JPanel tableArea = new JPanel(new BorderLayout(4, 4));
+		tableArea.add(new JScrollPane(transportTable), BorderLayout.CENTER);
+		tableArea.add(controls, BorderLayout.SOUTH);
+		panel.add(tableArea, BorderLayout.CENTER);
 		JPanel notes = new JPanel(new BorderLayout(4, 4));
 		transportServices.setLineWrap(true);
 		transportServices.setWrapStyleWord(true);
@@ -713,6 +719,10 @@ public class CanineMedicalPanel extends JPanel {
 		controls.add(excludeSelected);
 		controls.add(up);
 		controls.add(down);
+		TableActions.enableOnSelection(selectionTable, excludeSelected);
+		TableActions.enableWhen(selectionTable, up, row -> row > 0);
+		TableActions.enableWhen(selectionTable, down, row -> row < selectionTable.getRowCount() - 1);
+		TableActions.installContextMenu(selectionTable, excludeSelected, up, down);
 		snapshots.add(controls, BorderLayout.SOUTH);
 		hospitals.add(snapshots, BorderLayout.CENTER);
 		return hospitals;
@@ -852,6 +862,8 @@ public class CanineMedicalPanel extends JPanel {
 	private void installDirectoryContextMenu() {
 		JMenuItem lookup = new JMenuItem("Lookup coordinates from address…");
 		lookup.addActionListener(event -> geocodeSelectedVet());
+		lookup.setEnabled(geocodeVetButton.isEnabled());
+		geocodeVetButton.addPropertyChangeListener("enabled", event -> lookup.setEnabled(geocodeVetButton.isEnabled()));
 		directoryPopupMenu.add(lookup);
 		JMenuItem edit = new JMenuItem("Edit details…");
 		edit.addActionListener(event -> {
@@ -863,7 +875,11 @@ public class CanineMedicalPanel extends JPanel {
 		directoryPopupMenu.add(edit);
 		JMenuItem include = new JMenuItem("Include in plan");
 		include.addActionListener(event -> addSelectedFacilities());
+		include.setEnabled(includeSelectedButton.isEnabled());
+		includeSelectedButton.addPropertyChangeListener("enabled",
+				event -> include.setEnabled(includeSelectedButton.isEnabled()));
 		directoryPopupMenu.add(include);
+		directoryTable.setComponentPopupMenu(directoryPopupMenu);
 		directoryTable.addMouseListener(new MouseAdapter() {
 			@Override
 			public void mousePressed(MouseEvent event) {
@@ -878,7 +894,7 @@ public class CanineMedicalPanel extends JPanel {
 	}
 
 	/**
-	 * Selects the context-clicked row before displaying its action menu.
+	 * Selects the context-clicked row, unless already selected, before the action menu is displayed.
 	 *
 	 * @param event mouse event.
 	 */
@@ -890,8 +906,9 @@ public class CanineMedicalPanel extends JPanel {
 		if (viewRow < 0) {
 			return;
 		}
-		directoryTable.setRowSelectionInterval(viewRow, viewRow);
-		directoryPopupMenu.show(directoryTable, event.getX(), event.getY());
+		if (!directoryTable.isRowSelected(viewRow)) {
+			directoryTable.setRowSelectionInterval(viewRow, viewRow);
+		}
 	}
 
 	/**
@@ -2099,10 +2116,22 @@ public class CanineMedicalPanel extends JPanel {
 		}
 		JTable previewTable = new JTable(preview);
 		previewTable.setSelectionMode(javax.swing.ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
-		Object[] options = {"Add selected to plan", "Add all to plan", "Cancel"};
-		int choice = JOptionPane.showOptionDialog(this, new JScrollPane(previewTable),
-				"Review nearest confirmed 24-hour road routes", JOptionPane.DEFAULT_OPTION,
-				JOptionPane.PLAIN_MESSAGE, null, options, options[0]);
+		JOptionPane pane = new JOptionPane(new JScrollPane(previewTable), JOptionPane.PLAIN_MESSAGE,
+				JOptionPane.DEFAULT_OPTION);
+		JButton addSelected = new JButton("Add selected to plan");
+		JButton addAll = new JButton("Add all to plan");
+		JButton cancel = new JButton("Cancel");
+		addSelected.addActionListener(event -> pane.setValue(0));
+		addAll.addActionListener(event -> pane.setValue(1));
+		cancel.addActionListener(event -> pane.setValue(2));
+		pane.setOptions(new Object[] {addSelected, addAll, cancel});
+		pane.setInitialValue(addSelected);
+		TableActions.enableOnSelection(previewTable, addSelected);
+		TableActions.installContextMenu(previewTable, addSelected);
+		javax.swing.JDialog dialog = pane.createDialog(this, "Review nearest confirmed 24-hour road routes");
+		dialog.setVisible(true);
+		dialog.dispose();
+		int choice = pane.getValue() instanceof Integer value ? value : -1;
 		if (choice < 0 || choice == 2) {
 			return;
 		}

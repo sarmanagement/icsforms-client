@@ -288,6 +288,22 @@ class Ics206PanelTest {
 				new IncidentValidator());
 	}
 
+	@Test
+	void removeButtonFollowsSelectionAndIsInContextMenu() throws Exception {
+		Ics206Panel panel = new Ics206Panel(IncidentStoreTestFixtures.controller(new AppData()));
+		SwingUtilities.invokeAndWait(() -> {
+			JTable table = (JTable) fieldValue(panel, "aidTable");
+			DefaultTableModel model = (DefaultTableModel) fieldValue(panel, "aidModel");
+			model.addRow(new Object[model.getColumnCount()]);
+			table.clearSelection();
+			javax.swing.JMenuItem remove = (javax.swing.JMenuItem) table.getComponentPopupMenu().getComponent(0);
+			assertEquals("Remove selected row", remove.getText());
+			assertFalse(remove.isEnabled());
+			table.setRowSelectionInterval(0, 0);
+			assertTrue(remove.isEnabled());
+		});
+	}
+
 	/**
 	 * Returns a private Swing field for focused component tests.
 	 *

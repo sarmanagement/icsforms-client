@@ -290,6 +290,8 @@ public class Ics206Panel extends JPanel {
 		});
 		controls.add(add);
 		controls.add(remove);
+		TableActions.enableOnSelection(table, remove);
+		TableActions.installContextMenu(table, remove);
 		panel.add(controls, BorderLayout.SOUTH);
 		return panel;
 	}
