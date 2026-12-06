@@ -400,17 +400,11 @@ public class SafetyPanel extends JPanel {
 		JButton up = button(actions, "Move up", () -> moveAnalysisRow(-1));
 		JButton down = button(actions, "Move down", () -> moveAnalysisRow(1));
 		JButton remove = button(actions, "Remove selected", this::removeAnalysisRow);
-		Runnable updateRowActions = () -> {
-			int row = analysisTable.getSelectedRow();
-			boolean selected = row >= 0 && row < analysisTable.getRowCount();
-			edit.setEnabled(selected);
-			remove.setEnabled(selected);
-			up.setEnabled(selected && row > 0);
-			down.setEnabled(selected && row < analysisTable.getRowCount() - 1);
-		};
-		analysisTable.getSelectionModel().addListSelectionListener(event -> updateRowActions.run());
-		analysisTableModel.addTableModelListener(event -> updateRowActions.run());
-		updateRowActions.run();
+		TableActions.enableOnSelection(analysisTable, edit, remove);
+		TableActions.enableWhen(analysisTable, up, row -> analysisTable.convertRowIndexToModel(row) > 0);
+		TableActions.enableWhen(analysisTable, down,
+				row -> analysisTable.convertRowIndexToModel(row) < analysisTable.getModel().getRowCount() - 1);
+		TableActions.installContextMenu(analysisTable, edit, up, down, remove);
 		button(actions, "Load common CSV", this::importCsv);
 		button(actions, "Add common item", this::addCommonHazard);
 		button(actions, "Save common library CSV", this::exportCommonCsv);
@@ -456,15 +450,8 @@ public class SafetyPanel extends JPanel {
 		button(blockActions, "Add block", () -> editMessageBlock(-1));
 		JButton editBlock = button(blockActions, "Edit block", () -> editMessageBlock(messageTable.getSelectedRow()));
 		JButton removeBlock = button(blockActions, "Remove block", this::removeMessageBlock);
-		Runnable updateBlockActions = () -> {
-			boolean selected = messageTable.getSelectedRow() >= 0
-					&& messageTable.getSelectedRow() < messageTable.getRowCount();
-			editBlock.setEnabled(selected);
-			removeBlock.setEnabled(selected);
-		};
-		messageTable.getSelectionModel().addListSelectionListener(event -> updateBlockActions.run());
-		messageTable.getModel().addTableModelListener(event -> updateBlockActions.run());
-		updateBlockActions.run();
+		TableActions.enableOnSelection(messageTable, editBlock, removeBlock);
+		TableActions.installContextMenu(messageTable, editBlock, removeBlock);
 		button(blockActions, "Generate/update from 215A", this::generateMessage);
 		button(blockActions, "Export ICS 208 PDF", () -> exportRequest.accept("ICS 208"));
 		installDoubleClickEditor(messageTable, this::editMessageBlock);
@@ -517,7 +504,9 @@ public class SafetyPanel extends JPanel {
 		panel.add(new JScrollPane(reportTable), BorderLayout.CENTER);
 		JPanel actions = new JPanel();
 		actions.add(promote);
-		button(actions, "Mark noted by Safety Officer", this::acknowledgeHazardReport);
+		JButton noted = button(actions, "Mark noted by Safety Officer", this::acknowledgeHazardReport);
+		TableActions.enableOnSelection(reportTable, promote, noted);
+		TableActions.installContextMenu(reportTable, promote, noted);
 		panel.add(actions, BorderLayout.SOUTH);
 		return panel;
 	}

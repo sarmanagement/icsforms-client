@@ -346,6 +346,29 @@ class SafetyPanelTest {
 		assertEquals(0, data.getSarTaskAssignments().size());
 	}
 
+	@Test
+	void reportAndMessageTablesHaveSelectionGatedButtonsAndContextMenus() throws Exception {
+		AppController controller = IncidentStoreTestFixtures.controller(new AppData());
+		SwingUtilities.invokeAndWait(() -> {
+			try {
+				SafetyPanel panel = new SafetyPanel(controller);
+				java.util.Map<String, javax.swing.JButton> buttons = new java.util.HashMap<>();
+				collectButtons(panel, buttons);
+				for (String tableName : new String[] {"analysisTable", "messageTable", "reportTable"}) {
+					JTable table = (JTable) field(panel, tableName);
+					assertTrue(table.getComponentPopupMenu() != null, tableName);
+				}
+				JTable reports = (JTable) field(panel, "reportTable");
+				assertTrue(!buttons.get("Mark noted by Safety Officer").isEnabled());
+				assertTrue(!buttons.get("Edit block").isEnabled());
+				assertTrue(reports.getComponentPopupMenu().getComponentCount() >= 2);
+				assertTrue(((JTable) field(panel, "analysisTable")).getComponentPopupMenu().getComponentCount() >= 4);
+			} catch (ReflectiveOperationException exception) {
+				throw new IllegalStateException(exception);
+			}
+		});
+	}
+
 	private static Object field(Object target, String name) throws ReflectiveOperationException {
 		var field = target.getClass().getDeclaredField(name);
 		field.setAccessible(true);
