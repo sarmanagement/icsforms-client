@@ -1054,3 +1054,12 @@ Human platform verification remains unrun.
 
 - The text and note areas now stretch to fill the dialog instead of leaving
   blank space below fixed-height rows.
+
+### ICS 202 included forms refinements
+
+- The adapted clue log is no longer a separate checkbox; it is a print-time
+  option, so stored "Clue Log (ICS 233-CG adapted)" entries load as "Clue Log".
+- The map packet checkbox shares the row with the "Other items" field, whose
+  label no longer carries a separator hint.
+- The read-only "IAP page (auto)" field is removed from the tab; the page is
+  still assigned during PDF export.

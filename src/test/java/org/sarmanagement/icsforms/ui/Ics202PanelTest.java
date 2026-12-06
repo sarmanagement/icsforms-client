@@ -685,6 +685,23 @@ class Ics202PanelTest {
 	}
 
 	@Test
+	void adaptedClueLogFoldsIntoClueLogAndMapPacketRoundTrips() throws Exception {
+		AppController controller = sampleController();
+		controller.getData().getForm202().setIncidentActionPlanAttachments(
+				List.of("Clue Log (ICS 233-CG adapted)", "Map packet", "Other"));
+		Ics202Panel panel = new Ics202Panel(controller);
+		SwingUtilities.invokeAndWait(() -> {
+			panel.refreshFromModel();
+			panel.pushToModel();
+		});
+		List<String> saved = controller.getData().getForm202().getIncidentActionPlanAttachments();
+		assertTrue(saved.contains("Clue Log"));
+		assertFalse(saved.contains("Clue Log (ICS 233-CG adapted)"));
+		assertTrue(saved.contains("Map packet"));
+		assertTrue(saved.contains("Other"));
+	}
+
+	@Test
 	void attachmentsUseFourColumnsAutoCheckContentAndKeepAdditionalItems() throws Exception {
 		AppController controller = sampleController();
 		controller.getData().getForm202().setIncidentActionPlanAttachments(List.of("Mystery sheet", "Radio plan"));

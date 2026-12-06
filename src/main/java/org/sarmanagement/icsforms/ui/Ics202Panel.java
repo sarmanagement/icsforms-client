@@ -64,7 +64,6 @@ private final EditorCommitGuard editorCommitGuard;
 	private final JTextField preparedByPositionField = UiSupport.textField();
 	private final JTextField approvedByNameField = UiSupport.textField();
 	private final javax.swing.JSpinner approvedDateTimeField = UiSupport.dateTimeSpinner();
-	private final JTextField iapPageField = UiSupport.textField();
 	private AppController.IncidentBinding objectiveBinding;
 	private boolean objectiveDialogOpen;
 
@@ -92,9 +91,6 @@ private final EditorCommitGuard editorCommitGuard;
 		preparedByPositionField.setEditable(false);
 		UiSupport.addRow(form, 7, "Incident commander", approvedByNameField);
 		UiSupport.addRow(form, 8, "IC Approval date/time", approvedDateTimeField);
-		iapPageField.setEditable(false);
-		iapPageField.setToolTipText("Assigned automatically when the IAP bundle PDF is exported");
-		UiSupport.addRow(form, 9, "IAP page (auto)", iapPageField);
 		JScrollPane scrollPane = new JScrollPane(form);
 		scrollPane.setBorder(BorderFactory.createEmptyBorder());
 		add(scrollPane, BorderLayout.CENTER);
@@ -511,7 +507,6 @@ private final EditorCommitGuard editorCommitGuard;
 		preparedByPositionField.setText(nullSafe(form.getPreparedByPositionTitle()));
 		approvedByNameField.setText(nullSafe(form.getApprovedByIncidentCommanderName()));
 		UiSupport.loadDateTime(approvedDateTimeField, form.getApprovedDateTime());
-		iapPageField.setText(nullSafe(form.getIapPage()));
 		editorCommitGuard.rebase();
 	}
 
@@ -547,7 +542,6 @@ private final EditorCommitGuard editorCommitGuard;
 		form.setPreparedByName(preparedByNameField.getText().trim());
 		form.setPreparedByPositionTitle(preparedByPositionField.getText().trim());
 		form.setApprovedDateTime(UiSupport.readDateTime(approvedDateTimeField));
-		form.setIapPage(iapPageField.getText().trim());
 	}
 
 	/** Compact ordered grid; only objective text is editable inline. */
@@ -761,9 +755,13 @@ private final EditorCommitGuard editorCommitGuard;
 		checks.setOpaque(false);
 		formChecks.values().forEach(checks::add);
 		panel.add(checks, BorderLayout.NORTH);
-		JPanel other = new JPanel(new BorderLayout(4, 0));
+		JPanel other = new JPanel(new BorderLayout(6, 0));
 		other.setOpaque(false);
-		other.add(UiSupport.label("Other items (separate with ;)", additionalFormsField), BorderLayout.WEST);
+		JPanel label = new JPanel(new BorderLayout(6, 0));
+		label.setOpaque(false);
+		label.add(includeMapPacket, BorderLayout.WEST);
+		label.add(UiSupport.label("Other items", additionalFormsField), BorderLayout.CENTER);
+		other.add(label, BorderLayout.WEST);
 		other.add(additionalFormsField, BorderLayout.CENTER);
 		panel.add(other, BorderLayout.SOUTH);
 		return panel;
@@ -777,15 +775,15 @@ private final EditorCommitGuard editorCommitGuard;
 				"ICS 205", includeIcs205, "ICS 208", includeIcs208, "ICS 215A", includeIcs215a, "ICS 206",
 				includeIcs206, "ICS 206CANINE", includeCanine206, "SAR Task Assignment", includeSarTaskAssignment);
 		for (String key : org.sarmanagement.icsforms.pdf.FormOrder.formKeys()) {
-			formChecks.put(key, existing.getOrDefault(key, new JCheckBox(key)));
+			// The adapted clue log is a print-time variant of the clue log, not a separate inclusion choice.
+			if (!PdfPrintOptionsPanel.ADAPTED_CLUE_LOG.equals(key)) {
+				formChecks.put(key, existing.getOrDefault(key, new JCheckBox(key)));
+			}
 		}
-		formChecks.put("Map packet", includeMapPacket);
+		includeMapPacket.setOpaque(false);
 		formChecks.forEach((key, check) -> {
 			check.setOpaque(false);
 			check.setToolTipText(MainFrame.exportFormDisplayLabel(key));
-			if (key.startsWith("Clue Log (")) {
-				check.setText("Clue Log (adapted)");
-			}
 		});
 	}
 
@@ -824,10 +822,13 @@ private final EditorCommitGuard editorCommitGuard;
 	 */
 	private void setIncludedForms(List<String> items) {
 		formChecks.values().forEach(check -> check.setSelected(false));
+		includeMapPacket.setSelected(false);
 		List<String> additional = new ArrayList<>();
-		for (String item : items) {
-			JCheckBox match = formChecks.entrySet().stream().filter(entry -> entry.getKey().equalsIgnoreCase(item))
-					.map(java.util.Map.Entry::getValue).findFirst().orElse(null);
+		for (String requested : items) {
+			String item = PdfPrintOptionsPanel.ADAPTED_CLUE_LOG.equalsIgnoreCase(requested) ? "Clue Log" : requested;
+			JCheckBox match = "Map packet".equalsIgnoreCase(item) ? includeMapPacket
+					: formChecks.entrySet().stream().filter(entry -> entry.getKey().equalsIgnoreCase(item))
+							.map(java.util.Map.Entry::getValue).findFirst().orElse(null);
 			if (match != null) {
 				match.setSelected(true);
 			} else {
@@ -850,6 +851,9 @@ private final EditorCommitGuard editorCommitGuard;
 				items.add(key);
 			}
 		});
+		if (includeMapPacket.isSelected()) {
+			items.add("Map packet");
+		}
 		items.addAll(lines(additionalFormsField.getText().replace(';', '\n')));
 		return items;
 	}
