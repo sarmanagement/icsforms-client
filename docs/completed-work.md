@@ -1188,3 +1188,8 @@ Human platform verification remains unrun.
   proposed, and the review table still shows each facility's 24-hour status.
 - The directory tab is now "Facilities and Routes Directory"; the plan tab shows "Veterinary Hospitals (n)" with
   the accepted facility count.
+
+## Left-aligned table button rows
+
+- The Safety tab's hazard analysis, ICS 208 message block and hazard report button rows were centered; they are now
+  left-aligned like every other row of buttons below a table.

@@ -30,6 +30,43 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class SafetyPanelTest {
 	@Test
+	void buttonRowsBelowTablesAreLeftAligned() throws Exception {
+		AppData data = new AppData();
+		data.setIncidentMode(IncidentMode.SAR);
+		AppController controller = IncidentStoreTestFixtures.controller(data);
+		SwingUtilities.invokeAndWait(() -> {
+			SafetyPanel panel = new SafetyPanel(controller);
+			java.util.List<javax.swing.JButton> buttons = new java.util.ArrayList<>();
+			collectButtons(panel, buttons);
+			int rows = 0;
+			for (javax.swing.JButton button : buttons) {
+				if (button.getParent().getLayout() instanceof java.awt.FlowLayout flow) {
+					rows++;
+					assertEquals(java.awt.FlowLayout.LEADING, flow.getAlignment(), button.getText());
+				}
+			}
+			assertTrue(rows > 0);
+		});
+	}
+
+	/**
+	 * Collects every button in a component tree.
+	 *
+	 * @param component root to search.
+	 * @param found receives the buttons.
+	 */
+	private static void collectButtons(java.awt.Component component, java.util.List<javax.swing.JButton> found) {
+		if (component instanceof javax.swing.JButton button && button.getParent() != null) {
+			found.add(button);
+		}
+		if (component instanceof java.awt.Container container) {
+			for (java.awt.Component child : container.getComponents()) {
+				collectButtons(child, found);
+			}
+		}
+	}
+
+	@Test
 	void identicalHazardRowsRetainSelectedIdentityAcrossReorderButNotReplacement() throws Exception {
 		AppData data = new AppData();
 		data.setIncidentMode(IncidentMode.SAR);

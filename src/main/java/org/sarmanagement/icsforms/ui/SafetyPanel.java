@@ -409,7 +409,7 @@ public class SafetyPanel extends JPanel {
 		UiSupport.addRow(metadata, 3, "Prepared (yyyy-MM-dd'T'HH:mm)", analysisPreparedField);
 		UiSupport.addRow(metadata, 4, "SAR hazard report coverage", hazardReportCoverage);
 		analysisTable.setFillsViewportHeight(true);
-		JPanel actions = new JPanel();
+		JPanel actions = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEADING));
 		button(actions, "Add hazard", () -> editAnalysisRow(-1));
 		JButton edit = button(actions, "Edit selected", () -> editAnalysisRow(analysisTable.getSelectedRow()));
 		JButton up = button(actions, "Move up", () -> moveAnalysisRow(-1));
@@ -461,7 +461,7 @@ public class SafetyPanel extends JPanel {
 		UiSupport.section(blocks, "Hazard and precautions blocks");
 		messageTable.setFillsViewportHeight(true);
 		blocks.add(new JScrollPane(messageTable), BorderLayout.CENTER);
-		JPanel blockActions = new JPanel();
+		JPanel blockActions = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEADING));
 		button(blockActions, "Add block", () -> editMessageBlock(-1));
 		JButton editBlock = button(blockActions, "Edit block", () -> editMessageBlock(messageTable.getSelectedRow()));
 		JButton removeBlock = button(blockActions, "Remove block", this::removeMessageBlock);
@@ -517,7 +517,7 @@ public class SafetyPanel extends JPanel {
 		panel.add(new JLabel("Reported hazards from all operational periods. Link each report to the 215A or record "
 				+ "that the Safety Officer has noted it."), BorderLayout.NORTH);
 		panel.add(new JScrollPane(reportTable), BorderLayout.CENTER);
-		JPanel actions = new JPanel();
+		JPanel actions = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEADING));
 		actions.add(promote);
 		JButton noted = button(actions, "Mark noted by Safety Officer", this::acknowledgeHazardReport);
 		TableActions.enableOnSelection(reportTable, promote, noted);
