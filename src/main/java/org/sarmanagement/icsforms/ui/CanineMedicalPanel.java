@@ -83,7 +83,7 @@ public class CanineMedicalPanel extends JPanel {
 	private final JButton geocodeBaseButton = new JButton("Look up address…");
 	private final JButton setBaseCoordinatesButton = new JButton("Set coordinates");
 	private final JButton calculateRoutesButton = new JButton("3. Calculate routes");
-	private final JButton previewSelectionButton = new JButton("4. Review closest 24-hour vets…");
+	private final JButton previewSelectionButton = new JButton("4. Review closest…");
 	private final JButton geocodeVetButton = new JButton("2. Look up selected address(es)…");
 	private final JButton includeSelectedButton = new JButton("Include selected directory rows");
 	private final DefaultTableModel directoryModel = new DefaultTableModel(new String[] {
@@ -138,6 +138,7 @@ public class CanineMedicalPanel extends JPanel {
 	private final JButton cancelRequest = new JButton("Cancel request");
 	private final JTabbedPane workspace = new JTabbedPane();
 	private final JTabbedPane planSections = new JTabbedPane();
+	private java.awt.Component hospitalArea;
 	private Consumer<String> exportRequest = ignored -> { };
 	private boolean loading;
 	private boolean flushing;
@@ -254,7 +255,7 @@ public class CanineMedicalPanel extends JPanel {
 				BorderLayout.SOUTH);
 		add(heading, BorderLayout.NORTH);
 		workspace.addTab("Canine ICS 206CANINE plan", UiSupport.verticalScroll(buildPlanFields()));
-		workspace.addTab("Veterinary facilities and routes", buildDirectoryArea());
+		workspace.addTab("Facilities and Routes Directory", buildDirectoryArea());
 		add(workspace, BorderLayout.CENTER);
 		progress.setIndeterminate(true);
 		progress.setVisible(false);
@@ -460,8 +461,8 @@ public class CanineMedicalPanel extends JPanel {
 		note.add(new JLabel("<html><b>Workflow:</b> 1. Load a regional JSON/CSV directory. "
 				+ "2. Resolve the base coordinates and select facilities without coordinates to look up/confirm "
 				+ "each address. 3. Calculate road routes for facilities with coordinates. "
-				+ "4. Review the closest confirmed 24-hour facilities sorted by road distance and add the "
-				+ "selected results to the plan. Availability does not limit route calculations.</html>"));
+				+ "4. Review the closest facilities sorted by road distance and add the "
+				+ "selected results to the plan; each shows its 24-hour status. Availability does not limit route calculations.</html>"));
 		note.add(createAttribution());
 		root.add(note, BorderLayout.SOUTH);
 		return root;
@@ -582,7 +583,8 @@ public class CanineMedicalPanel extends JPanel {
 		procedures.setWrapStyleWord(true);
 		planSections.addTab("Aid Stations & Special Procedures", buildAidAndProceduresArea());
 		planSections.addTab("Transportation", buildTransportArea());
-		planSections.addTab("Veterinary Hospitals", buildVeterinaryHospitalArea());
+		hospitalArea = buildVeterinaryHospitalArea();
+		planSections.addTab("Veterinary Hospitals (0)", hospitalArea);
 		JPanel review = new JPanel(new GridLayout(2, 4, 4, 2));
 		UiSupport.section(review, "Preparation / Safety review");
 		review.add(UiSupport.label("Medical Unit Leader", preparedBy));
@@ -932,7 +934,10 @@ public class CanineMedicalPanel extends JPanel {
 		watch(aidStations, false);
 		watch(transportServices, false);
 		directoryModel.addTableModelListener(event -> inputChanged(true));
-		selectionModel.addTableModelListener(event -> inputChanged(false));
+		selectionModel.addTableModelListener(event -> {
+			updateHospitalTabTitle();
+			inputChanged(false);
+		});
 		transportModel.addTableModelListener(event -> inputChanged(false));
 		directoryTable.getSelectionModel().addListSelectionListener(event -> refreshWorkflowControls());
 	}
@@ -1108,6 +1113,16 @@ public class CanineMedicalPanel extends JPanel {
 		directoryModel.setRowCount(0);
 		for (VetFacility facility : facilities) {
 			directoryModel.addRow(directoryRow(facility));
+		}
+	}
+
+	/**
+	 * Shows the count of accepted veterinary hospitals in the plan section tab title.
+	 */
+	private void updateHospitalTabTitle() {
+		int index = planSections.indexOfComponent(hospitalArea);
+		if (index >= 0) {
+			planSections.setTitleAt(index, "Veterinary Hospitals (" + selectionModel.getRowCount() + ")");
 		}
 	}
 
@@ -2103,7 +2118,7 @@ public class CanineMedicalPanel extends JPanel {
 				integer(shortlistLimit.getText(), VetShortlistSelector.DEFAULT_LIMIT));
 		if (proposal.isEmpty()) {
 			JOptionPane.showMessageDialog(this,
-					"No current ORS driving results for confirmed 24-hour facilities. Resolve locations and calculate routes first.",
+					"No current ORS driving results for facilities. Resolve locations and calculate routes first.",
 					"No route proposal", JOptionPane.INFORMATION_MESSAGE);
 			return;
 		}
@@ -2128,7 +2143,7 @@ public class CanineMedicalPanel extends JPanel {
 		pane.setInitialValue(addSelected);
 		TableActions.enableOnSelection(previewTable, addSelected);
 		TableActions.installContextMenu(previewTable, addSelected);
-		javax.swing.JDialog dialog = pane.createDialog(this, "Review nearest confirmed 24-hour road routes");
+		javax.swing.JDialog dialog = pane.createDialog(this, "Review nearest road routes");
 		dialog.setVisible(true);
 		dialog.dispose();
 		int choice = pane.getValue() instanceof Integer value ? value : -1;

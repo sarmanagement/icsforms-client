@@ -1181,3 +1181,10 @@ Human platform verification remains unrun.
   draft and shared values side by side. Per field the operator can keep the draft, use the shared value, or
   enter a new value; "Decide later" keeps the tab and the red marker. Autosave no longer logs a warning for
   every tick while such a draft is retained.
+
+## Canine plan: review closest and tab labels
+
+- "4. Review closest…" no longer requires 24-hour status; any facility with a current ORS road route is
+  proposed, and the review table still shows each facility's 24-hour status.
+- The directory tab is now "Facilities and Routes Directory"; the plan tab shows "Veterinary Hospitals (n)" with
+  the accepted facility count.

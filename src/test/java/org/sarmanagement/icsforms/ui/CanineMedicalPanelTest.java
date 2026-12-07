@@ -155,7 +155,13 @@ class CanineMedicalPanelTest {
 			assertEquals(3, panel.planSectionTabs().getTabCount());
 			assertEquals("Aid Stations & Special Procedures", panel.planSectionTabs().getTitleAt(0));
 			assertEquals("Transportation", panel.planSectionTabs().getTitleAt(1));
-			assertEquals("Veterinary Hospitals", panel.planSectionTabs().getTitleAt(2));
+			assertEquals("Veterinary Hospitals (0)", panel.planSectionTabs().getTitleAt(2));
+			javax.swing.table.DefaultTableModel accepted = (javax.swing.table.DefaultTableModel) ((JTable) fieldValue(
+					panel, "selectionTable")).getModel();
+			accepted.addRow(new Object[accepted.getColumnCount()]);
+			assertEquals("Veterinary Hospitals (1)", panel.planSectionTabs().getTitleAt(2));
+			accepted.setRowCount(0);
+			assertEquals("Veterinary Hospitals (0)", panel.planSectionTabs().getTitleAt(2));
 			Component aidAndProcedures = panel.planSectionTabs().getComponentAt(0);
 			assertTrue(containsComponent(aidAndProcedures, (javax.swing.JTextArea) fieldValue(panel, "aidStations")));
 			assertTrue(containsComponent(aidAndProcedures, (javax.swing.JTextArea) fieldValue(panel, "procedures")));
@@ -295,7 +301,7 @@ class CanineMedicalPanelTest {
 	}
 
 	@Test
-	void routingActionsRequireCoordinatesAndAConfirmedCurrentRoute() throws Exception {
+	void routingActionsRequireCoordinatesAndACurrentRoute() throws Exception {
 		AppData data = new AppData();
 		data.getStagingLocation().setAddress("1 Fictional Base Road");
 		data.getStagingLocation().setResolution("Confirmed base", 42.0, -71.0, "manual", "test", null);
@@ -316,9 +322,9 @@ class CanineMedicalPanelTest {
 					data.getStagingLocation().getGeneration());
 			panel.refreshFromModel();
 			assertTrue(preview.isEnabled());
-			facility.setAvailable24Hours(false);
+			facility.setAvailable24Hours(null);
 			panel.refreshFromModel();
-			assertFalse(preview.isEnabled());
+			assertTrue(preview.isEnabled());
 		});
 	}
 

@@ -128,7 +128,7 @@ class OpenRouteServiceClientTest {
 	}
 
 	@Test
-	void unresolvedStatusesAndNonRoadEstimatesCannotEnterTheAutomaticShortlist() throws Exception {
+	void nonRoadEstimatesCannotEnterTheShortlistButUnknownAvailabilityCan() throws Exception {
 		StagingLocation staging = new StagingLocation();
 		staging.setAddress("Base");
 		staging.setResolution("Confirmed base", 42, -71, "manual", "confirmed", null);
@@ -146,6 +146,12 @@ class OpenRouteServiceClientTest {
 				staging.getGeneration());
 
 		assertEquals(1, selected.size());
+		assertEquals("Unconfirmed", selected.get(0).getName());
+		List<VetFacility> all = new VetShortlistSelector().propose(directory.getFacilities(), 10,
+				staging.getGeneration());
+		assertEquals(List.of("Unconfirmed", "Nearest", "Second"), all.stream().map(VetFacility::getName).toList());
+		selected = new VetShortlistSelector().propose(directory.getFacilities().subList(0, 3), 1,
+				staging.getGeneration());
 		assertEquals("Nearest", selected.get(0).getName());
 		selected.get(0).setName("Plan-only edit");
 		assertEquals("Nearest", directory.getFacilities().get(0).getName());
