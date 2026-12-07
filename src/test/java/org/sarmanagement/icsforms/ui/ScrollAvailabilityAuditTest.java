@@ -133,6 +133,15 @@ class ScrollAvailabilityAuditTest {
 		}
 	}
 
+	private static String ancestors(Component c) {
+		StringBuilder sb = new StringBuilder();
+		for (Component p = c.getParent(); p != null && sb.length() < 600; p = p.getParent()) {
+			sb.append(p.getClass().getSimpleName()).append(p.getSize().height).append('/')
+					.append(p.getPreferredSize().height).append(' ');
+		}
+		return sb.toString();
+	}
+
 	private static void check(Component page, String name, List<String> problems) {
 		squeezed(page, name, problems, false);
 	}
@@ -147,7 +156,9 @@ class ScrollAvailabilityAuditTest {
 					|| view instanceof javax.swing.JList || view instanceof javax.swing.JTree;
 			if (tableLike && scroll.getViewport().getHeight() < (view instanceof JTextComponent ? 30 : 45)) {
 				problems.add(name + ": collapsed " + view.getClass().getSimpleName() + " viewport "
-						+ scroll.getViewport().getHeight());
+						+ scroll.getViewport().getHeight() + " (scroll preferred " + scroll.getPreferredSize()
+						+ ", minimum " + scroll.getMinimumSize() + ", font height "
+						+ view.getFontMetrics(view.getFont()).getHeight() + ", ancestors " + ancestors(scroll) + ")");
 			}
 			if (!tableLike && view instanceof Container k) {
 				// scrolled container: children get full preferred size, nothing is squeezed
