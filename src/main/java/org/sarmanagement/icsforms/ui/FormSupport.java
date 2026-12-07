@@ -250,6 +250,33 @@ final class FormSupport {
 	}
 
 	/**
+	 * Builds one line holding an incident name field followed by a captioned incident number field, for use as the
+	 * component of a row labelled with the name caption.
+	 *
+	 * @param nameField incident name input, which takes the spare width.
+	 * @param numberLabel caption for the number field.
+	 * @param numberField incident number input.
+	 * @return transparent panel with both inputs on a single line.
+	 */
+	static JPanel nameAndNumberRow(JTextField nameField, String numberLabel, JTextField numberField) {
+		JPanel panel = new JPanel(new java.awt.GridBagLayout());
+		panel.setOpaque(false);
+		java.awt.GridBagConstraints constraints = new java.awt.GridBagConstraints();
+		constraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
+		constraints.weightx = 1.0;
+		panel.add(nameField, constraints);
+		JLabel label = new JLabel(numberLabel);
+		label.setLabelFor(numberField);
+		constraints = new java.awt.GridBagConstraints();
+		constraints.insets = new java.awt.Insets(0, 12, 0, 6);
+		panel.add(label, constraints);
+		numberField.setColumns(14);
+		constraints = new java.awt.GridBagConstraints();
+		panel.add(numberField, constraints);
+		return panel;
+	}
+
+	/**
 	 * Gives a component a titled border and, when it has none, the same text as its
 	 * accessible name so assistive technology announces the group.
 	 *

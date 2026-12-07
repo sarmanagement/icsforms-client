@@ -17,6 +17,7 @@ import java.lang.reflect.Field;
 import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -76,6 +77,30 @@ class IncidentContextPanelTest {
 				IncidentContextPanel.defaultPeriodEnd(java.time.LocalDateTime.of(2026, 1, 1, 8, 30), utc));
 		assertEquals(java.time.LocalDateTime.of(2026, 1, 2, 0, 0),
 				IncidentContextPanel.defaultPeriodEnd(java.time.LocalDateTime.of(2026, 1, 1, 16, 10), utc));
+	}
+
+	@Test
+	void incidentNameAndNumberShareALineAndNumberIsStoredOnTheBriefing() throws Exception {
+		AppData data = new AppData();
+		AppController controller = IncidentStoreTestFixtures.controller(data);
+		SwingUtilities.invokeAndWait(() -> {
+			IncidentContextPanel panel = new IncidentContextPanel(controller);
+			panel.refreshFromModel();
+			{
+				javax.swing.JTextField name = (javax.swing.JTextField) Ics205PanelTest.field(panel, "incidentNameField");
+				javax.swing.JTextField number = (javax.swing.JTextField) Ics205PanelTest.field(panel,
+						"incidentNumberField");
+				assertSame(name.getParent(), number.getParent());
+				name.setText("Fictional Search");
+				number.setText("2026-0042");
+				assertTrue(panel.pushToModel());
+				assertEquals("Fictional Search", data.getIncidentContext().getIncidentName());
+				assertEquals("2026-0042", data.getForm201().getIncidentNumber());
+				data.getForm201().setIncidentNumber("2026-0043");
+				panel.refreshFromModel();
+				assertEquals("2026-0043", number.getText());
+			}
+		});
 	}
 
 	@Test

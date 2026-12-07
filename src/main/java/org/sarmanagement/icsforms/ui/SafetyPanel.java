@@ -152,8 +152,6 @@ public class SafetyPanel extends JPanel {
 	private void watchEditorFields() {
 		Supplier<Ics215aForm> analysis = () -> controller.getData().getForm215a();
 		Supplier<Ics208Form> message = () -> controller.getData().getForm208();
-		watch(incidentNumberField, value -> analysis.get().setIncidentNumber(value.trim()));
-		watch(safetyOfficerField, value -> analysis.get().setSafetyOfficerName(value.trim()));
 		watch(operationsChiefField, value -> analysis.get().setOperationsSectionChiefName(value.trim()));
 		watchDateTime(analysisPreparedField, value -> analysis.get().setPreparedDateTime(value));
 		watch(freeText, value -> message.get().setFreeText(value));
@@ -275,8 +273,9 @@ public class SafetyPanel extends JPanel {
 		bringForward.setEnabled(controller.canReusePlans());
 		AppData data = controller.getData();
 		Ics215aForm analysis = data.getForm215a();
-		incidentNumberField.setText(analysis.getIncidentNumber());
-		safetyOfficerField.setText(analysis.getSafetyOfficerName());
+		incidentNumberField.setText(sharedIncidentNumber(data));
+		safetyOfficerField.setText(MedicalRoleSupport.safetyOfficerName(data).isBlank() ? analysis.getSafetyOfficerName()
+				: MedicalRoleSupport.safetyOfficerName(data));
 		operationsChiefField.setText(analysis.getOperationsSectionChiefName());
 		analysisPreparedField.setText(isoDateTime(analysis.getPreparedDateTime()));
 		analysisTableModel.setRowCount(0);
@@ -324,12 +323,24 @@ public class SafetyPanel extends JPanel {
 	}
 
 	/**
+	 * Resolves the incident number shared with the Shared tab and ICS 201, falling back to a number saved on the
+	 * ICS 215A by older versions.
+	 *
+	 * @param data incident data.
+	 * @return incident number, possibly blank.
+	 */
+	private static String sharedIncidentNumber(AppData data) {
+		String shared = data.getForm201().getIncidentNumber();
+		return shared == null || shared.isBlank() ? data.getForm215a().getIncidentNumber() : shared;
+	}
+
+	/**
 	 * Writes Safety panel values after the editor binding has been validated.
 	 */
 	private void flushToModel() {
 		AppData data = controller.getData();
 		Ics215aForm analysis = data.getForm215a();
-		analysis.setIncidentNumber(incidentNumberField.getText().trim());
+		analysis.setIncidentNumber(sharedIncidentNumber(data));
 		analysis.setSafetyOfficerName(safetyOfficerField.getText().trim());
 		analysis.setOperationsSectionChiefName(operationsChiefField.getText().trim());
 		analysis.setPreparedDateTime(parseDateTime(analysisPreparedField.getText()));
@@ -388,6 +399,10 @@ public class SafetyPanel extends JPanel {
 	private JPanel buildAnalysisPanel() {
 		JPanel panel = new JPanel(new BorderLayout(6, 6));
 		JPanel metadata = UiSupport.formPanel();
+		incidentNumberField.setEditable(false);
+		incidentNumberField.setToolTipText("Set on the Shared tab or ICS 201 page 1");
+		safetyOfficerField.setEditable(false);
+		safetyOfficerField.setToolTipText("Set in the Organizational chart");
 		UiSupport.addRow(metadata, 0, "Incident number", incidentNumberField);
 		UiSupport.addRow(metadata, 1, "Safety Officer", safetyOfficerField);
 		UiSupport.addRow(metadata, 2, "Operations Section Chief", operationsChiefField);

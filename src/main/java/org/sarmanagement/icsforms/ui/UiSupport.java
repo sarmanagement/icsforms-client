@@ -409,6 +409,21 @@ final class UiSupport {
 	}
 
 	/**
+	 * Builds one line holding an incident name field followed by a captioned incident number field.
+	 *
+	 * @param nameField
+	 *            incident name input.
+	 * @param numberLabel
+	 *            caption for the number field.
+	 * @param numberField
+	 *            incident number input.
+	 * @return transparent panel with both inputs on a single line.
+	 */
+	static JPanel nameAndNumberRow(JTextField nameField, String numberLabel, JTextField numberField) {
+		return FormSupport.nameAndNumberRow(nameField, numberLabel, numberField);
+	}
+
+	/**
 	 * A caption paired with the component it describes in an inline row.
 	 *
 	 * @param label

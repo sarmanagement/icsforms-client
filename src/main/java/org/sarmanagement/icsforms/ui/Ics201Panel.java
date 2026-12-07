@@ -39,6 +39,9 @@ public class Ics201Panel extends JPanel {
 	private final JLabel phaseNoteLabel = new JLabel();
 	private final JTextField incidentNameField = UiSupport.textField();
 	private final JTextField incidentNumberField = UiSupport.textField();
+	/** Incident name and number as last loaded or written, so unchanged fields never overwrite shared edits. */
+	private String loadedIncidentName = "";
+	private String loadedIncidentNumber = "";
 	private final JSpinner dateTimeInitiatedSpinner = UiSupport.dateTimeSpinner();
 	private final JTextArea mapSketchArea = UiSupport.textArea(8);
 	private final JTextArea situationSummaryArea = UiSupport.textArea(8);
@@ -72,7 +75,6 @@ public class Ics201Panel extends JPanel {
 		this.controller = controller;
 		editorCommitGuard = controller.createEditorCommitGuard();
 
-		incidentNameField.setEditable(false);
 		configureNoteLabel();
 		buildPages();
 
@@ -86,6 +88,8 @@ public class Ics201Panel extends JPanel {
 		IncidentContext context = controller.getData().getIncidentContext();
 		incidentNameField.setText(resolveIncidentName(form, context));
 		incidentNumberField.setText(safe(form.getIncidentNumber()));
+		loadedIncidentName = incidentNameField.getText();
+		loadedIncidentNumber = incidentNumberField.getText();
 		UiSupport.loadDateTime(dateTimeInitiatedSpinner, toDateTime(form.getDateInitiated(), form.getTimeInitiated()));
 		mapSketchArea.setText(safe(form.getMapSketch()));
 		situationSummaryArea.setText(safe(form.getSituationSummary()));
@@ -114,8 +118,16 @@ public class Ics201Panel extends JPanel {
 		UiSupport.commitTableEdits(actionTable, resourceSummaryTable);
 		Ics201Form form = controller.getData201();
 		IncidentContext context = controller.getData().getIncidentContext();
+		String incidentName = incidentNameField.getText().trim();
+		if (!incidentNameField.getText().equals(loadedIncidentName)) {
+			context.setIncidentName(incidentName);
+			loadedIncidentName = incidentNameField.getText();
+		}
 		form.setIncidentName(resolveIncidentName(form, context));
-		form.setIncidentNumber(incidentNumberField.getText().trim());
+		if (!incidentNumberField.getText().equals(loadedIncidentNumber)) {
+			form.setIncidentNumber(incidentNumberField.getText().trim());
+			loadedIncidentNumber = incidentNumberField.getText();
+		}
 		if (!UiSupport.dateTimeUnchanged(dateTimeInitiatedSpinner)) {
 			LocalDateTime dt = UiSupport.readDateTime(dateTimeInitiatedSpinner);
 			form.setDateInitiated(dt == null ? null : dt.toLocalDate());
@@ -149,13 +161,13 @@ public class Ics201Panel extends JPanel {
 	private JPanel buildPageOne() {
 		JPanel form = UiSupport.formPanel();
 		UiSupport.section(form, "ICS 201 - Page 1");
-		UiSupport.addRow(form, 0, "1. Incident Name", incidentNameField);
-		UiSupport.addRow(form, 1, "2. Incident Number", incidentNumberField);
-		UiSupport.addRow(form, 2, "3. Date/Time Initiated", dateTimeInitiatedSpinner);
-		UiSupport.addRow(form, 3, "4. Map/Sketch (description/reference)", new JScrollPane(mapSketchArea));
-		UiSupport.addRow(form, 4, "5. Situation Summary and Health and Safety Briefing",
+		UiSupport.addRow(form, 0, "1. Incident Name",
+				UiSupport.nameAndNumberRow(incidentNameField, "2. Incident Number", incidentNumberField));
+		UiSupport.addRow(form, 1, "3. Date/Time Initiated", dateTimeInitiatedSpinner);
+		UiSupport.addRow(form, 2, "4. Map/Sketch (description/reference)", new JScrollPane(mapSketchArea));
+		UiSupport.addRow(form, 3, "5. Situation Summary and Health and Safety Briefing",
 				new JScrollPane(situationSummaryArea));
-		UiSupport.addWideRow(form, 5, buildPreparerPanel());
+		UiSupport.addWideRow(form, 4, buildPreparerPanel());
 		return form;
 	}
 
@@ -304,6 +316,7 @@ public class Ics201Panel extends JPanel {
 	}
 
 	private void setFormEditable(boolean editable) {
+		incidentNameField.setEditable(editable);
 		incidentNumberField.setEditable(editable);
 		dateTimeInitiatedSpinner.setEnabled(editable);
 		mapSketchArea.setEditable(editable);

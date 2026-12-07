@@ -54,6 +54,9 @@ public class IncidentContextPanel extends JPanel {
 
 	// Editable fields
 	private final JTextField incidentNameField = UiSupport.textField();
+	private final JTextField incidentNumberField = UiSupport.textField();
+	/** Incident number as last loaded or written, so an unchanged field never overwrites an ICS 201 edit. */
+	private String loadedIncidentNumber = "";
 	/** Period lengths, in hours, offered as end-time shortcuts. */
 	private static final int[] PERIOD_LENGTH_HOURS = {8, 12, 24};
 	/** Length, in hours, of the period offered when starting now. */
@@ -115,7 +118,8 @@ public class IncidentContextPanel extends JPanel {
 		// --- Editable context section ---
 		JPanel editForm = UiSupport.formPanel();
 		UiSupport.section(editForm, "Shared Incident Context");
-		UiSupport.addRow(editForm, 0, "Incident name", incidentNameField);
+		UiSupport.addRow(editForm, 0, "Incident name",
+				UiSupport.nameAndNumberRow(incidentNameField, "Incident number", incidentNumberField));
 		UiSupport.addRow(editForm, 1, "Operational period", periodRow());
 		UiSupport.addRow(editForm, 2, "Task map / CalTopo id", taskMapField);
 
@@ -301,6 +305,8 @@ public class IncidentContextPanel extends JPanel {
 	public void refreshFromModel() {
 		IncidentContext context = controller.getData().getIncidentContext();
 		incidentNameField.setText(nullSafe(context.getIncidentName()));
+		incidentNumberField.setText(nullSafe(controller.getData201().getIncidentNumber()));
+		loadedIncidentNumber = incidentNumberField.getText();
 		UiSupport.loadDateTime(startField, context.getOperationalPeriodStart());
 		UiSupport.loadDateTime(endField, context.getOperationalPeriodEnd());
 		taskMapField.setText(nullSafe(context.getTaskMap()));
@@ -360,6 +366,10 @@ public class IncidentContextPanel extends JPanel {
 	private void flushToModel() {
 		IncidentContext context = controller.getData().getIncidentContext();
 		context.setIncidentName(incidentNameField.getText().trim());
+		if (!incidentNumberField.getText().equals(loadedIncidentNumber)) {
+			controller.getData201().setIncidentNumber(incidentNumberField.getText().trim());
+			loadedIncidentNumber = incidentNumberField.getText();
+		}
 		context.setOperationalPeriodStart(UiSupport.readDateTime(startField));
 		context.setOperationalPeriodEnd(UiSupport.readDateTime(endField));
 		context.setTaskMap(taskMapField.getText().trim());

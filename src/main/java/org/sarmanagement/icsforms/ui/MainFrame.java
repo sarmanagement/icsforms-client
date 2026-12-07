@@ -3555,7 +3555,8 @@ public class MainFrame extends JFrame {
 		int selectedLogIndex = remoteRefresh ? -1 : selectedLogIndex(selectedComponent);
 		refreshEditor(fullRefresh, incidentContextPanel, incidentContextPanel::refreshFromModel,
 				data.getIncidentContext(), data.getIapPhase(), controller.getStoreDisplayLabel(), data.getOrganizationalChart(), data.getTCards(),
-				data.getIncidentLocations(), data.getCanineRoutingBaseLocationId(), data.getOperationalPeriodHistory());
+				data.getIncidentLocations(), data.getCanineRoutingBaseLocationId(), data.getOperationalPeriodHistory(),
+				data.getForm201());
 		refreshEditor(fullRefresh, organizationalChartPanel, organizationalChartPanel::refreshFromModel,
 				data.getIncidentContext(), data.getOrganizationalChart(), data.getTCards(),
 				data.getForm207(), data.getMedicalUnitLeaderAssignment());
@@ -3589,7 +3590,7 @@ public class MainFrame extends JFrame {
 		refreshEditor(fullRefresh, safetyPanel, safetyPanel::refreshFromModel,
 				data.getIncidentContext(), data.getIncidentMode(), data.getOrganizationalChart(), data.getTCards(),
 				data.getSafetyReview(), data.getPlanReviewStatus(org.sarmanagement.icsforms.model.PlanReviewArea.SAFETY),
-				data.getForm215a(), data.getForm208(), data.getSarTaskAssignments(),
+				data.getForm201(), MedicalRoleSupport.safetyOfficerName(data), data.getForm215a(), data.getForm208(), data.getSarTaskAssignments(),
 				data.getCommonSafetyHazards(), data.getArchivedSafetyHazardReports());
 		refreshEditor(fullRefresh, safetyDashboardPanel, () -> safetyDashboardPanel.refreshFromModel(data),
 				data.getIncidentContext(), data.getMedicalUnitLeaderAssignment(), MedicalRoleSupport.safetyOfficerName(data),

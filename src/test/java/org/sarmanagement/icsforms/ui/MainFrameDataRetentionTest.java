@@ -372,11 +372,11 @@ class MainFrameDataRetentionTest {
 	 */
 	private static List<EditorCase> editorCases() {
 		return List.of(
-				new EditorCase("incidentContextPanel", WorkspaceDestination.of(WorkspaceId.SHARED), List.of("taskMapField")),
+				new EditorCase("incidentContextPanel", WorkspaceDestination.of(WorkspaceId.SHARED), List.of("incidentNumberField", "taskMapField")),
 				new EditorCase("organizationalChartPanel", WorkspaceDestination.of(WorkspaceId.ORG_CHART),
 						List.of("pioNameField", "pioRadioField", "pioPhoneField")),
 				new EditorCase("ics201Panel", WorkspaceDestination.of(WorkspaceId.ICS_201),
-						List.of("incidentNumberField", "mapSketchArea", "situationSummaryArea", "objectivesArea")),
+						List.of("mapSketchArea", "situationSummaryArea", "objectivesArea")),
 				new EditorCase("ics202Panel", WorkspaceDestination.of(WorkspaceId.ICS_202),
 						List.of("commandEmphasisArea", "situationalAwarenessArea", "additionalFormsField")),
 				new EditorCase("ics204Panel", WorkspaceDestination.of(WorkspaceId.ICS_204),
@@ -390,7 +390,7 @@ class MainFrameDataRetentionTest {
 				new EditorCase("canineMedicalPanel", WorkspaceDestination.canineMedicalPlan(),
 						List.of("procedures", "aidStations", "transportServices", "capabilityNotes", "poisonContact", "onsiteVet")),
 				new EditorCase("safetyPanel", WorkspaceDestination.of(WorkspaceId.SAFETY),
-						List.of("incidentNumberField", "safetyOfficerField", "operationsChiefField", "freeText",
+						List.of("operationsChiefField", "freeText",
 								"generalRequirements", "sitePlanName", "sitePlanLocation", "sitePlanRevision")));
 	}
 

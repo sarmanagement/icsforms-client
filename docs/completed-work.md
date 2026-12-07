@@ -910,6 +910,16 @@ Human platform verification remains unrun.
   (expected to be the refresh deferral; confirm with diagnostics).
 
 
+## Shared incident name and number
+
+- The Shared tab's "Shared Incident Context" and ICS 201 page 1 both show **Incident name** and **Incident number**
+  on a single line, and both are editable in those two places. The name is stored in the shared incident context and
+  the number on the ICS 201 form; a panel only writes a field it actually changed, so an unchanged panel never
+  overwrites an edit made in the other.
+- The ICS 215A (Safety tab) incident number is now read-only and follows the shared number, and its Safety Officer is
+  read-only and follows the Organizational chart assignment. Both are copied to the ICS 215A form when it is saved,
+  and the ICS 215A PDF falls back to the shared values when the form copy is blank.
+
 ## UI accessibility and shared-component track (step A1)
 
 - `UiSupport.named(component, name)` sets a component's accessible name and

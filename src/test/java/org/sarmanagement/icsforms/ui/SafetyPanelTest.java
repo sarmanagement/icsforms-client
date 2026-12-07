@@ -64,6 +64,35 @@ class SafetyPanelTest {
 	}
 
 	@Test
+	void safetyOfficerAndIncidentNumberComeFromSharedSources() throws Exception {
+		AppData data = new AppData();
+		data.getOrganizationalChart().setSafetyOfficerName("Sam Safety");
+		data.getForm201().setIncidentNumber("2026-0042");
+		AppController controller = IncidentStoreTestFixtures.controller(data);
+		SwingUtilities.invokeAndWait(() -> {
+			try {
+				SafetyPanel panel = new SafetyPanel(controller);
+				panel.refreshFromModel();
+				javax.swing.JTextField officer = (javax.swing.JTextField) field(panel, "safetyOfficerField");
+				javax.swing.JTextField number = (javax.swing.JTextField) field(panel, "incidentNumberField");
+				assertEquals("Sam Safety", officer.getText());
+				assertEquals("2026-0042", number.getText());
+				org.junit.jupiter.api.Assertions.assertFalse(officer.isEditable());
+				org.junit.jupiter.api.Assertions.assertFalse(number.isEditable());
+				org.junit.jupiter.api.Assertions.assertFalse(controller.isDirty());
+				panel.pushToModel();
+				assertEquals("Sam Safety", data.getForm215a().getSafetyOfficerName());
+				assertEquals("2026-0042", data.getForm215a().getIncidentNumber());
+				data.getOrganizationalChart().setSafetyOfficerName("Pat Replacement");
+				panel.refreshFromModel();
+				assertEquals("Pat Replacement", officer.getText());
+			} catch (ReflectiveOperationException exception) {
+				throw new IllegalStateException(exception);
+			}
+		});
+	}
+
+	@Test
 	void typingInMessageAndPreparedFieldsMarksDirtyButLoadingDoesNot() throws Exception {
 		AppController controller = IncidentStoreTestFixtures.controller(new AppData());
 		SwingUtilities.invokeAndWait(() -> {
