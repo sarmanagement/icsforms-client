@@ -1119,6 +1119,9 @@ Human platform verification remains unrun.
   while a row is selected (Move up/down also respect the first/last row in model
   order, so they stay correct when the table is sorted); and every row action
   is also in the table's context menu, which selects the row under a right click.
+- Guidance: button rows below a table are left-aligned (`FlowLayout.LEADING`, e.g.
+  `UiSupport.buttonBar(FlowLayout.LEADING, ...)`), never centered. The Safety tab
+  rows were corrected to match. This is a style convention, not an automated check.
 - Applied per panel: ICS 201, 202, 204, 205, 206, 215, 215A/208 (Safety), Shared
   locations, canine plan and directory tables, SAR tasks, open actions, ICS 214,
   T-cards, org chart, Incident Command objectives, incident manager and host
@@ -1188,8 +1191,3 @@ Human platform verification remains unrun.
   proposed, and the review table still shows each facility's 24-hour status.
 - The directory tab is now "Facilities and Routes Directory"; the plan tab shows "Veterinary Hospitals (n)" with
   the accepted facility count.
-
-## Left-aligned table button rows
-
-- The Safety tab's hazard analysis, ICS 208 message block and hazard report button rows were centered; they are now
-  left-aligned like every other row of buttons below a table.
