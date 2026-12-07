@@ -335,7 +335,7 @@ final class ActivityEntryDialog {
 				: new AppController.TaskLifecycleChangeResult(false, "");
 		controller.markDirty();
 		if (result.hasWarning()) {
-			UiSupport.showDocumentMessage(owner, result.warningMessage(), "SAR Task Status", JOptionPane.WARNING_MESSAGE);
+			DialogSupport.showWarningMessage(owner, "SAR Task Status", result.warningMessage());
 		}
 		return true;
 	}

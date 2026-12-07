@@ -38,6 +38,9 @@ import javax.swing.text.JTextComponent;
  * name autocomplete pickers and combo box popup behaviour.
  */
 final class DialogSupport {
+	/** Prefix marking a bullet line in {@link #multiLineMessage(String)}. */
+	static final String BULLET = "\u2022";
+
 
 	private DialogSupport() {
 	}
@@ -93,6 +96,61 @@ final class DialogSupport {
 		final String[] selected = new String[1];
 		openSelectionPickerDialog(anchorField, title, fieldLabel, options, selectedValue, choice -> selected[0] = choice);
 		return selected[0];
+	}
+
+	/**
+	 * Builds a readable multi-line dialog message. Each non-blank line becomes its own label; lines starting
+	 * with a bullet marker are indented as a list, and a line ending in a question mark is shown larger and
+	 * bold.
+	 *
+	 * @param text message with one sentence or item per line
+	 * @return panel holding one label per line
+	 */
+	static JComponent multiLineMessage(String text) {
+		JPanel panel = new JPanel();
+		panel.setOpaque(false);
+		panel.setLayout(new javax.swing.BoxLayout(panel, javax.swing.BoxLayout.Y_AXIS));
+		for (String line : text.split("\\R")) {
+			if (line.isBlank()) {
+				continue;
+			}
+			JLabel label = new JLabel(line.strip());
+			label.setAlignmentX(Component.LEFT_ALIGNMENT);
+			if (line.strip().startsWith(BULLET)) {
+				label.setBorder(BorderFactory.createEmptyBorder(2, 18, 0, 0));
+			} else if (line.strip().endsWith("?")) {
+				label.setFont(label.getFont().deriveFont(java.awt.Font.BOLD, label.getFont().getSize2D() * 1.3f));
+				label.setBorder(BorderFactory.createEmptyBorder(10, 0, 4, 0));
+			} else {
+				label.setBorder(BorderFactory.createEmptyBorder(2, 0, 2, 0));
+			}
+			panel.add(label);
+		}
+		return panel;
+	}
+
+	/**
+	 * Shows a Yes/No confirmation with the look-and-feel warning icon and a multi-line message.
+	 *
+	 * @param parent parent component
+	 * @param title dialog title
+	 * @param text message with one sentence or item per line
+	 * @return {@code true} when Yes was chosen
+	 */
+	static boolean showWarningConfirm(Component parent, String title, String text) {
+		return JOptionPane.showConfirmDialog(parent, multiLineMessage(text), title, JOptionPane.YES_NO_OPTION,
+				JOptionPane.WARNING_MESSAGE, javax.swing.UIManager.getIcon("OptionPane.warningIcon")) == JOptionPane.YES_OPTION;
+	}
+
+	/**
+	 * Shows an OK warning with the look-and-feel warning icon and a multi-line message.
+	 *
+	 * @param parent parent component
+	 * @param title dialog title
+	 * @param text message with one sentence per line
+	 */
+	static void showWarningMessage(Component parent, String title, String text) {
+		showDocumentMessage(parent, multiLineMessage(text), title, JOptionPane.WARNING_MESSAGE);
 	}
 
 	/**

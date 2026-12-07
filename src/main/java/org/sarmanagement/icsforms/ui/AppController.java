@@ -4320,7 +4320,7 @@ public class AppController implements AutoCloseable {
 			return "";
 		}
 		return "Requested SAR task status transition from '" + previous + "' to '" + updated
-				+ "' is out of sequence. Review the task history to confirm the requested status.";
+				+ "' is out of sequence.\nReview the task history to confirm the requested status.";
 	}
 
 	/**

@@ -1148,3 +1148,13 @@ Human platform verification remains unrun.
   matching column are left off the rack and are managed from the dialog, table and directory.
 - A demobilized status is sticky: SAR task synchronisation no longer resets a demobilized resource to Assigned or
   available, and does not reset requested or enroute resources to available.
+
+## Readable warning dialogs
+
+- The "Stop sharing and close" confirmation now shows the warning icon, a headline ("This window is sharing an
+  incident (n devices connected)"), the two consequences as a bullet list, and the "Stop sharing and close?"
+  question on its own line in a larger bold font above the Yes/No buttons.
+- The out-of-sequence SAR task status warning shows the warning icon with one sentence per line, from the Tasks
+  tab and the ICS 214 activity entry dialog.
+- Shared helpers `DialogSupport.multiLineMessage`, `showWarningConfirm` and `showWarningMessage` render these;
+  `WarningMessageLayoutTest` covers the structure.

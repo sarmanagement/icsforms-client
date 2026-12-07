@@ -164,9 +164,8 @@ public class MainFrame extends JFrame {
 	private JMenuItem duplicateItem;
 	private JMenuItem importIncidentItem;
 	private volatile boolean remoteNewer;
-	private java.util.function.Predicate<String> closeWhileSharingConfirmation = message -> JOptionPane
-			.showConfirmDialog(this, message, "Stop sharing and close", JOptionPane.YES_NO_OPTION,
-					JOptionPane.WARNING_MESSAGE) == JOptionPane.YES_OPTION;
+	private java.util.function.Predicate<String> closeWhileSharingConfirmation = message -> DialogSupport
+			.showWarningConfirm(this, "Stop sharing and close", message);
 	private IncidentId hostedIncident;
 	private final Preferences userPreferences = Preferences.userNodeForPackage(MainFrame.class);
 	private boolean descriptiveTabs = userPreferences.getBoolean(DESCRIPTIVE_TABS_PREFERENCE, false);
@@ -4804,10 +4803,8 @@ public class MainFrame extends JFrame {
 			return;
 		}
 		if (hostSharingDialog != null && hostSharingDialog.isSharing()) {
-			if (closeWhileSharingConfirmation.test("This window is sharing an incident ("
-					+ hostSharingDialog.connectedDeviceCount() + " device(s) connected). Closing it stops sharing "
-					+ "and tells clients the host is stopping. Pending edits are saved first and are not "
-					+ "discarded. Stop sharing and close?")) {
+			if (closeWhileSharingConfirmation
+					.test(closeWhileSharingMessage(hostSharingDialog.connectedDeviceCount()))) {
 				hostSharingDialog.stopAsync(this::closeAfterSave);
 			}
 			return;
@@ -4965,6 +4962,20 @@ public class MainFrame extends JFrame {
 		}
 
 		refreshStatus();
+	}
+
+	/**
+	 * Builds the multi-line prompt asked when the window closes while sharing: a headline, bulleted
+	 * consequences and the question.
+	 *
+	 * @param devices number of connected devices
+	 * @return message with one line per sentence
+	 */
+	static String closeWhileSharingMessage(int devices) {
+		return "This window is sharing an incident (" + devices + (devices == 1 ? " device" : " devices")
+				+ " connected)\n" + DialogSupport.BULLET + " Closing it stops sharing and tells clients the host is "
+				+ "stopping.\n" + DialogSupport.BULLET + " Pending edits are saved first and are not discarded.\n"
+				+ "Stop sharing and close?";
 	}
 
 	/**

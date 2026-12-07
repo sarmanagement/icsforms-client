@@ -1289,7 +1289,7 @@ public class SarTaskPanel extends JPanel {
 		if (result == null || !result.hasWarning()) {
 			return;
 		}
-		UiSupport.showDocumentMessage(this, result.warningMessage(), "SAR Task Status", JOptionPane.WARNING_MESSAGE);
+		DialogSupport.showWarningMessage(this, "SAR Task Status", result.warningMessage());
 	}
 
 	private JPanel sarTaskEditorDialogContent(JPanel editorPanel) {
