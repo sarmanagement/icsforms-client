@@ -130,7 +130,7 @@ private final EditorCommitGuard editorCommitGuard;
 					}
 				});
 		objectivesTable.setFillsViewportHeight(true);
-		JPanel actions = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEADING));
+		JPanel actions = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEADING, 5, 2));
 		JButton add = new JButton("Add objective");
 		JButton apply = new JButton("Apply to assignments…");
 		JButton edit = new JButton("Edit objective…");
@@ -155,7 +155,7 @@ private final EditorCommitGuard editorCommitGuard;
 		TableActions.enableWhen(objectivesTable, down,
 				row -> objectivesTable.convertRowIndexToModel(row) < objectivesTable.getModel().getRowCount() - 1);
 		TableActions.installContextMenu(objectivesTable, edit, apply, up, down, remove);
-		JPanel south = new JPanel(new BorderLayout(0, 4));
+		JPanel south = new JPanel(new BorderLayout(0, 0));
 		south.setOpaque(false);
 		south.add(actions, BorderLayout.NORTH);
 		south.add(objectiveWarning, BorderLayout.SOUTH);
@@ -185,6 +185,7 @@ private final EditorCommitGuard editorCommitGuard;
 				}
 			}
 			objectiveWarning.setText(" ");
+			objectiveWarning.setVisible(false);
 			objectiveDialogWarning.setText(" ");
 			objectiveWarning.setToolTipText(null);
 			objectiveTextArea.setToolTipText(null);
@@ -195,6 +196,7 @@ private final EditorCommitGuard editorCommitGuard;
 			String message = exception.getMessage();
 			int advice = message.indexOf(". Edit this field");
 			objectiveWarning.setText("PDF export warning: " + (advice < 0 ? message : message.substring(0, advice + 1)));
+			objectiveWarning.setVisible(true);
 			objectiveDialogWarning.setText(objectiveWarning.getText());
 			objectiveDialogWarning.setForeground(objectiveWarning.getForeground());
 			objectiveDialogWarning.setToolTipText(message);
