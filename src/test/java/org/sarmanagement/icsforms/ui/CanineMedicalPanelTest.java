@@ -99,9 +99,11 @@ class CanineMedicalPanelTest {
 		org.junit.jupiter.api.Assumptions.assumeFalse(java.awt.GraphicsEnvironment.isHeadless());
 		AppController controller = IncidentStoreTestFixtures.controller(new AppData());
 		CanineMedicalPanel panel = new CanineMedicalPanel(controller, tempDirectory);
-		SwingUtilities.invokeAndWait(() -> {
-			javax.swing.JFrame frame = new javax.swing.JFrame();
-			try {
+		javax.swing.JFrame[] holder = new javax.swing.JFrame[1];
+		try {
+			SwingUtilities.invokeAndWait(() -> {
+				javax.swing.JFrame frame = new javax.swing.JFrame();
+				holder[0] = frame;
 				frame.add(panel);
 				panel.workspaceTabs().setSelectedIndex(1);
 				javax.swing.JScrollPane scroll = (javax.swing.JScrollPane) panel.workspaceTabs().getComponentAt(1);
@@ -113,15 +115,29 @@ class CanineMedicalPanelTest {
 				assertTrue(directory.getParent().getParent().getHeight() >= directory.getRowHeight() * 6,
 						"directory table keeps usable height");
 				frame.setSize(1100, 1600);
-				frame.validate();
-				frame.validate();
+			});
+			// The native window resize is asynchronous, so wait for it outside the event dispatch thread.
+			long deadline = System.currentTimeMillis() + 5000;
+			int[] height = new int[1];
+			while (height[0] < 1000 && System.currentTimeMillis() < deadline) {
+				Thread.sleep(50);
+				SwingUtilities.invokeAndWait(() -> height[0] = holder[0].getHeight());
+			}
+			SwingUtilities.invokeAndWait(() -> {
+				javax.swing.JScrollPane scroll = (javax.swing.JScrollPane) panel.workspaceTabs().getComponentAt(1);
+				holder[0].validate();
+				holder[0].validate();
 				assertFalse(scroll.getVerticalScrollBar().isVisible(), "no scroll bar when tall: view wants "
 						+ scroll.getViewport().getView().getPreferredSize().height + ", viewport "
-						+ scroll.getViewport().getHeight() + ", frame " + frame.getHeight());
-			} finally {
-				frame.dispose();
-			}
-		});
+						+ scroll.getViewport().getHeight() + ", frame " + holder[0].getHeight());
+			});
+		} finally {
+			SwingUtilities.invokeAndWait(() -> {
+				if (holder[0] != null) {
+					holder[0].dispose();
+				}
+			});
+		}
 	}
 
 	@Test

@@ -1158,3 +1158,18 @@ Human platform verification remains unrun.
   tab and the ICS 214 activity entry dialog.
 - Shared helpers `DialogSupport.multiLineMessage`, `showWarningConfirm` and `showWarningMessage` render these;
   `WarningMessageLayoutTest` covers the structure.
+
+## Shared objective editor
+
+- The IC panel and the ICS 202 now open the same `ObjectiveEditorForm` dialog: "Objective text" label, a
+  full-width text area, the SMART guidance, a "Linked assignments (n)" count with a short list (first five, then
+  "... and n more"), and a closed-by-default Assessment accordion holding the Assessment and Assessment note
+  controls. The dialog grows when the accordion opens and shrinks when it closes. The IC panel omits the
+  accordion while assessments are hidden.
+
+## Communications console task board
+
+- Task board rows now read number, task name, status, assignment. Task details start with "Number/Name", then
+  Status, Assignment, Leader and the rest. Contacts recorded as text without an ICS 205 channel link are marked
+  `[NO RADIO CHANNEL LINKED]` in the task details (the contact lookup keeps the `[UNLINKED]` status token).
+- The Canine panel scroll test now waits for the asynchronous window resize, which failed on CI.

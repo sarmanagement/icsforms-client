@@ -243,35 +243,6 @@ private final EditorCommitGuard editorCommitGuard;
 		controller.markDirty();
 	}
 
-	/**
-	 * Adds a labelled row to the objective detail dialog; rows with a weight stretch to fill spare height.
-	 *
-	 * @param panel grid-bag panel.
-	 * @param row grid row.
-	 * @param label label text.
-	 * @param labelTarget component the label describes.
-	 * @param component component to place, possibly a scroll pane around the target.
-	 * @param weight vertical weight, or 0 for a fixed-height row.
-	 */
-	private static void addDetailRow(JPanel panel, int row, String label, javax.swing.JComponent labelTarget,
-			javax.swing.JComponent component, double weight) {
-		JLabel fieldLabel = new JLabel(label);
-		fieldLabel.setLabelFor(labelTarget);
-		java.awt.GridBagConstraints left = new java.awt.GridBagConstraints();
-		left.gridy = row;
-		left.anchor = java.awt.GridBagConstraints.NORTHWEST;
-		left.insets = new java.awt.Insets(3, 3, 3, 8);
-		panel.add(fieldLabel, left);
-		java.awt.GridBagConstraints right = new java.awt.GridBagConstraints();
-		right.gridx = 1;
-		right.gridy = row;
-		right.weightx = 1;
-		right.weighty = weight;
-		right.fill = weight > 0 ? java.awt.GridBagConstraints.BOTH : java.awt.GridBagConstraints.HORIZONTAL;
-		right.insets = new java.awt.Insets(3, 0, 3, 3);
-		panel.add(component, right);
-	}
-
 	/** Opens an explicit text and assessment draft, saving only on confirmation. */
 	private void editSelectedObjective() {
 		if (!finishObjectiveEdit()) {
@@ -286,21 +257,13 @@ private final EditorCommitGuard editorCommitGuard;
 		objectiveTextArea.setText(objective.getText());
 		objectiveAssessment.setSelectedItem(objective.getAssessment());
 		objectiveAssessmentNote.setText(objective.getAssessmentNote());
-		JPanel detail = new JPanel(new java.awt.GridBagLayout());
-		addDetailRow(detail, 0, "Objective text", objectiveTextArea, new JScrollPane(objectiveTextArea), 2.0);
-		addDetailRow(detail, 1, "Assessment", objectiveAssessment, objectiveAssessment, 0);
-		addDetailRow(detail, 2, "Assessment note", objectiveAssessmentNote, new JScrollPane(objectiveAssessmentNote),
-				1.0);
-		java.awt.GridBagConstraints warning = new java.awt.GridBagConstraints();
-		warning.gridy = 3;
-		warning.gridwidth = 2;
-		warning.fill = java.awt.GridBagConstraints.HORIZONTAL;
-		warning.anchor = java.awt.GridBagConstraints.WEST;
-		detail.add(objectiveDialogWarning, warning);
+		ObjectiveEditorForm detail = new ObjectiveEditorForm(objectiveTextArea, objectiveDialogWarning,
+				ObjectiveEditorForm.assignmentLabels(
+						controller.getData().getAssignmentsForObjective(objective.getObjectiveId())),
+				objectiveAssessment, objectiveAssessmentNote);
 		int choice;
 		try {
-			choice = UiSupport.showResizableOptionDialog(this, "Edit incident objective", detail,
-					new java.awt.Dimension(640, 300), new Object[]{"Save", "Cancel"}, "Save");
+			choice = detail.showDialog(this, "Edit incident objective");
 		} finally {
 			objectiveDialogOpen = false;
 		}

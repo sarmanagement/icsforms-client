@@ -229,7 +229,6 @@ class IncidentCommandRolePanelTest {
 			SwingUtilities.invokeAndWait(() -> {
 				List<JTextArea> areas = components(hidden.dialog(), JTextArea.class);
 				assertEquals(1, areas.size());
-				assertEquals(9, areas.get(0).getRows());
 				assertFalse(components(hidden.dialog(), JComboBox.class).stream()
 						.anyMatch(combo -> combo.getAccessibleContext().getAccessibleName() != null
 								&& combo.getAccessibleContext().getAccessibleName().contains("assessment")));
@@ -242,8 +241,6 @@ class IncidentCommandRolePanelTest {
 			SwingUtilities.invokeAndWait(() -> {
 				List<JTextArea> areas = components(visible.dialog(), JTextArea.class);
 				assertEquals(2, areas.size());
-				assertEquals(9, areas.get(0).getRows());
-				assertEquals(3, areas.get(1).getRows());
 				JComboBox<?> assessment = components(visible.dialog(), JComboBox.class).stream()
 						.filter(combo -> "Objective assessment".equals(
 								combo.getAccessibleContext().getAccessibleName()))

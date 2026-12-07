@@ -694,63 +694,29 @@ public class IncidentCommandRolePanel extends JPanel {
 	 */
 	private void editObjective(IncidentObjective existing) {
 		AppController.IncidentBinding editBinding = controller.captureIncidentBinding();
-		JTextArea wording = new JTextArea(existing == null ? "" : existing.getText(), 9, 48);
-		wording.setLineWrap(true);
-		wording.setWrapStyleWord(true);
-		wording.getAccessibleContext().setAccessibleName("Full objective wording");
+		JTextArea wording = new JTextArea(existing == null ? "" : existing.getText());
 		ObjectiveAssessment recordedAssessment = existing == null ? ObjectiveAssessment.NOT_ASSESSED
 				: existing.getAssessment();
 		String recordedNote = existing == null ? "" : existing.getAssessmentNote();
 		JComboBox<ObjectiveAssessment> assessment = null;
 		JTextArea note = null;
-		JPanel form = new JPanel(new java.awt.GridBagLayout());
-		int row = 0;
-		addDialogRow(form, row++, new JLabel("Objective wording"), null);
-		addDialogRow(form, row++, new JScrollPane(wording), 3.0);
-		JLabel guidance = new JLabel("<html>Phrase as SMART objectives: Specific, Measurable, Actionable/Achievable, "
-				+ "Realistic, Time-bound. For example: <i>complete {some action} by {time}</i>.</html>");
-		guidance.setFont(guidance.getFont().deriveFont(java.awt.Font.PLAIN));
-		addDialogRow(form, row++, guidance, null);
 		if (showObjectiveAssessments) {
 			assessment = new JComboBox<>(ObjectiveAssessment.values());
 			assessment.setSelectedItem(recordedAssessment);
-			assessment.getAccessibleContext().setAccessibleName("Objective assessment");
 			note = new JTextArea(recordedNote, 3, 48);
-			note.setLineWrap(true);
-			note.setWrapStyleWord(true);
-			note.getAccessibleContext().setAccessibleName("Objective assessment note");
-			addDialogRow(form, row++, new JLabel("Assessment"), null);
-			addDialogRow(form, row++, assessment, null);
-			addDialogRow(form, row++, new JLabel("Assessment note"), null);
-			addDialogRow(form, row, new JScrollPane(note), 1.0);
 		}
+		ObjectiveEditorForm form = new ObjectiveEditorForm(wording, null,
+				existing == null ? List.of()
+						: ObjectiveEditorForm.assignmentLabels(
+								controller.getData().getAssignmentsForObjective(existing.getObjectiveId())),
+				assessment, note);
 		String title = existing == null ? "Add incident objective" : "Edit incident objective";
-		int choice = UiSupport.showResizableOptionDialog(this, title, form, new Dimension(620, 480),
-				new Object[]{"Save", "Cancel"}, "Save");
+		int choice = form.showDialog(this, title);
 		if (choice == 0) {
 			saveObjective(editBinding, existing == null ? "" : existing.getObjectiveId(), wording.getText(),
 					assessment == null ? recordedAssessment : (ObjectiveAssessment) assessment.getSelectedItem(),
 					note == null ? recordedNote : note.getText());
 		}
-	}
-
-	/**
-	 * Adds a full-width row to a dialog form; labels and single-line controls keep their preferred height.
-	 *
-	 * @param form panel using a grid-bag layout.
-	 * @param row grid row.
-	 * @param component component to add.
-	 * @param weight vertical weight for rows that should absorb extra height, or null for a fixed-height row.
-	 */
-	private static void addDialogRow(JPanel form, int row, java.awt.Component component, Double weight) {
-		java.awt.GridBagConstraints constraints = new java.awt.GridBagConstraints();
-		constraints.gridx = 0;
-		constraints.gridy = row;
-		constraints.weightx = 1;
-		constraints.weighty = weight == null ? 0 : weight;
-		constraints.fill = weight == null ? java.awt.GridBagConstraints.HORIZONTAL : java.awt.GridBagConstraints.BOTH;
-		constraints.insets = new java.awt.Insets(row == 0 ? 0 : 2, 0, 2, 0);
-		form.add(component, constraints);
 	}
 
 	/**
