@@ -1173,3 +1173,11 @@ Human platform verification remains unrun.
   Status, Assignment, Leader and the rest. Contacts recorded as text without an ICS 205 channel link are marked
   `[NO RADIO CHANNEL LINKED]` in the task details (the contact lookup keeps the `[UNLINKED]` status token).
 - The Canine panel scroll test now waits for the asynchronous window resize, which failed on CI.
+
+## Conflicting draft resolution
+
+- When a shared value changes under a field with an in-progress draft, the field is shown red (with a tooltip)
+  and saving or leaving the tab opens a "Resolve conflicting edits" dialog (`DraftConflictDialog`) showing the
+  draft and shared values side by side. Per field the operator can keep the draft, use the shared value, or
+  enter a new value; "Decide later" keeps the tab and the red marker. Autosave no longer logs a warning for
+  every tick while such a draft is retained.

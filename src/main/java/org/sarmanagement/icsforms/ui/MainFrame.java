@@ -44,6 +44,7 @@ import javax.swing.JRadioButtonMenuItem;
 import javax.swing.JScrollPane;
 import javax.swing.JSpinner;
 import javax.swing.JTabbedPane;
+import javax.swing.JComponent;
 import javax.swing.JTable;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
@@ -203,6 +204,11 @@ public class MainFrame extends JFrame {
 	};
 	private final javax.swing.Timer autosaveRetry = createAutosaveRetry();
 	private boolean restoringEditorState;
+	private final Map<Component, String> pendingDraftSharedText = new IdentityHashMap<>();
+	private final Map<Component, DraftMark> pendingDraftMarks = new IdentityHashMap<>();
+	private boolean flushingForAutosave;
+	private java.util.function.Function<List<DraftConflictDialog.Conflict>, List<String>> draftConflictResolver =
+			conflicts -> DraftConflictDialog.show(this, conflicts);
 	private boolean restoringTabSelection;
 	private boolean pendingEditorConflict;
 	private final PropertyChangeListener focusOwnerListener = event -> focusOwnerChanged(event.getOldValue(),
@@ -347,8 +353,13 @@ public class MainFrame extends JFrame {
 		this.safetyDashboardPanel = new SafetyDashboardPanel(this::openWorkspace);
 		controller.setPlanReuseEditorCallbacks(
 				() -> {
-					if (!pushToModel(linkSourceForTab(tabs.getSelectedIndex()))) {
-						throw new IllegalStateException("Refresh the active editor before reusing a plan.");
+					flushingForAutosave = true;
+					try {
+						if (!pushToModel(linkSourceForTab(tabs.getSelectedIndex()))) {
+							throw new IllegalStateException("Refresh the active editor before reusing a plan.");
+						}
+					} finally {
+						flushingForAutosave = false;
 					}
 				}, this::refreshFromModel);
 		controller.setEditorDraftReasonProbe(this::pendingEditorInputReason);
@@ -3360,10 +3371,12 @@ public class MainFrame extends JFrame {
 	 * @return true when all editors accepted the flush.
 	 */
 	private boolean pushToModel(AppController.LinkSource source) {
-		if (!pendingDraftComponents.isEmpty()) {
-			validationLabel.setText("A shared value changed while this editor had a partial draft. Edit that draft "
-					+ "again before saving or navigating.");
-			java.util.logging.Logger.getLogger(MainFrame.class.getName()).log(java.util.logging.Level.WARNING, "Editor commit blocked: retained partial draft in {0}", pendingDraftComponents);
+		if (!pendingDraftComponents.isEmpty() && (flushingForAutosave || !resolvePendingDrafts())) {
+			validationLabel.setText("A shared value changed while this editor had a partial draft. Save or leave "
+					+ "this tab to choose which value to keep.");
+			java.util.logging.Logger.getLogger(MainFrame.class.getName()).log(
+					flushingForAutosave ? java.util.logging.Level.FINE : java.util.logging.Level.WARNING,
+					"Editor commit blocked: retained partial draft in {0}", pendingDraftComponents);
 			return false;
 		}
 		boolean committed;
@@ -3876,6 +3889,7 @@ public class MainFrame extends JFrame {
 		restoringEditorState = true;
 		Component focusTarget = null;
 		List<Component> conflictTargets = new ArrayList<>();
+		Map<Component, String> conflictShared = new IdentityHashMap<>();
 		for (TableViewState tableState : state.tables()) {
 			JTable table = tableState.table();
 			if (remoteRefresh) {
@@ -3921,6 +3935,7 @@ public class MainFrame extends JFrame {
 								tableState.caretPosition());
 					}
 					conflictTargets.add(editor);
+					conflictShared.put(editor, String.valueOf(currentValue));
 				}
 				if (tableState.focused()) {
 					focusTarget = editor;
@@ -3939,6 +3954,7 @@ public class MainFrame extends JFrame {
 			if (!remoteRefresh && textState.edited() && !java.util.Objects.equals(textState.text(), refreshedText)) {
 				component.setText(textState.text());
 				conflictTargets.add(component);
+				conflictShared.put(component, refreshedText);
 			}
 			if (component == state.focusedText() || textState.edited()) {
 				restoreTextSelection(component, textState.selectionStart(), textState.selectionEnd(),
@@ -3971,6 +3987,8 @@ public class MainFrame extends JFrame {
 			pendingEditorConflict = true;
 			for (Component conflictTarget : conflictTargets) {
 				attachPendingDraftListeners(conflictTarget);
+				pendingDraftSharedText.put(conflictTarget, conflictShared.getOrDefault(conflictTarget, ""));
+				markPendingDraft(conflictTarget);
 			}
 			editorCommitBinding = previousBinding;
 			controller.rebaseEditorCommitGuards(previousBinding);
@@ -4121,6 +4139,7 @@ public class MainFrame extends JFrame {
 			text.getDocument().removeDocumentListener(listener);
 		}
 		pendingDraftComponents.remove(component);
+		unmarkPendingDraft(component);
 		if (!pendingDraftComponents.isEmpty()) {
 			return;
 		}
@@ -4138,8 +4157,113 @@ public class MainFrame extends JFrame {
 			if (listener != null && component instanceof JTextComponent text) {
 				text.getDocument().removeDocumentListener(listener);
 			}
+			unmarkPendingDraft(component);
 		}
 		pendingDraftComponents.clear();
+		pendingDraftSharedText.clear();
+	}
+
+	/**
+	 * Remembers how a component looked before a conflicting draft was flagged.
+	 *
+	 * @param background original background
+	 * @param opaque original opacity
+	 * @param tooltip original tooltip text
+	 */
+	private record DraftMark(java.awt.Color background, boolean opaque, String tooltip) {
+	}
+
+	/**
+	 * Turns a conflicting draft field red so the operator can see which value needs a decision.
+	 *
+	 * @param component field holding the retained draft
+	 */
+	private void markPendingDraft(Component component) {
+		if (!(component instanceof JComponent field) || pendingDraftMarks.containsKey(component)) {
+			return;
+		}
+		pendingDraftMarks.put(component, new DraftMark(field.getBackground(), field.isOpaque(), field.getToolTipText()));
+		field.setOpaque(true);
+		field.setBackground(new java.awt.Color(255, 205, 205));
+		field.setToolTipText("This value conflicts with a newer shared value. Save or leave this tab to choose "
+				+ "which value to keep.");
+	}
+
+	/**
+	 * Restores a field flagged by {@link #markPendingDraft(Component)}.
+	 *
+	 * @param component field to restore
+	 */
+	private void unmarkPendingDraft(Component component) {
+		DraftMark mark = pendingDraftMarks.remove(component);
+		if (mark != null && component instanceof JComponent field) {
+			field.setBackground(mark.background());
+			field.setOpaque(mark.opaque());
+			field.setToolTipText(mark.tooltip());
+		}
+	}
+
+	/**
+	 * Describes a conflicting field by its tab and accessible name or table column.
+	 *
+	 * @param component conflicting field
+	 * @return operator-facing description
+	 */
+	private String describeDraftField(Component component) {
+		String name = component.getAccessibleContext() == null ? null
+				: component.getAccessibleContext().getAccessibleName();
+		JTable table = (JTable) javax.swing.SwingUtilities.getAncestorOfClass(JTable.class, component);
+		if ((name == null || name.isBlank()) && table != null && table.getEditingColumn() >= 0) {
+			name = table.getColumnName(table.getEditingColumn());
+		}
+		String tab = "";
+		for (int index = 0; index < tabs.getTabCount(); index++) {
+			if (javax.swing.SwingUtilities.isDescendingFrom(component, tabs.getComponentAt(index))) {
+				tab = tabs.getTitleAt(index);
+				break;
+			}
+		}
+		String field = name == null || name.isBlank() ? "Text field" : name;
+		return tab.isEmpty() ? field : tab + " \u2013 " + field;
+	}
+
+	/**
+	 * Asks the operator which value to keep for each conflicting draft and applies the answer. The editors are
+	 * rebased on the latest shared revision first so the chosen values commit normally.
+	 *
+	 * @return true when every conflict was resolved and editing can continue
+	 */
+	private boolean resolvePendingDrafts() {
+		List<Component> targets = new ArrayList<>(pendingDraftComponents);
+		List<DraftConflictDialog.Conflict> conflicts = new ArrayList<>();
+		for (Component target : targets) {
+			conflicts.add(new DraftConflictDialog.Conflict(describeDraftField(target),
+					java.util.Objects.toString(textOf(target), ""), pendingDraftSharedText.getOrDefault(target, "")));
+		}
+		List<String> values = draftConflictResolver.apply(conflicts);
+		if (values == null || values.size() != targets.size()) {
+			return false;
+		}
+		clearPendingDraftListeners();
+		pendingEditorConflict = false;
+		editorCommitBinding = controller.captureEditorCommitBinding();
+		controller.rebaseEditorCommitGuards(editorCommitBinding);
+		for (int index = 0; index < targets.size(); index++) {
+			if (!java.util.Objects.equals(textOf(targets.get(index)), values.get(index))) {
+				setText(targets.get(index), values.get(index));
+			}
+		}
+		validationLabel.setText("Conflicting edits resolved.");
+		return true;
+	}
+
+	/**
+	 * Replaces the prompt shown when a retained draft conflicts with a newer shared value, for tests.
+	 *
+	 * @param resolver receives the conflicts and returns the chosen text per field, or null to decide later
+	 */
+	void setDraftConflictResolver(java.util.function.Function<List<DraftConflictDialog.Conflict>, List<String>> resolver) {
+		this.draftConflictResolver = resolver;
 	}
 
 	/** Discards temporary conflict state when the incident or frame is replaced. */

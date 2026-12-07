@@ -735,6 +735,7 @@ behavior. Delivered steps are recorded in
 | T2 | Delivered | Incident name and number edited together on the Shared tab and ICS 201 page 1 (other tabs show them read-only); ICS 215A incident number and Safety Officer follow the shared values. See `docs/completed-work.md`. |
 | T3 | Delivered | "Stop sharing and close" and out-of-sequence SAR status dialogs show a warning icon with one sentence per line (headline, bulleted consequences, larger question) via `DialogSupport.multiLineMessage`. | `WarningMessageLayoutTest` |
 | T4 | Delivered | Shared `ObjectiveEditorForm` objective dialog for the IC panel and ICS 202, with linked-assignment list and a collapsible Assessment section. | `ObjectiveEditorFormTest` |
+| T5 | Delivered | Conflicting drafts turn red and open a resolve dialog (`DraftConflictDialog`); autosave no longer spams warnings. | `MainFrameDataRetentionTest` |
 | R4 | Planned | Contrast, font-scaling and theme review (high-contrast and dark options) and a consistent `JOptionPane` title/parent policy. |
 
 Exit criteria for each step: existing panel tests pass unchanged, new helpers

@@ -281,6 +281,74 @@ class MainFrameDataRetentionTest {
 		}
 	}
 
+	@Test
+	void retainedDraftConflictIsMarkedRedAndResolvedThroughTheConflictDialog() throws Exception {
+		assumeFalse(GraphicsEnvironment.isHeadless());
+		try (FileIncidentStore store = new FileIncidentStore(directory)) {
+			AppData data = populatedIncident(IncidentMode.GENERIC);
+			data.getForm202().setCommandEmphasis("Shared value");
+			var id = store.create(data);
+			SwingUtilities.invokeAndWait(() -> {
+				MainFrame frame = new MainFrame(data, store, id, new PdfExportService(),
+						new IncidentValidator(), directory);
+				try {
+					frame.openWorkspace(WorkspaceDestination.of(WorkspaceId.ICS_202));
+					JTextArea editor = (JTextArea) field(field(frame, "ics202Panel"), "commandEmphasisArea");
+					java.awt.Color original = editor.getBackground();
+					editor.setText("My draft");
+					invoke(frame, "attachPendingDraftListeners", java.awt.Component.class, editor);
+					setField(frame, "pendingEditorConflict", true);
+					((java.util.Map<java.awt.Component, String>) field(frame, "pendingDraftSharedText")).put(editor,
+							"Shared value");
+					invoke(frame, "markPendingDraft", java.awt.Component.class, editor);
+					assertNotEquals(original, editor.getBackground());
+					assertNotNull(editor.getToolTipText());
+
+					List<DraftConflictDialog.Conflict> seen = new java.util.ArrayList<>();
+					frame.setDraftConflictResolver(conflicts -> {
+						seen.addAll(conflicts);
+						return null;
+					});
+					frame.openWorkspace(WorkspaceDestination.of(WorkspaceId.ICS_201));
+					assertEquals(1, seen.size());
+					assertEquals("My draft", seen.get(0).draft());
+					assertEquals("Shared value", seen.get(0).shared());
+					assertSame(field(frame, "ics202Panel"), ((JTabbedPane) field(frame, "tabs")).getSelectedComponent());
+					assertNotEquals(original, editor.getBackground());
+
+					frame.setDraftConflictResolver(conflicts -> List.of("Chosen value"));
+					frame.openWorkspace(WorkspaceDestination.of(WorkspaceId.ICS_201));
+					assertEquals(original, editor.getBackground());
+					assertNotSame(field(frame, "ics202Panel"), ((JTabbedPane) field(frame, "tabs")).getSelectedComponent());
+					assertEquals("Chosen value", data.getForm202().getCommandEmphasis());
+				} catch (Exception exception) {
+					throw new AssertionError(exception);
+				} finally {
+					((Timer) field(field(frame, "controller"), "autosaveTimer")).stop();
+					frame.dispose();
+				}
+			});
+		}
+	}
+
+	/**
+	 * Invokes a private single-argument method reflectively.
+	 *
+	 * @param owner object that owns the method.
+	 * @param name method name.
+	 * @param type parameter type.
+	 * @param argument argument value.
+	 */
+	private static void invoke(Object owner, String name, Class<?> type, Object argument) {
+		try {
+			var method = owner.getClass().getDeclaredMethod(name, type);
+			method.setAccessible(true);
+			method.invoke(owner, argument);
+		} catch (ReflectiveOperationException exception) {
+			throw new AssertionError(exception);
+		}
+	}
+
 	/**
 	 * Populates nonempty independent collections so a stale refresh cannot silently pass an empty-fixture test.
 	 *
