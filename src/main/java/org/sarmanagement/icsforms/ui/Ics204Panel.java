@@ -136,8 +136,8 @@ public class Ics204Panel extends JPanel {
 		UiSupport.section(form, "ICS 204 Assignment Context");
 		UiSupport.addRow(form, 0, "Management level / context", managementLevelRow);
 		UiSupport.addRow(form, 1, "Management contacts", managementContactsPanel);
-		UiSupport.addRow(form, 2, "Shared work assignment", new JScrollPane(sharedAssignmentArea));
-		UiSupport.addRow(form, 3, "Special instructions", new JScrollPane(specialInstructionsArea));
+		UiSupport.addRow(form, 2, "Shared work assignment", textAreaScroll(sharedAssignmentArea));
+		UiSupport.addRow(form, 3, "Special instructions", textAreaScroll(specialInstructionsArea));
 		UiSupport.addRow(form, 4, "Prepared by", preparedByRow);
 		UiSupport.addRow(form, 5, "IAP page (auto)", iapPageField);
 		preparedByNameField.setEditable(false);
@@ -963,6 +963,18 @@ public class Ics204Panel extends JPanel {
 			resourceTableModel.removeRow(modelRow);
 			controller.markDirty();
 		}
+	}
+
+	/**
+	 * Wraps a multi-line text area in a scroll pane that never shrinks below its preferred row count.
+	 *
+	 * @param area text area to wrap.
+	 * @return scroll pane whose minimum size equals its preferred size.
+	 */
+	private static JScrollPane textAreaScroll(JTextArea area) {
+		JScrollPane scroll = new JScrollPane(area);
+		scroll.setMinimumSize(scroll.getPreferredSize());
+		return scroll;
 	}
 
 	/**

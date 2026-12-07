@@ -114,7 +114,10 @@ class CanineMedicalPanelTest {
 						"directory table keeps usable height");
 				frame.setSize(1100, 1600);
 				frame.validate();
-				assertFalse(scroll.getVerticalScrollBar().isVisible(), "no scroll bar when tall");
+				frame.validate();
+				assertFalse(scroll.getVerticalScrollBar().isVisible(), "no scroll bar when tall: view wants "
+						+ scroll.getViewport().getView().getPreferredSize().height + ", viewport "
+						+ scroll.getViewport().getHeight() + ", frame " + frame.getHeight());
 			} finally {
 				frame.dispose();
 			}
