@@ -5,6 +5,7 @@ package org.sarmanagement.icsforms.ui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Component;
@@ -66,6 +67,32 @@ class TCardStatusDialogTest {
 			dialog.tableAt(2).setRowSelectionInterval(0, 0);
 			button(tabs, "Return to scene (check in)").doClick();
 			assertEquals("Demobilized (1)", tabs.getTitleAt(2));
+		});
+	}
+
+	@Test
+	void addButtonsPassTheInitialStatusAndExistingIncomingResourcesAreFound() throws Exception {
+		TCard requested = card("Rita Requested", "Requested");
+		TCard enroute = card("Eli Enroute", "Enroute");
+		TCard onScene = card("Olive Onscene", "Available");
+		AppData data = new AppData();
+		data.setTCards(List.of(requested, enroute, onScene));
+		TCardPanel panel = new TCardPanel(IncidentStoreTestFixtures.controller(data));
+		SwingUtilities.invokeAndWait(() -> {
+			panel.refreshFromModel();
+			List<String> statuses = new java.util.ArrayList<>();
+			TCardStatusDialog dialog = new TCardStatusDialog(() -> panel.cardsForTest(), panel::applyLifecycle, true,
+					(owner, status) -> statuses.add(status));
+			JTabbedPane tabs = (JTabbedPane) dialog.content();
+			button(tabs, "Add requested resource…").doClick();
+			button(tabs, "Add resource…").doClick();
+			assertEquals(List.of("Requested", "Available"), statuses);
+			assertTrue(button(tabs, "Add requested resource…").isEnabled());
+
+			assertEquals(requested.peekResourceId(), panel.findIncomingMatch(card("rita requested", "")).peekResourceId());
+			assertEquals(enroute.peekResourceId(), panel.findIncomingMatch(card("Eli Enroute", "")).peekResourceId());
+			assertNull(panel.findIncomingMatch(card("Olive Onscene", "")));
+			assertNull(panel.findIncomingMatch(card("Someone New", "")));
 		});
 	}
 

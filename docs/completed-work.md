@@ -1191,3 +1191,12 @@ Human platform verification remains unrun.
   proposed, and the review table still shows each facility's 24-hour status.
 - The directory tab is now "Facilities and Routes Directory"; the plan tab shows "Veterinary Hospitals (n)" with
   the accepted facility count.
+
+## Adding resources from the check-in dialog
+
+- The Resource check-in and demobilization dialog has **Add requested resource…** on the Requested / enroute tab
+  (opens the T-card editor with status Requested) and **Add resource…** on the On scene tab (status Available,
+  check-in time now). These are not row actions, so they are always enabled.
+- Adding a resource from any T-card add path now checks for an existing resource of the same type and name that is
+  still requested or enroute. Adding a requested resource asks before creating a duplicate; adding an on-scene
+  resource offers to check in the existing one instead (Yes), add a separate card (No) or cancel.

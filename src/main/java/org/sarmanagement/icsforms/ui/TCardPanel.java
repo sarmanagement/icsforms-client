@@ -1452,17 +1452,36 @@ public class TCardPanel extends JPanel {
 	 * Chooses a new resource type within the initiating document.
 	 */
 	private void addCardWithTypeChoice() {
+		addResourceCard(this, null);
+	}
+
+	/**
+	 * Chooses a resource type and opens the T-card editor for a new resource, checking whether the resource is
+	 * already listed as requested or enroute before adding it.
+	 *
+	 * @param owner component that owns the dialogs.
+	 * @param initialStatus status preset in the editor: {@link ResourceLifecycle#REQUESTED} for a requested
+	 *            resource, {@link ResourceLifecycle#AVAILABLE} for one arriving on scene (stamped with the current
+	 *            check-in time), or null to leave the status blank.
+	 */
+	void addResourceCard(Component owner, String initialStatus) {
 		JComboBox<TCardType> typeChooser = new JComboBox<>(TCardType.values());
 		typeChooser.setRenderer(tCardTypeRenderer());
 		typeChooser.setSelectedItem(TCardType.PERSONNEL);
-		int result = ActivityEntryDialog.showDocumentConfirm(this, new Object[]{"Select card type:", typeChooser}, "Add T-Card",
-				JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+		int result = ActivityEntryDialog.showDocumentConfirm(owner, new Object[]{"Select card type:", typeChooser},
+				"Add T-Card", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
 		if (result != JOptionPane.OK_OPTION) {
 			return;
 		}
 		TCard card = new TCard();
 		card.setCardType((TCardType) typeChooser.getSelectedItem());
-		if (openEditDialog(card)) {
+		if (initialStatus != null) {
+			card.setStatus(initialStatus);
+			if (ResourceLifecycle.isOnScene(initialStatus)) {
+				card.setCheckInDateTime(UtcTimestamp.now().withSecond(0).withNano(0));
+			}
+		}
+		if (openEditDialog(card, owner) && resolveIncomingMatch(card, owner)) {
 			tableModel.addCard(card);
 			recordCommittedCardEvents(null, card);
 			refreshDerivedViewsFromTableModel();
@@ -1470,10 +1489,64 @@ public class TCardPanel extends JPanel {
 		}
 	}
 
+	/**
+	 * Finds an existing resource of the same type and name that is still requested or enroute.
+	 *
+	 * @param card new resource being added.
+	 * @return the matching incoming card, or null when there is none.
+	 */
+	TCard findIncomingMatch(TCard card) {
+		if (!ResourceLifecycle.isResource(card)) {
+			return null;
+		}
+		String label = card.getDisplayLabel().trim();
+		for (TCard existing : tableModel.getCards()) {
+			if (ResourceLifecycle.isResource(existing) && ResourceLifecycle.isIncoming(existing.getStatus())
+					&& existing.getCardType() == card.getCardType()
+					&& label.equalsIgnoreCase(existing.getDisplayLabel().trim())) {
+				return existing;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Checks for an existing requested or enroute resource before a new card is added. For a new resource that is
+	 * itself requested or enroute the operator can cancel the duplicate; otherwise the operator can check in the
+	 * existing resource instead of adding a second card.
+	 *
+	 * @param card new resource about to be added.
+	 * @param owner component that owns the prompts.
+	 * @return true when the new card should still be added; false when it was cancelled or the existing resource
+	 *         was checked in instead.
+	 */
+	private boolean resolveIncomingMatch(TCard card, Component owner) {
+		TCard existing = findIncomingMatch(card);
+		if (existing == null) {
+			return true;
+		}
+		String name = existing.getDisplayLabel();
+		String state = existing.getStatus() == null ? "" : existing.getStatus().trim();
+		if (ResourceLifecycle.isIncoming(card.getStatus())) {
+			int choice = ActivityEntryDialog.showDocumentConfirm(owner,
+					name + " is already listed as " + state + ".\nAdd another card for it anyway?", "Resource already listed",
+					JOptionPane.YES_NO_OPTION);
+			return choice == JOptionPane.YES_OPTION;
+		}
+		int choice = ActivityEntryDialog.showDocumentConfirm(owner,
+				name + " is already listed as " + state + ".\nCheck in the existing resource instead of adding a duplicate?",
+				"Resource already listed", JOptionPane.YES_NO_CANCEL_OPTION);
+		if (choice == JOptionPane.YES_OPTION) {
+			applyLifecycle(List.of(existing), ResourceLifecycle.Transition.CHECK_IN);
+			return false;
+		}
+		return choice == JOptionPane.NO_OPTION;
+	}
+
 	private void addPersonnelCard() {
 		TCard card = new TCard();
 		card.setCardType(TCardType.PERSONNEL);
-		if (openEditDialog(card)) {
+		if (openEditDialog(card) && resolveIncomingMatch(card, this)) {
 			tableModel.addCard(card);
 			recordCommittedCardEvents(null, card);
 			refreshDerivedViewsFromTableModel();
@@ -1565,7 +1638,7 @@ public class TCardPanel extends JPanel {
 
 	/** Opens the dialog that moves resources between requested, enroute, on scene and demobilized. */
 	private void showStatusDialog() {
-		new TCardStatusDialog(tableModel::getCards, this::applyLifecycle, isSarMode()).show(this);
+		new TCardStatusDialog(tableModel::getCards, this::applyLifecycle, isSarMode(), this::addResourceCard).show(this);
 	}
 
 	/**

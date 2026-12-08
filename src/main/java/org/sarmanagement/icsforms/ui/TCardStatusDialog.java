@@ -38,6 +38,7 @@ final class TCardStatusDialog {
 	private final Supplier<List<TCard>> cards;
 	private final BiConsumer<List<TCard>, Transition> applier;
 	private final boolean sarMode;
+	private final BiConsumer<java.awt.Component, String> resourceAdder;
 	private final JTabbedPane tabs = new JTabbedPane();
 	private final List<Stage> stages = new ArrayList<>();
 
@@ -49,13 +50,31 @@ final class TCardStatusDialog {
 	 * @param sarMode whether card types are labelled for SAR incidents.
 	 */
 	TCardStatusDialog(Supplier<List<TCard>> cards, BiConsumer<List<TCard>, Transition> applier, boolean sarMode) {
+		this(cards, applier, sarMode, null);
+	}
+
+	/**
+	 * Creates the dialog content with buttons that add new resources through the T-card editor.
+	 *
+	 * @param cards supplies the current resource cards each time the lists are refreshed.
+	 * @param applier applies a lifecycle transition to the given cards and persists the change.
+	 * @param sarMode whether card types are labelled for SAR incidents.
+	 * @param resourceAdder opens the T-card editor for a new resource, given the owning component and the initial
+	 *            status ({@link ResourceLifecycle#REQUESTED} or {@link ResourceLifecycle#AVAILABLE}); null omits the
+	 *            add buttons.
+	 */
+	TCardStatusDialog(Supplier<List<TCard>> cards, BiConsumer<List<TCard>, Transition> applier, boolean sarMode,
+			BiConsumer<java.awt.Component, String> resourceAdder) {
 		this.cards = cards;
 		this.applier = applier;
 		this.sarMode = sarMode;
+		this.resourceAdder = resourceAdder;
 		stages.add(new Stage("Requested / enroute", ResourceLifecycle::isIncoming,
 				new Action("Mark enroute", Transition.ENROUTE), new Action("Check in on scene", Transition.CHECK_IN),
-				new Action("Mark requested", Transition.REQUEST)));
-		stages.add(new Stage("On scene", ResourceLifecycle::isOnScene, new Action("Demobilize", Transition.DEMOBILIZE)));
+				new Action("Mark requested", Transition.REQUEST)).withAdd("Add requested resource…",
+						ResourceLifecycle.REQUESTED));
+		stages.add(new Stage("On scene", ResourceLifecycle::isOnScene, new Action("Demobilize", Transition.DEMOBILIZE))
+				.withAdd("Add resource…", ResourceLifecycle.AVAILABLE));
 		stages.add(new Stage("Demobilized", ResourceLifecycle::isDemobilized,
 				new Action("Return to scene (check in)", Transition.CHECK_IN)));
 		for (Stage stage : stages) {
@@ -133,6 +152,8 @@ final class TCardStatusDialog {
 		private final java.util.function.Predicate<String> includes;
 		private final Action[] actions;
 		private final List<TCard> rows = new ArrayList<>();
+		private String addLabel;
+		private String addStatus;
 		private final DefaultTableModel model = new DefaultTableModel(COLUMNS, 0) {
 			private static final long serialVersionUID = 1L;
 
@@ -153,11 +174,18 @@ final class TCardStatusDialog {
 			table.getAccessibleContext().setAccessibleName(title);
 		}
 
+		/** Adds a button that opens the T-card editor for a new resource with the given initial status. */
+		Stage withAdd(String label, String status) {
+			addLabel = label;
+			addStatus = status;
+			return this;
+		}
+
 		/** Builds the stage's panel: the table above its action buttons. */
 		JPanel panel() {
 			JPanel panel = new JPanel(new BorderLayout(0, 4));
 			panel.add(new JScrollPane(table), BorderLayout.CENTER);
-			JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
+			JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEADING, 4, 2));
 			List<JButton> buttonList = new ArrayList<>();
 			for (Action action : actions) {
 				JButton button = new JButton(action.label);
@@ -167,6 +195,14 @@ final class TCardStatusDialog {
 			}
 			TableActions.enableOnSelection(table, buttonList.toArray(new JButton[0]));
 			TableActions.installContextMenu(table, buttonList.toArray(new JButton[0]));
+			if (resourceAdder != null && addLabel != null) {
+				JButton add = new JButton(addLabel);
+				add.addActionListener(event -> {
+					resourceAdder.accept(table, addStatus);
+					refresh();
+				});
+				buttons.add(add);
+			}
 			panel.add(buttons, BorderLayout.SOUTH);
 			return panel;
 		}
