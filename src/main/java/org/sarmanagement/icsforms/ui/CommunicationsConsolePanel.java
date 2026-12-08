@@ -20,7 +20,6 @@ import org.sarmanagement.icsforms.model.TCard;
 import org.sarmanagement.icsforms.model.TCardType;
 import org.sarmanagement.icsforms.model.UtcTimestamp;
 
-import javax.swing.BorderFactory;
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
@@ -36,8 +35,6 @@ import javax.swing.JTabbedPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
-import javax.swing.event.DocumentEvent;
-import javax.swing.event.DocumentListener;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
@@ -105,7 +102,7 @@ public final class CommunicationsConsolePanel extends JPanel {
 		logs.setCellRenderer(plainText);
 		channels.setRenderer(plainText);
 		JPanel board = new JPanel(new BorderLayout(4, 4));
-		board.setBorder(BorderFactory.createTitledBorder("Task assignment board — recorded status"));
+		UiSupport.section(board, "Task assignment board — recorded status");
 		board.add(buildActions(), BorderLayout.SOUTH);
 		tasks.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 		tasks.getAccessibleContext().setAccessibleName("Communications task assignment board");
@@ -140,25 +137,7 @@ public final class CommunicationsConsolePanel extends JPanel {
 		});
 		allIncident.addActionListener(event -> refreshLogs());
 		logs.addListSelectionListener(event -> details.setEnabled(logs.getSelectedValue() != null));
-		lookup.getDocument().addDocumentListener(new DocumentListener() {
-			/** {@inheritDoc} */
-			@Override
-			public void insertUpdate(DocumentEvent event) {
-				refreshContacts();
-			}
-
-			/** {@inheritDoc} */
-			@Override
-			public void removeUpdate(DocumentEvent event) {
-				refreshContacts();
-			}
-
-			/** {@inheritDoc} */
-			@Override
-			public void changedUpdate(DocumentEvent event) {
-				refreshContacts();
-			}
-		});
+		UiSupport.onTextChange(lookup, this::refreshContacts);
 		refreshFromModel();
 		subscription = controller.addIncidentChangeListener(change -> {
 			if (!disposed && controller.isCurrent(change.binding())) {
@@ -187,8 +166,11 @@ public final class CommunicationsConsolePanel extends JPanel {
 		try {
 			List<TaskChoice> taskRows = new ArrayList<>();
 			for (SarTaskAssignment task : data.getSarTaskAssignments()) {
-				taskRows.add(new TaskChoice(task.getAssignmentId(), task.getAssignmentTeamNumber() + " | "
-						+ task.getTaskLifecycleStatus() + " | " + task.getAssignment(), SarTaskStage.of(task)));
+				String taskName = task.getResourceIdentifier() == null ? "" : task.getResourceIdentifier().strip();
+				taskRows.add(new TaskChoice(task.getAssignmentId(),
+						task.getAssignmentTeamNumber() + " | " + (taskName.isEmpty() ? "" : taskName + " | ")
+								+ task.getTaskLifecycleStatus() + " | " + task.getAssignment(),
+						SarTaskStage.of(task)));
 			}
 			java.util.Set<String> represented = new java.util.HashSet<>();
 			for (TaskChoice row : taskRows) {
@@ -315,8 +297,7 @@ public final class CommunicationsConsolePanel extends JPanel {
 	 */
 	private JPanel buildContacts() {
 		JPanel panel = new JPanel(new BorderLayout(4, 4));
-		JPanel search = new JPanel(new FlowLayout(FlowLayout.LEADING));
-		search.add(new JLabel("Find resource / contact"));
+		JPanel search = UiSupport.buttonBar(FlowLayout.LEADING, new JLabel("Find resource / contact"));
 		lookup.getAccessibleContext().setAccessibleName("Find communications resource or contact");
 		search.add(lookup);
 		panel.add(search, BorderLayout.NORTH);
@@ -378,9 +359,7 @@ public final class CommunicationsConsolePanel extends JPanel {
 		record.addActionListener(event -> recordCheck());
 		JButton reload = new JButton("Reload current channel baseline");
 		reload.addActionListener(event -> reloadCheckBaseline());
-		JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEADING));
-		actions.add(record);
-		actions.add(reload);
+		JPanel actions = UiSupport.buttonBar(FlowLayout.LEADING, record, reload);
 		UiSupport.addRow(form, 6, "", actions);
 		UiSupport.addRow(form, 7, "", feedback);
 		JPanel panel = new JPanel(new BorderLayout());
@@ -413,16 +392,16 @@ public final class CommunicationsConsolePanel extends JPanel {
 			if (assignment != null) {
 				for (ChannelLinkSource.ChannelLink link : ChannelLinkSource.links(controller.getData())) {
 					if (isTaskLink(link)) {
-						summary += "\n" + link.sourceLabel() + ": " + linkText(link);
+						summary += "\n" + link.sourceLabel() + ": " + taskLinkText(link);
 					}
 				}
 			}
 			UiSupport.setTextIfChanged(taskDetails, summary);
 			return;
 		}
-		StringBuilder text = new StringBuilder("Assignment: ").append(task.getAssignment())
+		StringBuilder text = new StringBuilder("Number/Name: ").append(SarTaskSupport.taskResourceDisplayLabel(task))
 				.append("\nStatus: ").append(task.getTaskLifecycleStatus())
-				.append("\nLeader / team: ").append(SarTaskSupport.taskResourceDisplayLabel(task))
+				.append("\nAssignment: ").append(task.getAssignment())
 				.append("\nLeader: ").append(task.getLeader()).append("\nContact: ").append(task.getContact())
 				.append("\nLocation: ").append(task.getBranch()).append(" / ").append(task.getDivision())
 				.append(" / ").append(task.getGroup()).append("\nStaging: ").append(task.getStagingArea());
@@ -431,7 +410,7 @@ public final class CommunicationsConsolePanel extends JPanel {
 		}
 		for (ChannelLinkSource.ChannelLink link : ChannelLinkSource.links(controller.getData())) {
 			if (isTaskLink(link)) {
-				text.append("\n").append(link.sourceLabel()).append(": ").append(linkText(link));
+				text.append("\n").append(link.sourceLabel()).append(": ").append(taskLinkText(link));
 			}
 		}
 		UiSupport.setTextIfChanged(taskDetails, text.toString());
@@ -578,6 +557,18 @@ public final class CommunicationsConsolePanel extends JPanel {
 		return channel == null ? text : text + " | Check: " + channel.getRadioCheckStatus().displayLabel()
 				+ " | Checked by: " + channel.getRadioCheckedBy() + " | Checked at: "
 				+ channel.getRadioCheckedAt() + " UTC | Check notes: " + channel.getRadioCheckNotes();
+	}
+
+	/**
+	 * Formats a link for the task details, marking contacts that are not tied to a plan channel.
+	 *
+	 * @param link detached stable resolution.
+	 * @return link text with an unlinked status shown as a no-radio-channel marker.
+	 */
+	private String taskLinkText(ChannelLinkSource.ChannelLink link) {
+		String text = linkText(link);
+		return link.status() == ChannelLinkSource.LinkStatus.UNLINKED
+				? text.replace("[UNLINKED]", "[NO RADIO CHANNEL LINKED]") : text;
 	}
 
 	/** Refreshes recent entries by stable task identity, using the timeline's legacy label fallback. */

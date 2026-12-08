@@ -21,8 +21,6 @@ import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
-import javax.swing.event.DocumentEvent;
-import javax.swing.event.DocumentListener;
 import javax.swing.text.JTextComponent;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
@@ -165,27 +163,8 @@ public class SafetyRolePanel extends JPanel {
 
 	/** Tracks unsaved focused edits so unrelated live updates cannot replace them. */
 	private void installFocusedDraftListeners() {
-		DocumentListener listener = new DocumentListener() {
-			/** {@inheritDoc} */
-			@Override
-			public void insertUpdate(DocumentEvent event) {
-				markFocusedEditsDirty();
-			}
-
-			/** {@inheritDoc} */
-			@Override
-			public void removeUpdate(DocumentEvent event) {
-				markFocusedEditsDirty();
-			}
-
-			/** {@inheritDoc} */
-			@Override
-			public void changedUpdate(DocumentEvent event) {
-				markFocusedEditsDirty();
-			}
-		};
 		for (JTextComponent field : new JTextComponent[] { safetyOfficer, safetyMessage }) {
-			field.getDocument().addDocumentListener(listener);
+			UiSupport.onTextChange(field, this::markFocusedEditsDirty);
 		}
 	}
 
@@ -212,7 +191,7 @@ public class SafetyRolePanel extends JPanel {
 	 */
 	private JSplitPane buildBody() {
 		JPanel left = new JPanel(new BorderLayout(4, 4));
-		left.setBorder(javax.swing.BorderFactory.createTitledBorder("Responsible work"));
+		UiSupport.section(left, "Responsible work");
 		left.add(showAll, BorderLayout.NORTH);
 		left.add(new JScrollPane(worklist), BorderLayout.CENTER);
 		UiSupport.addRow(focusedSafetyFields, 0, "Safety Officer", safetyOfficer);

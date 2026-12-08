@@ -288,7 +288,7 @@ class SarTaskPanelTest {
 					if (window instanceof javax.swing.JDialog dialog
 							&& "Add Resource".equals(dialog.getTitle()) && dialog.isShowing()) {
 						modality.set(dialog.getModalityType());
-						correctRoot.set(main == UiSupport.documentRoot(dialog));
+						correctRoot.set(main == IncidentWindowRegistry.documentRoot(dialog));
 						dialog.dispose();
 					}
 				}

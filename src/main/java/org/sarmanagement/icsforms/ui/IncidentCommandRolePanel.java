@@ -32,8 +32,6 @@ import javax.swing.JSplitPane;
 import javax.swing.JTextField;
 import javax.swing.JTextArea;
 import javax.swing.SwingConstants;
-import javax.swing.event.DocumentEvent;
-import javax.swing.event.DocumentListener;
 import javax.swing.text.JTextComponent;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.DefaultTableCellRenderer;
@@ -215,27 +213,8 @@ public class IncidentCommandRolePanel extends JPanel {
 
 	/** Tracks approval drafts so live changes cannot replace partially typed values. */
 	private void installApprovalDraftListeners() {
-		DocumentListener listener = new DocumentListener() {
-			/** {@inheritDoc} */
-			@Override
-			public void insertUpdate(DocumentEvent event) {
-				markApprovalDraftDirty();
-			}
-
-			/** {@inheritDoc} */
-			@Override
-			public void removeUpdate(DocumentEvent event) {
-				markApprovalDraftDirty();
-			}
-
-			/** {@inheritDoc} */
-			@Override
-			public void changedUpdate(DocumentEvent event) {
-				markApprovalDraftDirty();
-			}
-		};
 		for (JTextComponent field : new JTextComponent[] { approver, signature }) {
-			field.getDocument().addDocumentListener(listener);
+			UiSupport.onTextChange(field, this::markApprovalDraftDirty);
 		}
 	}
 
@@ -293,7 +272,7 @@ public class IncidentCommandRolePanel extends JPanel {
 	 */
 	private JSplitPane buildBody() {
 		JPanel planning = new JPanel(new BorderLayout(6, 6));
-		planning.setBorder(javax.swing.BorderFactory.createTitledBorder("IAP planning cycle and objectives"));
+		UiSupport.section(planning, "IAP planning cycle and objectives");
 		JPanel stage = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEADING));
 		stage.add(new JLabel("Planning stage"));
 		resourceGrouping.setSelectedIndex(1);
@@ -407,23 +386,18 @@ public class IncidentCommandRolePanel extends JPanel {
 		editObjective.setMargin(actionButtonInsets);
 		linkedWork.setMargin(actionButtonInsets);
 		addObjective.setMargin(actionButtonInsets);
-		editObjective.setEnabled(false);
-		linkedWork.setEnabled(false);
-		stage.add(addObjective);
-		stage.add(editObjective);
-		stage.add(linkedWork);
-		objectives.getSelectionModel().addListSelectionListener(event -> {
-			if (!event.getValueIsAdjusting()) {
-				boolean selected = objectives.getSelectedRow() >= 0;
-				editObjective.setEnabled(selected);
-				linkedWork.setEnabled(selected);
-			}
-		});
+		JPanel objectiveActions = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEADING));
+		objectiveActions.add(addObjective);
+		objectiveActions.add(editObjective);
+		objectiveActions.add(linkedWork);
+		TableActions.enableOnSelection(objectives, editObjective, linkedWork);
+		TableActions.installContextMenu(objectives, editObjective, linkedWork);
 		planning.add(stage, BorderLayout.NORTH);
 		JButton editContext = new JButton("Edit command emphasis and situational awareness");
 		editContext.addActionListener(event -> editIcs202Context());
 		JPanel objectiveTablePanel = new JPanel(new BorderLayout(0, 4));
 		objectiveTablePanel.add(new JScrollPane(objectives), BorderLayout.CENTER);
+		objectiveTablePanel.add(objectiveActions, BorderLayout.SOUTH);
 		planProgress.getAccessibleContext().setAccessibleName("Recorded IAP progress summary");
 		planProgress.setBorder(javax.swing.BorderFactory.createEmptyBorder(2, 4, 2, 4));
 		for (String area : List.of("Objectives", "Assignment coverage", "Communications", "Safety", "Human medical",
@@ -460,7 +434,7 @@ public class IncidentCommandRolePanel extends JPanel {
 		planning.add(buildApprovalPanel(), BorderLayout.SOUTH);
 
 		JPanel resourcePanel = new JPanel(new BorderLayout());
-		resourcePanel.setBorder(javax.swing.BorderFactory.createTitledBorder("Recorded resource overview"));
+		UiSupport.section(resourcePanel, "Recorded resource overview");
 		resources.getAccessibleContext().setAccessibleName("Unique resources by type and exact recorded status");
 		resources.setToolTipText("Each stable resource identity is counted once using its first recorded card; "
 				+ "header cards are excluded. Grouping does not change status totals.");
@@ -527,7 +501,7 @@ public class IncidentCommandRolePanel extends JPanel {
 	 */
 	private JPanel contextSection(String title, JTextArea content) {
 		JPanel section = new JPanel(new BorderLayout());
-		section.setBorder(javax.swing.BorderFactory.createTitledBorder(title));
+		UiSupport.section(section, title);
 		content.getAccessibleContext().setAccessibleName(title);
 		section.add(new JScrollPane(content), BorderLayout.CENTER);
 		return section;
@@ -720,34 +694,24 @@ public class IncidentCommandRolePanel extends JPanel {
 	 */
 	private void editObjective(IncidentObjective existing) {
 		AppController.IncidentBinding editBinding = controller.captureIncidentBinding();
-		JTextArea wording = new JTextArea(existing == null ? "" : existing.getText(), 9, 48);
-		wording.setLineWrap(true);
-		wording.setWrapStyleWord(true);
-		wording.getAccessibleContext().setAccessibleName("Full objective wording");
+		JTextArea wording = new JTextArea(existing == null ? "" : existing.getText());
 		ObjectiveAssessment recordedAssessment = existing == null ? ObjectiveAssessment.NOT_ASSESSED
 				: existing.getAssessment();
 		String recordedNote = existing == null ? "" : existing.getAssessmentNote();
 		JComboBox<ObjectiveAssessment> assessment = null;
 		JTextArea note = null;
-		JPanel form = new JPanel(new GridLayout(0, 1, 4, 4));
-		form.add(new JLabel("Objective wording"));
-		form.add(new JScrollPane(wording));
 		if (showObjectiveAssessments) {
 			assessment = new JComboBox<>(ObjectiveAssessment.values());
 			assessment.setSelectedItem(recordedAssessment);
-			assessment.getAccessibleContext().setAccessibleName("Objective assessment");
-			note = new JTextArea(recordedNote, 1, 48);
-			note.setLineWrap(true);
-			note.setWrapStyleWord(true);
-			note.getAccessibleContext().setAccessibleName("Objective assessment note");
-			form.add(new JLabel("Assessment"));
-			form.add(assessment);
-			form.add(new JLabel("Assessment note"));
-			form.add(new JScrollPane(note));
+			note = new JTextArea(recordedNote, 3, 48);
 		}
+		ObjectiveEditorForm form = new ObjectiveEditorForm(wording, null,
+				existing == null ? List.of()
+						: ObjectiveEditorForm.assignmentLabels(
+								controller.getData().getAssignmentsForObjective(existing.getObjectiveId())),
+				assessment, note);
 		String title = existing == null ? "Add incident objective" : "Edit incident objective";
-		int choice = UiSupport.showResizableOptionDialog(this, title, form, new Dimension(620, 480),
-				new Object[]{"Save", "Cancel"}, "Save");
+		int choice = form.showDialog(this, title);
 		if (choice == 0) {
 			saveObjective(editBinding, existing == null ? "" : existing.getObjectiveId(), wording.getText(),
 					assessment == null ? recordedAssessment : (ObjectiveAssessment) assessment.getSelectedItem(),

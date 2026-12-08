@@ -6,7 +6,6 @@ package org.sarmanagement.icsforms.ui;
 import org.sarmanagement.icsforms.model.MedicalPlan;
 import org.sarmanagement.icsforms.model.PlanReviewArea;
 
-import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
@@ -18,8 +17,6 @@ import javax.swing.JTable;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.table.DefaultTableModel;
-import javax.swing.event.DocumentEvent;
-import javax.swing.event.DocumentListener;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.FlowLayout;
@@ -64,9 +61,9 @@ public class Ics206Panel extends JPanel {
 			"Coordinate format", "Helipad coordinates", "Air travel time", "Air provenance",
 			"Ground travel time", "Ground provenance", "Trauma center (Yes/No/Unknown)", "Trauma level",
 			"Burn center (Yes/No/Unknown)", "Helipad (Yes/No/Unknown)");
-	private final JTable aidTable = new JTable(aidModel);
-	private final JTable transportTable = new JTable(transportModel);
-	private final JTable hospitalTable = new JTable(hospitalModel);
+	private final JTable aidTable = UiSupport.named(new JTable(aidModel), "Aid stations");
+	private final JTable transportTable = UiSupport.named(new JTable(transportModel), "Transportation");
+	private final JTable hospitalTable = UiSupport.named(new JTable(hospitalModel), "Hospitals");
 	private Consumer<String> exportRequest = ignored -> { };
 	private boolean loading;
 	private boolean flushing;
@@ -86,9 +83,7 @@ public class Ics206Panel extends JPanel {
 		hideIdentityColumn(hospitalTable);
 		RadioChannelPicker.install(aidTable, 3, controller);
 		RadioChannelPicker.install(transportTable, 3, controller);
-		JPanel header = new JPanel(new FlowLayout(FlowLayout.LEFT));
-		header.add(new JLabel("Plan detail:"));
-		header.add(mode);
+		JPanel header = UiSupport.buttonBar(FlowLayout.LEFT, new JLabel("Plan detail:"), mode);
 		JButton export = new JButton("Export ICS 206 PDF");
 		export.addActionListener(event -> {
 			if (pushToModel()) {
@@ -101,7 +96,7 @@ public class Ics206Panel extends JPanel {
 		header.add(bringForward);
 		header.add(new PlanReviewStrip(controller, PlanReviewArea.HUMAN_MEDICAL, this::commitBeforeReview));
 		add(header, BorderLayout.NORTH);
-		add(buildEditor(), BorderLayout.CENTER);
+		add(UiSupport.verticalScroll(buildEditor()), BorderLayout.CENTER);
 		add(validation, BorderLayout.SOUTH);
 		configureListeners();
 		refreshFromModel();
@@ -224,7 +219,7 @@ public class Ics206Panel extends JPanel {
 		editor.add(roleFields, BorderLayout.NORTH);
 
 		JPanel simple = new JPanel(new BorderLayout(4, 4));
-		simple.setBorder(BorderFactory.createTitledBorder("1. Emergency medical instructions"));
+		UiSupport.section(simple, "1. Emergency medical instructions");
 		simple.add(new JScrollPane(call911), BorderLayout.CENTER);
 		modeContent.add(simple, SIMPLE_MODE);
 
@@ -232,7 +227,7 @@ public class Ics206Panel extends JPanel {
 		JPanel transportation = new JPanel(new BorderLayout(4, 4));
 		transportation.add(tablePanel(transportTable, transportModel), BorderLayout.CENTER);
 		JPanel aviationPanel = new JPanel(new BorderLayout(4, 4));
-		aviationPanel.setBorder(BorderFactory.createTitledBorder("Aviation coordination"));
+		UiSupport.section(aviationPanel, "Aviation coordination");
 		aviationUsed.setText("Aviation assets are used for rescue; coordinate with Air Operations Branch");
 		aviationPanel.add(aviationUsed, BorderLayout.NORTH);
 		aviationPanel.add(new JScrollPane(airOperations), BorderLayout.CENTER);
@@ -240,10 +235,10 @@ public class Ics206Panel extends JPanel {
 		detailTabs.addTab("4. Transportation", transportation);
 		detailTabs.addTab("5. Hospitals", tablePanel(hospitalTable, hospitalModel));
 		JPanel procedurePanel = new JPanel(new BorderLayout(4, 4));
-		procedurePanel.setBorder(BorderFactory.createTitledBorder("6. Special medical emergency procedures"));
+		UiSupport.section(procedurePanel, "6. Special medical emergency procedures");
 		procedurePanel.add(new JScrollPane(procedures), BorderLayout.CENTER);
 		detailTabs.addTab("6. Special Procedures", procedurePanel);
-		detailTabs.setBorder(BorderFactory.createTitledBorder("Detailed ICS 206 entries"));
+		UiSupport.section(detailTabs, "Detailed ICS 206 entries");
 		modeContent.add(detailTabs, DETAILED_MODE);
 		editor.add(modeContent, BorderLayout.CENTER);
 		editor.add(buildApprovalPanel(), BorderLayout.SOUTH);
@@ -257,7 +252,7 @@ public class Ics206Panel extends JPanel {
 	 */
 	private JPanel buildApprovalPanel() {
 		JPanel panel = new JPanel(new GridLayout(2, 4, 4, 2));
-		panel.setBorder(BorderFactory.createTitledBorder("7. Prepared by / 8. Reviewed by"));
+		UiSupport.section(panel, "7. Prepared by / 8. Reviewed by");
 		panel.add(new JLabel("Medical Unit Leader"));
 		panel.add(preparedBy);
 		panel.add(new JLabel("Prepared at (yyyy-MM-ddTHH:mm)"));
@@ -295,6 +290,8 @@ public class Ics206Panel extends JPanel {
 		});
 		controls.add(add);
 		controls.add(remove);
+		TableActions.enableOnSelection(table, remove);
+		TableActions.installContextMenu(table, remove);
 		panel.add(controls, BorderLayout.SOUTH);
 		return panel;
 	}
@@ -390,22 +387,7 @@ public class Ics206Panel extends JPanel {
 	 * @param medicalLeader true for Medical Unit Leader, false for Safety Officer.
 	 */
 	private void watchMedicalRole(JTextField field, JTextField otherField, boolean medicalLeader) {
-		field.getDocument().addDocumentListener(new DocumentListener() {
-			@Override
-			public void insertUpdate(DocumentEvent event) {
-				roleFieldChanged(field, otherField, medicalLeader);
-			}
-
-			@Override
-			public void removeUpdate(DocumentEvent event) {
-				roleFieldChanged(field, otherField, medicalLeader);
-			}
-
-			@Override
-			public void changedUpdate(DocumentEvent event) {
-				roleFieldChanged(field, otherField, medicalLeader);
-			}
-		});
+		UiSupport.onTextChange(field, () -> roleFieldChanged(field, otherField, medicalLeader));
 	}
 
 	/**
@@ -488,22 +470,7 @@ public class Ics206Panel extends JPanel {
 	 * @param field editable text field.
 	 */
 	private void watch(JTextField field, Consumer<String> update) {
-		field.getDocument().addDocumentListener(new DocumentListener() {
-			@Override
-			public void insertUpdate(DocumentEvent event) {
-				inputChanged(field.getText(), update);
-			}
-
-			@Override
-			public void removeUpdate(DocumentEvent event) {
-				inputChanged(field.getText(), update);
-			}
-
-			@Override
-			public void changedUpdate(DocumentEvent event) {
-				inputChanged(field.getText(), update);
-			}
-		});
+		UiSupport.onTextChange(field, () -> inputChanged(field.getText(), update));
 	}
 
 	/**
@@ -512,22 +479,7 @@ public class Ics206Panel extends JPanel {
 	 * @param area editable text area.
 	 */
 	private void watch(JTextArea area, Consumer<String> update) {
-		area.getDocument().addDocumentListener(new DocumentListener() {
-			@Override
-			public void insertUpdate(DocumentEvent event) {
-				inputChanged(area.getText(), update);
-			}
-
-			@Override
-			public void removeUpdate(DocumentEvent event) {
-				inputChanged(area.getText(), update);
-			}
-
-			@Override
-			public void changedUpdate(DocumentEvent event) {
-				inputChanged(area.getText(), update);
-			}
-		});
+		UiSupport.onTextChange(area, () -> inputChanged(area.getText(), update));
 	}
 
 	/**
@@ -622,11 +574,11 @@ public class Ics206Panel extends JPanel {
 		List<MedicalPlan.AidStation> stations = new ArrayList<>();
 		for (int row = 0; row < aidModel.getRowCount(); row++) {
 			MedicalPlan.AidStation station = new MedicalPlan.AidStation(recordId(aidModel, row));
-			station.setName(cell(aidModel, row, 0));
-			station.setLocation(cell(aidModel, row, 1));
-			station.setContactNumbers(cell(aidModel, row, 2));
-			station.setFrequency(cell(aidModel, row, 3));
-			station.setParamedicsOnSite(parseStatus(cell(aidModel, row, 4)));
+			station.setName(UiSupport.cell(aidModel, row, 0));
+			station.setLocation(UiSupport.cell(aidModel, row, 1));
+			station.setContactNumbers(UiSupport.cell(aidModel, row, 2));
+			station.setFrequency(UiSupport.cell(aidModel, row, 3));
+			station.setParamedicsOnSite(parseStatus(UiSupport.cell(aidModel, row, 4)));
 			stations.add(station);
 		}
 		plan.setAidStations(stations);
@@ -641,12 +593,12 @@ public class Ics206Panel extends JPanel {
 		List<MedicalPlan.TransportService> services = new ArrayList<>();
 		for (int row = 0; row < transportModel.getRowCount(); row++) {
 			MedicalPlan.TransportService service = new MedicalPlan.TransportService(recordId(transportModel, row));
-			service.setService(cell(transportModel, row, 0));
-			service.setLocation(cell(transportModel, row, 1));
-			service.setContactNumbers(cell(transportModel, row, 2));
-			service.setFrequency(cell(transportModel, row, 3));
-			service.setAirOrGround(cell(transportModel, row, 4));
-			service.setLevelOfService(cell(transportModel, row, 5));
+			service.setService(UiSupport.cell(transportModel, row, 0));
+			service.setLocation(UiSupport.cell(transportModel, row, 1));
+			service.setContactNumbers(UiSupport.cell(transportModel, row, 2));
+			service.setFrequency(UiSupport.cell(transportModel, row, 3));
+			service.setAirOrGround(UiSupport.cell(transportModel, row, 4));
+			service.setLevelOfService(UiSupport.cell(transportModel, row, 5));
 			services.add(service);
 		}
 		plan.setTransportServices(services);
@@ -662,28 +614,28 @@ public class Ics206Panel extends JPanel {
 		boolean invalidCoordinates = false;
 		for (int row = 0; row < hospitalModel.getRowCount(); row++) {
 			MedicalPlan.Hospital hospital = new MedicalPlan.Hospital(recordId(hospitalModel, row));
-			hospital.setName(cell(hospitalModel, row, 0));
-			hospital.setAddress(cell(hospitalModel, row, 1));
-			hospital.setContactNumbers(cell(hospitalModel, row, 2));
-			hospital.setFrequency(cell(hospitalModel, row, 3));
-			Double latitude = parseCoordinate(cell(hospitalModel, row, 4), -90, 90);
-			Double longitude = parseCoordinate(cell(hospitalModel, row, 5), -180, 180);
-			if ((!cell(hospitalModel, row, 4).isBlank() && latitude == null)
-					|| (!cell(hospitalModel, row, 5).isBlank() && longitude == null)) {
+			hospital.setName(UiSupport.cell(hospitalModel, row, 0));
+			hospital.setAddress(UiSupport.cell(hospitalModel, row, 1));
+			hospital.setContactNumbers(UiSupport.cell(hospitalModel, row, 2));
+			hospital.setFrequency(UiSupport.cell(hospitalModel, row, 3));
+			Double latitude = parseCoordinate(UiSupport.cell(hospitalModel, row, 4), -90, 90);
+			Double longitude = parseCoordinate(UiSupport.cell(hospitalModel, row, 5), -180, 180);
+			if ((!UiSupport.cell(hospitalModel, row, 4).isBlank() && latitude == null)
+					|| (!UiSupport.cell(hospitalModel, row, 5).isBlank() && longitude == null)) {
 				invalidCoordinates = true;
 			}
 			hospital.setLatitude(latitude);
 			hospital.setLongitude(longitude);
-			hospital.setCoordinateFormat(cell(hospitalModel, row, 6));
-			hospital.setHelipadCoordinates(cell(hospitalModel, row, 7));
-			hospital.setAirTravelTime(cell(hospitalModel, row, 8));
-			hospital.setAirTravelProvenance(cell(hospitalModel, row, 9));
-			hospital.setGroundTravelTime(cell(hospitalModel, row, 10));
-			hospital.setGroundTravelProvenance(cell(hospitalModel, row, 11));
-			hospital.setTraumaCenter(parseStatus(cell(hospitalModel, row, 12)));
-			hospital.setTraumaLevel(cell(hospitalModel, row, 13));
-			hospital.setBurnCenter(parseStatus(cell(hospitalModel, row, 14)));
-			hospital.setHelipad(parseStatus(cell(hospitalModel, row, 15)));
+			hospital.setCoordinateFormat(UiSupport.cell(hospitalModel, row, 6));
+			hospital.setHelipadCoordinates(UiSupport.cell(hospitalModel, row, 7));
+			hospital.setAirTravelTime(UiSupport.cell(hospitalModel, row, 8));
+			hospital.setAirTravelProvenance(UiSupport.cell(hospitalModel, row, 9));
+			hospital.setGroundTravelTime(UiSupport.cell(hospitalModel, row, 10));
+			hospital.setGroundTravelProvenance(UiSupport.cell(hospitalModel, row, 11));
+			hospital.setTraumaCenter(parseStatus(UiSupport.cell(hospitalModel, row, 12)));
+			hospital.setTraumaLevel(UiSupport.cell(hospitalModel, row, 13));
+			hospital.setBurnCenter(parseStatus(UiSupport.cell(hospitalModel, row, 14)));
+			hospital.setHelipad(parseStatus(UiSupport.cell(hospitalModel, row, 15)));
 			hospitals.add(hospital);
 		}
 		plan.setHospitals(hospitals);
@@ -749,19 +701,6 @@ public class Ics206Panel extends JPanel {
 		} catch (NumberFormatException exception) {
 			return null;
 		}
-	}
-
-	/**
-	 * Returns one table cell as non-null text.
-	 *
-	 * @param model source table model.
-	 * @param row row index.
-	 * @param column column index.
-	 * @return normalized cell text.
-	 */
-	private static String cell(DefaultTableModel model, int row, int column) {
-		Object value = model.getValueAt(row, column);
-		return value == null ? "" : value.toString();
 	}
 
 	/**

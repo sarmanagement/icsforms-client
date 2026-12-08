@@ -102,6 +102,7 @@ public class ClueLogPanel extends JPanel {
 	 */
 	public ClueLogPanel(AppController controller) {
 		super(new BorderLayout());
+		UiSupport.named(table, "Clue log");
 		this.controller = controller;
 
 		table.setFillsViewportHeight(true);

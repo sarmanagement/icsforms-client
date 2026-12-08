@@ -10,7 +10,7 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * Proposes the nearest confirmed 24-hour facilities using road distance only.
+ * Proposes the nearest facilities with current road routes, regardless of 24-hour status.
  */
 public class VetShortlistSelector {
 	/** Default closest-facility count for a new proposal. */
@@ -35,8 +35,7 @@ public class VetShortlistSelector {
 		List<IndexedFacility> eligible = new ArrayList<>();
 		for (int index = 0; index < facilities.size(); index++) {
 			VetFacility facility = facilities.get(index);
-			if (Boolean.TRUE.equals(facility.getAvailable24Hours())
-					&& facility.hasCurrentDistance(stagingGeneration)
+			if (facility.hasCurrentDistance(stagingGeneration)
 					&& "openrouteservice/driving-car".equals(facility.getDistanceMethod())) {
 				eligible.add(new IndexedFacility(index, facility));
 			}

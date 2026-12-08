@@ -715,6 +715,32 @@ documented.
 | 4 | Stage 3 | Host populates `acceptedAt`; operator claim fills `operatorName`/`stationId`; audit history keyed by device and operator. |
 | 5 | Stage 4 | Ordered host change cursor replaces wall-clock ordering for sync; local timestamps retained for display and audit. |
 
+## UI accessibility and shared-component track
+
+A cross-stage track that runs alongside Part IV and does not gate any stage.
+It improves keyboard and assistive-technology support and consolidates
+duplicated Swing code into `UiSupport`-style helpers without changing
+behavior. Delivered steps are recorded in
+[`docs/completed-work.md`](docs/completed-work.md).
+
+| Step | State | Scope and exit criteria |
+| --- | --- | --- |
+| A1 | Delivered | `UiSupport.named` and `UiSupport.onTextChange` helpers; accessible names on previously unnamed tables (ICS 201/206/215, Safety, SAR task, T-card, clue log, open actions, incident context, host sharing, incident manager). Listener boilerplate adopted in `Ics202Panel` as the pilot. |
+| A2 | Delivered | `UiSupport.label(text, target)` associates labels with fields (`Ics215Panel`, `CanineMedicalPanel`, `HostSharingDialog`, `ConnectDialog`); remaining picker table named; icon-only controls (T-card edit button, pairing QR code) given accessible names. Org-chart rows were already labelled through `UiSupport.addRow`. |
+| A3 | Delivered | `UiSupport.mnemonic` and `UiSupport.installDialogKeys` (default button on Enter, Escape cancels); applied to the connect, incident manager, incident picker, bring-forward, diagnostics and host sharing dialogs. Regression tests cover the helpers and ICS 206 table names. Mnemonics for the remaining dialogs and a broader focus-order test remain candidates, folded into R4. |
+| R1 | Delivered | `onTextChange` rolled out to the hand-written `DocumentListener` classes; see `docs/completed-work.md`. |
+| R2 | Delivered | Shared builders, `buttonBar` and a naming `section` helper are in `UiSupport`; see `docs/completed-work.md`. The `readOnlyArea`/per-panel `textArea` variants and multi-line or compound-border sites were left as they are. |
+| R3 | Delivered | `UiSupport` is now a non-deprecated facade over `FormSupport`, `A11ySupport`, `ModelSync`, `DateTimeUi` and `DialogSupport`; the stateful registry moved to `IncidentWindowRegistry`. See `docs/completed-work.md`. |
+| T1 | Delivered | T-card resource lifecycle: requested/enroute/on-scene/demobilized dialog, all-resource Directory view and Status filter, four default rack headers (ICP, Available, Assigned, Out of Service); demobilized status survives SAR task sync. See `docs/completed-work.md`. |
+| T2 | Delivered | Incident name and number edited together on the Shared tab and ICS 201 page 1 (other tabs show them read-only); ICS 215A incident number and Safety Officer follow the shared values. See `docs/completed-work.md`. |
+| T3 | Delivered | "Stop sharing and close" and out-of-sequence SAR status dialogs show a warning icon with one sentence per line (headline, bulleted consequences, larger question) via `DialogSupport.multiLineMessage`. | `WarningMessageLayoutTest` |
+| T4 | Delivered | Shared `ObjectiveEditorForm` objective dialog for the IC panel and ICS 202, with linked-assignment list and a collapsible Assessment section. | `ObjectiveEditorFormTest` |
+| T5 | Delivered | Conflicting drafts turn red and open a resolve dialog (`DraftConflictDialog`); autosave no longer spams warnings. | `MainFrameDataRetentionTest` |
+| R4 | Planned | Contrast, font-scaling and theme review (high-contrast and dark options) and a consistent `JOptionPane` title/parent policy. |
+
+Exit criteria for each step: existing panel tests pass unchanged, new helpers
+have unit tests, and `mvn spotless:check` and `mvn checkstyle:check` pass.
+
 ## Working rules
 
 - Keep pull requests small, focused, and reviewable; land schema/API changes with their migration and tests.

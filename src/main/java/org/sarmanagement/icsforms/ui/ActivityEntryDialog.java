@@ -191,7 +191,7 @@ final class ActivityEntryDialog {
 		UiSupport.configureDialogComboBox(task, 300);
 		commitSummary.setEditable(false);
 		commitSummary.setFont(javax.swing.UIManager.getFont("Label.font"));
-		commitSummaryScroll.setBorder(BorderFactory.createTitledBorder("Details to record"));
+		UiSupport.section(commitSummaryScroll, "Details to record");
 		commitSummaryScroll.setPreferredSize(new Dimension(580, 90));
 		commitSummaryScroll.setVisible(false);
 		JPanel heading = new JPanel(new BorderLayout(8, 8));
@@ -335,7 +335,7 @@ final class ActivityEntryDialog {
 				: new AppController.TaskLifecycleChangeResult(false, "");
 		controller.markDirty();
 		if (result.hasWarning()) {
-			UiSupport.showDocumentMessage(owner, result.warningMessage(), "SAR Task Status", JOptionPane.WARNING_MESSAGE);
+			DialogSupport.showWarningMessage(owner, "SAR Task Status", result.warningMessage());
 		}
 		return true;
 	}
@@ -400,7 +400,7 @@ final class ActivityEntryDialog {
 		}
 		java.awt.Window window = source instanceof java.awt.Window owner ? owner
 				: source == null ? null : javax.swing.SwingUtilities.getWindowAncestor(source);
-		java.awt.Window root = UiSupport.documentRoot(window);
+		java.awt.Window root = IncidentWindowRegistry.documentRoot(window);
 		return root != null && root.isShowing() ? root : fallback;
 	}
 

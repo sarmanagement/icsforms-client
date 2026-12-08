@@ -23,8 +23,6 @@ import javax.swing.JButton;
 import javax.swing.JFileChooser;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
-import javax.swing.JMenuItem;
-import javax.swing.JPopupMenu;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
@@ -209,7 +207,7 @@ public class HostSharingDialog extends JDialog {
 			return false;
 		}
 	};
-	private final JTable deviceTable = new JTable(deviceModel);
+	private final JTable deviceTable = UiSupport.named(new JTable(deviceModel), "Paired devices");
 	private final DefaultTableModel waitingModel = new DefaultTableModel(
 			new Object[] {"Device wanting to join (host and user)", "Status"}, 0) {
 		private static final long serialVersionUID = 1L;
@@ -226,7 +224,7 @@ public class HostSharingDialog extends JDialog {
 			return false;
 		}
 	};
-	private final JTable waitingTable = new JTable(waitingModel);
+	private final JTable waitingTable = UiSupport.named(new JTable(waitingModel), "Devices waiting to join");
 	private final Timer refreshTimer = new Timer(REFRESH_MILLIS, event -> refresh());
 	private transient List<DeviceInfo> shownDevices = List.of();
 
@@ -452,7 +450,7 @@ public class HostSharingDialog extends JDialog {
 	private static JPanel column(String title) {
 		JPanel panel = new JPanel();
 		panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
-		panel.setBorder(BorderFactory.createTitledBorder(title));
+		UiSupport.section(panel, title);
 		return panel;
 	}
 
@@ -487,15 +485,8 @@ public class HostSharingDialog extends JDialog {
 	 * Builds the dialog contents.
 	 */
 	private void buildLayout() {
-		JPanel settings = new JPanel(new FlowLayout(FlowLayout.LEFT));
-		settings.add(new JLabel("Host address devices enter:"));
-		settings.add(hostField);
-		settings.add(addressChoice);
-		JPanel ports = new JPanel(new FlowLayout(FlowLayout.LEFT));
-		ports.add(new JLabel("Data port (0 = any free port):"));
-		ports.add(portSpinner);
-		ports.add(new JLabel("Pairing port:"));
-		ports.add(enrollmentSpinner);
+		JPanel settings = UiSupport.buttonBar(FlowLayout.LEFT, UiSupport.label("Host address devices enter:", hostField), hostField, addressChoice);
+		JPanel ports = UiSupport.buttonBar(FlowLayout.LEFT, UiSupport.label("Data port (0 = any free port):", portSpinner), portSpinner, UiSupport.label("Pairing port:", enrollmentSpinner), enrollmentSpinner);
 		addressChoice.addActionListener(event -> {
 			String chosen = (String) addressChoice.getSelectedItem();
 			if (addressChoice.getSelectedIndex() > 0 && chosen != null) {
@@ -510,11 +501,7 @@ public class HostSharingDialog extends JDialog {
 		setup.add(left(ports));
 		setup.add(left(firewall));
 
-		JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT));
-		buttons.add(startButton);
-		buttons.add(stopButton);
-		buttons.add(hideButton);
-		buttons.add(stateLabel);
+		JPanel buttons = UiSupport.buttonBar(FlowLayout.LEFT, startButton, stopButton, hideButton, stateLabel);
 		fingerprintLabel.setBorder(BorderFactory.createEmptyBorder(0, 6, 0, 0));
 		JPanel start = column("2. Start sharing");
 		start.add(left(buttons));
@@ -525,7 +512,7 @@ public class HostSharingDialog extends JDialog {
 		invitationArea.setLineWrap(true);
 		invitationArea.setRows(1);
 		JPanel invitePanel = new JPanel(new BorderLayout());
-		invitePanel.setBorder(BorderFactory.createTitledBorder("Long invitation (a secret)"));
+		UiSupport.section(invitePanel, "Long invitation (a secret)");
 		invitePanel.add(readOnlyText("The QR code and the \"Devices can join\" window let a person at the host "
 				+ "approve each device by typing the number it shows: use those when you are with the device. "
 				+ "A long invitation is different. It contains a single-use secret, and whoever pastes it into "
@@ -534,15 +521,13 @@ public class HostSharingDialog extends JDialog {
 				+ "expires or is used once. For that reason only its start is shown; use Copy to clipboard to "
 				+ "take the full text."), BorderLayout.NORTH);
 		invitePanel.add(new JScrollPane(invitationArea), BorderLayout.CENTER);
-		JPanel inviteButtons = new JPanel(new FlowLayout(FlowLayout.LEFT));
-		inviteButtons.add(inviteButton);
-		inviteButtons.add(copyInvitationButton);
+		JPanel inviteButtons = UiSupport.buttonBar(FlowLayout.LEFT, inviteButton, copyInvitationButton);
 		copyInvitationButton.setEnabled(false);
 		invitePanel.add(inviteButtons, BorderLayout.SOUTH);
 		advancedPanel.setLayout(new BoxLayout(advancedPanel, BoxLayout.Y_AXIS));
 		advancedPanel.add(left(fingerprintLabel));
 		JPanel qrPanel = new JPanel(new BorderLayout(8, 0));
-		qrPanel.setBorder(BorderFactory.createTitledBorder("Pairing QR code (for a future phone app)"));
+		UiSupport.section(qrPanel, "Pairing QR code (for a future phone app)");
 		qrPanel.add(qrLabel, BorderLayout.WEST);
 		qrPanel.add(readOnlyText("Shown only while devices can join. It carries this host's address, ports and "
 				+ "certificate fingerprint, not a secret, so a device can check it is talking to this host. "
@@ -554,10 +539,7 @@ public class HostSharingDialog extends JDialog {
 
 		waitingTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 		waitingTable.setPreferredScrollableViewportSize(new Dimension(450, waitingTable.getRowHeight() * 2));
-		JPanel entryRow = new JPanel(new FlowLayout(FlowLayout.LEFT));
-		entryRow.add(new JLabel("Number shown on that device:"));
-		entryRow.add(entryField);
-		entryRow.add(entryButton);
+		JPanel entryRow = UiSupport.buttonBar(FlowLayout.LEFT, UiSupport.label("Number shown on that device:", entryField), entryField, entryButton);
 		entryField.setEnabled(false);
 		entryButton.setEnabled(false);
 		pairingDetailLabel.setText(" ");
@@ -577,7 +559,20 @@ public class HostSharingDialog extends JDialog {
 		pairPanel.setBorder(BorderFactory.createTitledBorder(
 				"3. Add a device: it connects, shows a number, you enter it here"));
 		pairPanel.add(codeText, BorderLayout.CENTER);
+		UiSupport.mnemonic(startButton, 'S');
+		UiSupport.mnemonic(stopButton, 'P');
+		UiSupport.mnemonic(hideButton, 'H');
+		UiSupport.mnemonic(pairButton, 'A');
+		UiSupport.mnemonic(inviteButton, 'L');
+		UiSupport.mnemonic(copyInvitationButton, 'C');
+		UiSupport.mnemonic(entryButton, 'N');
+		UiSupport.mnemonic(revokeButton, 'R');
+		UiSupport.mnemonic(detailsButton, 'D');
+		UiSupport.mnemonic(reviewRequestsButton, 'V');
+		UiSupport.mnemonic(backupButton, 'B');
+		UiSupport.mnemonic(restoreButton, 'E');
 		hideButton.addActionListener(event -> setVisible(false));
+		UiSupport.installDialogKeys(this, null, hideButton);
 		hideButton.setEnabled(false);
 
 		deviceTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
@@ -587,55 +582,18 @@ public class HostSharingDialog extends JDialog {
 				refreshButtons();
 			}
 		});
-		JMenuItem revokeItem = new JMenuItem("Revoke selected device");
-		revokeItem.addActionListener(event -> revokeSelected());
-		JMenuItem detailsItem = new JMenuItem("Details...");
-		detailsItem.addActionListener(event -> showSelectedDeviceDetails());
-		JPopupMenu deviceMenu = new JPopupMenu();
-		deviceMenu.add(detailsItem);
-		deviceMenu.add(revokeItem);
-		deviceTable.addMouseListener(new java.awt.event.MouseAdapter() {
-			/** {@inheritDoc} */
-			@Override
-			public void mousePressed(java.awt.event.MouseEvent event) {
-				showDeviceMenu(event);
-			}
-
-			/** {@inheritDoc} */
-			@Override
-			public void mouseReleased(java.awt.event.MouseEvent event) {
-				showDeviceMenu(event);
-			}
-
-			/**
-			 * Selects the row under the pointer and shows the contextual menu.
-			 *
-			 * @param event mouse event
-			 */
-			private void showDeviceMenu(java.awt.event.MouseEvent event) {
-				if (!event.isPopupTrigger()) {
-					return;
-				}
-				int row = deviceTable.rowAtPoint(event.getPoint());
-				if (row >= 0) {
-					deviceTable.setRowSelectionInterval(row, row);
-					revokeItem.setEnabled(revokeButton.isEnabled());
-					deviceMenu.show(deviceTable, event.getX(), event.getY());
-				}
-			}
-		});
+		TableActions.enableOnSelection(deviceTable, detailsButton);
+		TableActions.enableWhen(deviceTable, revokeButton, row -> canRevoke());
+		TableActions.installContextMenu(deviceTable, detailsButton, revokeButton);
 		JPanel devices = new JPanel(new BorderLayout());
-		devices.setBorder(BorderFactory.createTitledBorder("Paired devices"));
+		UiSupport.section(devices, "Paired devices");
 		devices.add(new JScrollPane(deviceTable), BorderLayout.CENTER);
-		JPanel deviceButtons = new JPanel(new FlowLayout(FlowLayout.LEFT));
-		deviceButtons.add(showRevoked);
+		JPanel deviceButtons = UiSupport.buttonBar(FlowLayout.LEFT, showRevoked);
 		showRevoked.addActionListener(event -> showDevices(shownAll));
 		deviceButtons.add(detailsButton);
 		deviceButtons.add(revokeButton);
 		deviceButtons.add(reviewRequestsButton);
-		JPanel backupButtons = new JPanel(new FlowLayout(FlowLayout.LEFT));
-		backupButtons.add(backupButton);
-		backupButtons.add(restoreButton);
+		JPanel backupButtons = UiSupport.buttonBar(FlowLayout.LEFT, backupButton, restoreButton);
 		JPanel deviceButtonRows = new JPanel(new GridLayout(2, 1));
 		deviceButtonRows.add(deviceButtons);
 		deviceButtonRows.add(backupButtons);
@@ -647,8 +605,7 @@ public class HostSharingDialog extends JDialog {
 		center.add(left(start));
 		center.add(left(pairPanel));
 		center.add(left(devices));
-		JPanel advancedHeader = new JPanel(new FlowLayout(FlowLayout.LEFT));
-		advancedHeader.add(advancedToggle);
+		JPanel advancedHeader = UiSupport.buttonBar(FlowLayout.LEFT, advancedToggle);
 		center.add(left(advancedHeader));
 		center.add(left(advancedPanel));
 		JPanel contents = new JPanel(new BorderLayout());
@@ -1197,6 +1154,9 @@ public class HostSharingDialog extends JDialog {
 						.truncatedTo(java.time.temporal.ChronoUnit.MINUTES));
 		pairingPayloadText = offer.payload().toText();
 		qrLabel.setIcon(new javax.swing.ImageIcon(QrImages.render(pairingPayloadText, 200)));
+		qrLabel.getAccessibleContext().setAccessibleName("Pairing QR code");
+		qrLabel.getAccessibleContext().setAccessibleDescription(
+				"QR code containing the pairing invitation; the same details are available as text.");
 		pairingOpen = true;
 		joinCards.show(joinCardPanel, JOIN_LABEL_CARD);
 		pairingTimer.start();
@@ -1585,10 +1545,18 @@ public class HostSharingDialog extends JDialog {
 
 	/** Updates the buttons that depend on the selected device. */
 	private void refreshButtons() {
+		revokeButton.setEnabled(canRevoke() && TableActions.hasSelection(deviceTable));
+		detailsButton.setEnabled(TableActions.hasSelection(deviceTable));
+	}
+
+	/**
+	 * Tells whether the host is running and not stopping, so a paired device may be revoked.
+	 *
+	 * @return true when revocation is currently allowed apart from the row selection.
+	 */
+	private boolean canRevoke() {
 		HostSession current = session;
-		boolean running = current != null && current.state() == HostState.RUNNING;
-		revokeButton.setEnabled(running && !stopping && deviceTable.getSelectedRow() >= 0);
-		detailsButton.setEnabled(deviceTable.getSelectedRow() >= 0);
+		return current != null && current.state() == HostState.RUNNING && !stopping;
 	}
 
 	/**

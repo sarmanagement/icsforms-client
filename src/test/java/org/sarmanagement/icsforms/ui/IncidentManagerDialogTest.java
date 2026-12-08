@@ -73,7 +73,10 @@ class IncidentManagerDialogTest {
 					assertNotNull(table.getValueAt(0, 3));
 					assertEquals(store.list().get(0).storeLocation(), table.getValueAt(0, 4));
 					assertFalse(table.isCellEditable(0, 0));
+					assertTrue(table.getComponentPopupMenu() != null
+							&& table.getComponentPopupMenu().getComponentCount() >= 4);
 					table.setRowSelectionInterval(0, 0);
+					assertTrue(button(dialog, "Backup JSON…").isEnabled());
 					button(dialog, "Backup JSON…").doClick();
 					button(dialog, "Delete…").doClick();
 					assertEquals(0, store.backups);

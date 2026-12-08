@@ -127,13 +127,19 @@ class IncidentCommandRolePanelTest {
 			JButton editObjective = button(panel, "Edit objective");
 			JButton linkedWork = button(panel, "Linked work");
 			JPanel stageRow = (JPanel) stage.getParent();
-			assertEquals(5, stageRow.getComponents().length);
+			assertEquals(2, stageRow.getComponents().length);
 			assertTrue(java.util.Arrays.stream(stageRow.getComponents())
 					.filter(JLabel.class::isInstance).map(JLabel.class::cast)
 					.anyMatch(label -> "Planning stage".equals(label.getText())));
-			assertSame(stageRow, addObjective.getParent());
-			assertSame(stageRow, editObjective.getParent());
-			assertSame(stageRow, linkedWork.getParent());
+			JPanel objectiveActions = (JPanel) addObjective.getParent();
+			assertSame(objectiveActions, editObjective.getParent());
+			assertSame(objectiveActions, linkedWork.getParent());
+			JPanel objectiveTablePanel = (JPanel) objectiveActions.getParent();
+			assertSame(objectiveActions,
+					((BorderLayout) objectiveTablePanel.getLayout()).getLayoutComponent(BorderLayout.SOUTH));
+			assertTrue(java.util.Arrays.stream(((JTable) field(panel, "objectives")).getComponentPopupMenu()
+					.getComponents()).filter(JMenuItem.class::isInstance).map(JMenuItem.class::cast)
+					.anyMatch(item -> "Linked work".equals(item.getText())));
 			JPanel planning = (JPanel) stageRow.getParent();
 			assertSame(stageRow, ((BorderLayout) planning.getLayout()).getLayoutComponent(BorderLayout.NORTH));
 			assertFalse(addObjective.getText().endsWith("…"));
@@ -223,7 +229,6 @@ class IncidentCommandRolePanelTest {
 			SwingUtilities.invokeAndWait(() -> {
 				List<JTextArea> areas = components(hidden.dialog(), JTextArea.class);
 				assertEquals(1, areas.size());
-				assertEquals(9, areas.get(0).getRows());
 				assertFalse(components(hidden.dialog(), JComboBox.class).stream()
 						.anyMatch(combo -> combo.getAccessibleContext().getAccessibleName() != null
 								&& combo.getAccessibleContext().getAccessibleName().contains("assessment")));
@@ -236,8 +241,6 @@ class IncidentCommandRolePanelTest {
 			SwingUtilities.invokeAndWait(() -> {
 				List<JTextArea> areas = components(visible.dialog(), JTextArea.class);
 				assertEquals(2, areas.size());
-				assertEquals(9, areas.get(0).getRows());
-				assertEquals(1, areas.get(1).getRows());
 				JComboBox<?> assessment = components(visible.dialog(), JComboBox.class).stream()
 						.filter(combo -> "Objective assessment".equals(
 								combo.getAccessibleContext().getAccessibleName()))

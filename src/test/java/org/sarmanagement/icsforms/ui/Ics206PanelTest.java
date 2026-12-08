@@ -262,9 +262,46 @@ class Ics206PanelTest {
 	 * @return configured controller.
 	 * @throws Exception when the temporary repository cannot be created.
 	 */
+	@Test
+	void everyTableHasAnAccessibleName() throws Exception {
+		Ics206Panel panel = new Ics206Panel(controller(new AppData()));
+		java.util.List<JTable> tables = new java.util.ArrayList<>();
+		java.util.ArrayDeque<Component> pending = new java.util.ArrayDeque<>(java.util.List.of(panel));
+		while (!pending.isEmpty()) {
+			Component component = pending.pop();
+			if (component instanceof JTable table) {
+				tables.add(table);
+			}
+			if (component instanceof java.awt.Container container) {
+				pending.addAll(java.util.List.of(container.getComponents()));
+			}
+		}
+		assertFalse(tables.isEmpty());
+		for (JTable table : tables) {
+			String name = table.getAccessibleContext().getAccessibleName();
+			assertTrue(name != null && !name.isBlank(), "Unnamed table in ICS 206 panel");
+		}
+	}
+
 	private AppController controller(AppData data) throws Exception {
 		return IncidentStoreTestFixtures.controller(data, new PdfExportService(new Ics206PdfRenderer()),
 				new IncidentValidator());
+	}
+
+	@Test
+	void removeButtonFollowsSelectionAndIsInContextMenu() throws Exception {
+		Ics206Panel panel = new Ics206Panel(IncidentStoreTestFixtures.controller(new AppData()));
+		SwingUtilities.invokeAndWait(() -> {
+			JTable table = (JTable) fieldValue(panel, "aidTable");
+			DefaultTableModel model = (DefaultTableModel) fieldValue(panel, "aidModel");
+			model.addRow(new Object[model.getColumnCount()]);
+			table.clearSelection();
+			javax.swing.JMenuItem remove = (javax.swing.JMenuItem) table.getComponentPopupMenu().getComponent(0);
+			assertEquals("Remove selected row", remove.getText());
+			assertFalse(remove.isEnabled());
+			table.setRowSelectionInterval(0, 0);
+			assertTrue(remove.isEnabled());
+		});
 	}
 
 	/**

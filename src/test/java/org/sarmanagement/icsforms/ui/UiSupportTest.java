@@ -9,6 +9,7 @@ import org.sarmanagement.icsforms.model.UtcTimestamp;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTable;
+import javax.swing.JTextField;
 import javax.swing.JComboBox;
 import java.awt.Component;
 import java.awt.Rectangle;
@@ -24,6 +25,7 @@ import java.util.TimeZone;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class UiSupportTest {
@@ -297,5 +299,105 @@ class UiSupportTest {
 		} finally {
 			UiSupport.setDateTimeDisplayZone(previous);
 		}
+	}
+
+	@Test
+	void namedSetsAccessibleNameAndReturnsSameComponent() {
+		JTable table = new JTable();
+		assertSame(table, UiSupport.named(table, "Aid stations"));
+		assertEquals("Aid stations", table.getAccessibleContext().getAccessibleName());
+	}
+
+	@Test
+	void onTextChangeFiresForInsertAndRemove() throws Exception {
+		JTextField field = new JTextField();
+		int[] calls = {0};
+		javax.swing.event.DocumentListener listener = UiSupport.onTextChange(field, () -> calls[0]++);
+		field.getDocument().insertString(0, "abc", null);
+		field.getDocument().remove(0, 1);
+		assertEquals(2, calls[0]);
+		field.getDocument().removeDocumentListener(listener);
+		field.setText("x");
+		assertEquals(2, calls[0]);
+	}
+
+	@Test
+	void labelAssociatesWithTargetAndResolvesScrollPaneView() {
+		JTextField field = new JTextField();
+		javax.swing.JTextArea area = new javax.swing.JTextArea();
+		assertSame(field, UiSupport.label("Name", field).getLabelFor());
+		assertSame(area, UiSupport.label("Notes", new javax.swing.JScrollPane(area)).getLabelFor());
+	}
+
+	@Test
+	void installDialogKeysSetsDefaultButtonAndEscapeCancels() {
+		javax.swing.JRootPane rootPane = new javax.swing.JRootPane();
+		javax.swing.JButton ok = new javax.swing.JButton("OK");
+		javax.swing.JButton cancel = new javax.swing.JButton("Cancel");
+		int[] cancelled = {0};
+		cancel.addActionListener(event -> cancelled[0]++);
+		UiSupport.installDialogKeys(rootPane, ok, cancel);
+		assertSame(ok, rootPane.getDefaultButton());
+		Object key = rootPane.getInputMap(javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW)
+				.get(javax.swing.KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0));
+		rootPane.getActionMap().get(key).actionPerformed(null);
+		assertEquals(1, cancelled[0]);
+		cancel.setEnabled(false);
+		rootPane.getActionMap().get(key).actionPerformed(null);
+		assertEquals(1, cancelled[0]);
+	}
+
+	@Test
+	void mnemonicSetsUppercaseKeyAndReturnsButton() {
+		javax.swing.JButton button = new javax.swing.JButton("Open");
+		assertSame(button, UiSupport.mnemonic(button, 'o'));
+		assertEquals(KeyEvent.VK_O, button.getMnemonic());
+	}
+
+	@Test
+	void cellAndSafeHelpersTolerateNullAndTrimOnRequest() {
+		javax.swing.table.DefaultTableModel model = new javax.swing.table.DefaultTableModel(new Object[][]{{null, " x "}},
+				new Object[]{"a", "b"});
+		assertEquals("", UiSupport.cell(model, 0, 0));
+		assertEquals(" x ", UiSupport.cell(model, 0, 1));
+		assertEquals("x", UiSupport.trimmedCell(model, 0, 1));
+		assertEquals("", UiSupport.safe(null));
+		assertEquals("y", UiSupport.safe("y"));
+	}
+
+	@Test
+	void sectionTitlesAndNamesGroupButKeepsExistingName() {
+		JPanel panel = UiSupport.section(new JPanel(), "Group");
+		assertEquals("Group", panel.getAccessibleContext().getAccessibleName());
+		assertTrue(panel.getBorder() instanceof javax.swing.border.TitledBorder);
+		JPanel named = UiSupport.named(new JPanel(), "Custom");
+		assertEquals("Custom", UiSupport.section(named, "Group").getAccessibleContext().getAccessibleName());
+	}
+
+	@Test
+	void buttonBarAddsControlsInOrder() {
+		javax.swing.JButton a = new javax.swing.JButton("A");
+		javax.swing.JButton b = new javax.swing.JButton("B");
+		JPanel bar = UiSupport.buttonBar(java.awt.FlowLayout.RIGHT, a, b);
+		assertSame(a, bar.getComponent(0));
+		assertSame(b, bar.getComponent(1));
+		assertEquals(java.awt.FlowLayout.RIGHT, ((java.awt.FlowLayout) bar.getLayout()).getAlignment());
+	}
+
+	@Test
+	void valuedBuildersFillAndConfigureControls() {
+		JTextField field = UiSupport.textField(null, false, 7);
+		assertEquals("", field.getText());
+		assertFalse(field.isEditable());
+		assertEquals(7, field.getColumns());
+		javax.swing.JScrollPane pane = UiSupport.scrollableTextArea("hi", 2, false);
+		javax.swing.JTextArea area = (javax.swing.JTextArea) pane.getViewport().getView();
+		assertEquals("hi", area.getText());
+		assertFalse(area.isEditable());
+		javax.swing.JSpinner blank = UiSupport.dateTimeSpinner(null, 132);
+		assertEquals("", ((javax.swing.JSpinner.DefaultEditor) blank.getEditor()).getTextField().getText());
+		JPanel row = UiSupport.inlineFieldPanel(new UiSupport.LabeledField("A", new JTextField()),
+				new UiSupport.LabeledField("B", new JTextField()));
+		assertEquals(2, row.getComponentCount());
 	}
 }

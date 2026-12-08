@@ -909,3 +909,305 @@ Human platform verification remains unrun.
   the unexplained duplicate K9 card, and the client's yellow safety status
   (expected to be the refresh deferral; confirm with diagnostics).
 
+
+## Shared incident name and number
+
+- The Shared tab's "Shared Incident Context" and ICS 201 page 1 both show **Incident name** and **Incident number**
+  on a single line, and both are editable in those two places. The name is stored in the shared incident context and
+  the number on the ICS 201 form; a panel only writes a field it actually changed, so an unchanged panel never
+  overwrites an edit made in the other.
+- The ICS 215A (Safety tab) incident number is now read-only and follows the shared number, and its Safety Officer is
+  read-only and follows the Organizational chart assignment. Both are copied to the ICS 215A form when it is saved,
+  and the ICS 215A PDF falls back to the shared values when the form copy is blank.
+
+## UI accessibility and shared-component track (step A1)
+
+- `UiSupport.named(component, name)` sets a component's accessible name and
+  returns it, so field initializers can wrap `new JTable(model)`.
+- `UiSupport.onTextChange(component, callback)` replaces the three-method
+  `DocumentListener` boilerplate; adopted first in `Ics202Panel`. Panels keep
+  their own loading/flushing guards.
+- Previously unnamed tables now have accessible names in the ICS 201, 206 and
+  215 panels, Safety, SAR task, T-card, clue log, open action tracker, incident
+  context, host sharing and incident manager windows.
+- Remaining steps are tracked in `DraftWorkPlan.md`.
+
+### Step A2 (partial)
+
+- `UiSupport.label(text, target)` creates a label whose `labelFor` is the
+  field it describes (resolving a scroll pane to its view).
+- Applied to the ICS 215 header, assignment, heading and preparer dialogs
+  (count fields also get accessible names), the Canine/Medical plan fields,
+  `HostSharingDialog` and `ConnectDialog`.
+- Step A2 completed: the `SarTaskPanel` resource picker table is named, the
+  T-card edit-assignment button and pairing QR code have accessible names, and
+  the org-chart rows were confirmed already labelled via `UiSupport.addRow`.
+
+### Step A3
+
+- `UiSupport.mnemonic(button, key)` and `UiSupport.installDialogKeys(dialog,
+  defaultButton, cancelButton)` give dialogs Enter/Escape handling (Escape is
+  ignored while a cell editor or combo popup consumes the key, and while the
+  cancel button is disabled).
+- Applied to the connect, troubleshoot, incident manager, incident picker,
+  bring-forward, diagnostics and host sharing dialogs, with Alt-key mnemonics
+  on their primary buttons.
+- Tests: helper behavior in `UiSupportTest`; every table in the ICS 206 panel
+  has an accessible name.
+
+### Step R1
+
+- Replaced the three-method anonymous `DocumentListener` classes in the
+  communications, ICS 205/206/215, role, organizational chart, radio channel,
+  clue, canine medical, SAR task, T-card, connect dialog and main frame code
+  with `UiSupport.onTextChange`. Each panel keeps its own `loading`/`flushing`
+  guards inside the callback.
+- Deliberately left: the `CanineMedicalPanel` safety officer listener (it has
+  a private helper inside the anonymous class) and the two `UiSupport` filter
+  listeners (their `changedUpdate` is intentionally empty).
+- No behavior change; the existing suite passes.
+
+### Step R2 (part 1)
+
+- Added to `UiSupport`: `textField(value, editable, columns)`,
+  `dateTimeSpinner(LocalDateTime, width)`, `scrollableTextArea(value, rows,
+  editable)`, `inlineFieldPanel` with the `LabeledField` record, `safe`,
+  `cell` and `trimmedCell`.
+- Removed the private copies from `SarTaskPanel`, `Ics204Panel`, `Ics206Panel`,
+  `CanineMedicalPanel`, `OrganizationalChartPanel`, `IcpActivityTimelineDialog`
+  and `MainFrame`; behavior (including trimming and UTC conversion) is unchanged.
+- Left in place: `readOnlyArea`/`textArea` variants with different sizing and
+  `MedicalRoleSupport.safe`, which trims.
+- Tests: `UiSupportTest` covers the new helpers.
+
+### Step R2 (part 2)
+
+- `UiSupport.section(component, title)` applies the titled border and, when no
+  accessible name is set, names the group with the title; 70 single-line
+  `setBorder(createTitledBorder(...))` calls now use it.
+- `UiSupport.buttonBar(alignment, components...)` replaces 24 flow-layout rows
+  built by consecutive `add` calls.
+- Multi-line titled borders, compound borders and `add` calls with constraints
+  were left untouched.
+- Tests: `UiSupportTest` covers both helpers.
+
+### Step R3a
+
+- Moved the incident-window registry (window registration, observing windows
+  and draft probes, rebinding after remote refresh, deferral, flush, dispose
+  and `documentRoot`) out of `UiSupport` into `IncidentWindowRegistry`, which
+  owns all of that static state.
+- `UiSupport` no longer exposes these methods; about 40 call sites and the
+  existing tests were updated. Behavior is unchanged.
+
+### Step R3b
+
+- Extracted `DateTimeUi` (display zone, formatting, parsing, date/time
+  spinners), `A11ySupport` (accessible names, label association, mnemonics,
+  dialog Enter/Escape keys, `LABEL_TARGET_PROPERTY`) and `ModelSync`
+  (`onTextChange`, change-only text updates, list/table reconciliation, table
+  edit commits, scroll to last row) from `UiSupport`.
+- `UiSupport` keeps one-line delegating methods for all of them, not
+  deprecated, so no call site changed. The display-zone state lives only in
+  `DateTimeUi`.
+
+### Step R3c
+
+- Extracted `FormSupport` (form panels and rows, required-field marking,
+  standard text controls, titled sections, button bars, inline captioned rows,
+  null-safe cell/text readers) and `DialogSupport` (resizable confirm, option
+  and message dialogs, filterable selection and name pickers, combo popup
+  behavior).
+- `UiSupport` is now a thin facade of non-deprecated delegates plus the
+  `LabeledField` record and the `LABEL_TARGET_PROPERTY` and
+  `REQUIRED_FIELD_BACKGROUND` constants, which alias the new owners. Task label
+  helpers remain in the facade. No call site changed; this completes R3.
+
+### Shared tab layout
+
+- The incident locations and operational period history tables now open
+  showing five rows without scrolling.
+- Operational period start and end share one row, each with its own label
+  association, so the shared form normally opens without a scroll bar.
+- Test: `IncidentContextPanelTest` checks the five-row viewport and a bounded
+  preferred height.
+
+### ICS 202 included forms and attachments
+
+- The included-forms area is a four-column checkbox grid (every standard form key
+  plus the map packet) with no scroll list.
+- A form is checked when it has content (`IapAttachmentStatus`). Forms with an
+  approval or review concept are green when approved and current, yellow when
+  content is unapproved or changed since approval. The state is also in the
+  tooltip and accessible description, so colour is not the only cue.
+- The additional-items scroll area is a single text field; items are separated
+  by `;` and previously stored items load unchanged.
+- Content-driven checks are folded into the model on refresh, so an explicit
+  uncheck of a form that has content does not persist across a reload.
+- Test: `Ics202PanelTest` covers the grid, auto-check and additional items.
+
+### Incident objective dialog layout
+
+- The add/edit incident objective dialog used an equal-height grid, which gave
+  the "Objective wording" label as much height as the text area. Labels and the
+  assessment selector now keep their preferred height and the wording area
+  takes the remaining space.
+
+### ICS 215A analysis and ICS 208 block row actions
+
+- Edit selected, Move up, Move down and Remove selected on the ICS 215A analysis
+  are disabled until a row is selected (Move up/down also at the first/last
+  row), so Edit selected no longer opens a dialog with nothing selected. The ICS
+  208 Edit block and Remove block buttons follow the same rule.
+
+### ICS 202 edit objective dialog
+
+- The text and note areas now stretch to fill the dialog instead of leaving
+  blank space below fixed-height rows.
+
+### ICS 202 included forms refinements
+
+- The adapted clue log is no longer a separate checkbox; it is a print-time
+  option, so stored "Clue Log (ICS 233-CG adapted)" entries load as "Clue Log".
+- The map packet checkbox shares the row with the "Other items" field, whose
+  label no longer carries a separator hint.
+- The read-only "IAP page (auto)" field is removed from the tab; the page is
+  still assigned during PDF export.
+
+### Objective dialog SMART guidance
+
+- The add/edit incident objective dialog shows a one-line reminder under the
+  wording field to phrase objectives as SMART (Specific, Measurable,
+  Actionable/Achievable, Realistic, Time-bound), with the example "complete
+  {some action} by {time}".
+
+### Safety panel dirty tracking
+
+- Edits to the ICS 215A analysis header, ICS 208 free text, general requirements,
+  site-plan fields, prepared-by fields, date/time fields, message selectors and
+  additional site sections now commit to the model as they change, so the
+  document is marked dirty (title `*`) and autosave runs. Loading values does
+  not mark the document dirty. A partially typed date/time stays as a draft
+  until it is blank or complete.
+
+### Canine medical plan veterinary tab scrolling
+
+- The "Veterinary facilities and routes" sub-tab is now wrapped in a vertical
+  scroll pane (`UiSupport.verticalScroll`). When the window is short, a scroll
+  bar appears and the regional veterinary directory table keeps a usable height
+  (about eight rows) so loading, selecting and adding vets from the directory
+  remains possible. When there is enough space, no scroll bar is shown.
+
+### Vertical scrolling on short windows
+
+- Added `UiSupport.verticalScroll`, a scroll wrapper whose content fills the
+  viewport when it fits and scrolls vertically (never horizontally) when the
+  window is shorter than the content. It also gives tables still on Swing's
+  default 400-pixel viewport a six-row height.
+- Applied to ICS 204, ICS 205, the human ICS 206 editor, the ICS 215A, Reported
+  SAR Hazards and ICS 208 pages, and the canine plan page. The ICS 208 form
+  area now has a bounded height and the canine hospitals details use a
+  `GridBagLayout`, so no page needs scrolling at the default 1120x820 size.
+- `ScrollAvailabilityAuditTest` walks every workspace and nested tab at a short
+  size (no collapsed tables or text areas, no squeezed controls) and at the
+  default size (no scroll bars on the wrapped pages).
+
+### Table button conventions
+
+- New `TableActions` helper. Across the tables in the workspace tabs and dialogs:
+  buttons for a table sit below it; buttons that act on a row are enabled only
+  while a row is selected (Move up/down also respect the first/last row in model
+  order, so they stay correct when the table is sorted); and every row action
+  is also in the table's context menu, which selects the row under a right click.
+- Guidance: button rows below a table are left-aligned (`FlowLayout.LEADING`, e.g.
+  `UiSupport.buttonBar(FlowLayout.LEADING, ...)`), never centered. The Safety tab
+  rows were corrected to match. This is a style convention, not an automated check.
+- Applied per panel: ICS 201, 202, 204, 205, 206, 215, 215A/208 (Safety), Shared
+  locations, canine plan and directory tables, SAR tasks, open actions, ICS 214,
+  T-cards, org chart, Incident Command objectives, incident manager and host
+  sharing.
+- ICS 202: the objectives table is one row taller by default and its label is
+  now "Objectives".
+
+## Operational period shortcuts and table row counts
+
+- The Shared tab's operational period row has a **Start now** button (start at the current minute, end at the whole
+  hour nearest eight hours later, rounded in the display zone) and **8 h / 12 h / 24 h** buttons that set the end that
+  many hours after the start. All of them mark the document dirty.
+- Section titles for the ICS 204 Resources Assigned table and the ICS 214 Resources Assigned and Activity Log tables
+  show a live row count, for example "Resources Assigned (36)", through `UiSupport.countedSection`.
+
+## T-card resource lifecycle
+
+- The T-cards tab has a **Check In / Demobilize…** button (also in the table and directory context menus) that opens
+  a dialog with three lists, each with its actions below the table: **Requested / enroute** (Mark enroute, Check in
+  on scene, Mark requested), **On scene** (Demobilize) and **Demobilized** (Return to scene). Actions apply to all
+  selected rows, record check-in and check-out events, and mark the document dirty.
+- The Directory View lists every resource card, including requested, enroute and demobilized resources and
+  non-personnel resources, and has a Status filter that always offers the standard statuses. The ICS 205A list still
+  uses named personnel only.
+- Default rack columns are now only ICP, Available, Assigned and Out of Service. "Ordered" and "Enroute" columns are
+  no longer created automatically, though operators may add them; incoming and demobilized resources without a
+  matching column are left off the rack and are managed from the dialog, table and directory.
+- A demobilized status is sticky: SAR task synchronisation no longer resets a demobilized resource to Assigned or
+  available, and does not reset requested or enroute resources to available.
+
+## Readable warning dialogs
+
+- The "Stop sharing and close" confirmation now shows the warning icon, a headline ("This window is sharing an
+  incident (n devices connected)"), the two consequences as a bullet list, and the "Stop sharing and close?"
+  question on its own line in a larger bold font above the Yes/No buttons.
+- The out-of-sequence SAR task status warning shows the warning icon with one sentence per line, from the Tasks
+  tab and the ICS 214 activity entry dialog.
+- Shared helpers `DialogSupport.multiLineMessage`, `showWarningConfirm` and `showWarningMessage` render these;
+  `WarningMessageLayoutTest` covers the structure.
+
+## Shared objective editor
+
+- The IC panel and the ICS 202 now open the same `ObjectiveEditorForm` dialog: "Objective text" label, a
+  full-width text area, the SMART guidance, a "Linked assignments (n)" count with a short list (first five, then
+  "... and n more"), and a closed-by-default Assessment accordion holding the Assessment and Assessment note
+  controls. The dialog grows when the accordion opens and shrinks when it closes. The IC panel omits the
+  accordion while assessments are hidden.
+
+## Communications console task board
+
+- Task board rows now read number, task name, status, assignment. Task details start with "Number/Name", then
+  Status, Assignment, Leader and the rest. Contacts recorded as text without an ICS 205 channel link are marked
+  `[NO RADIO CHANNEL LINKED]` in the task details (the contact lookup keeps the `[UNLINKED]` status token).
+- The Canine panel scroll test now waits for the asynchronous window resize, which failed on CI.
+
+## Conflicting draft resolution
+
+- When a shared value changes under a field with an in-progress draft, the field is shown red (with a tooltip)
+  and saving or leaving the tab opens a "Resolve conflicting edits" dialog (`DraftConflictDialog`) showing the
+  draft and shared values side by side. Per field the operator can keep the draft, use the shared value, or
+  enter a new value; "Decide later" keeps the tab and the red marker. Autosave no longer logs a warning for
+  every tick while such a draft is retained.
+
+## Canine plan: review closest and tab labels
+
+- "4. Review closest…" no longer requires 24-hour status; any facility with a current ORS road route is
+  proposed, and the review table still shows each facility's 24-hour status.
+- The directory tab is now "Facilities and Routes Directory"; the plan tab shows "Veterinary Hospitals (n)" with
+  the accepted facility count.
+
+## Adding resources from the check-in dialog
+
+- The Resource check-in and demobilization dialog has **Add requested resource…** on the Requested / enroute tab
+  (opens the T-card editor with status Requested) and **Add resource…** on the On scene tab (status Available,
+  check-in time now). These are not row actions, so they are always enabled.
+- Adding a resource from any T-card add path now checks for an existing resource of the same type and name that is
+  still requested or enroute. Adding a requested resource asks before creating a duplicate; adding an on-scene
+  resource offers to check in the existing one instead (Yes), add a separate card (No) or cancel.
+
+## Mnemonics and menu shortcuts
+
+- Alt-key mnemonics added to the Host Sharing dialog (Start S, Stop P, Hide H, Allow devices A, Create invitation L,
+  Copy C, Confirm number N, Revoke R, Details D, Review requests V, Back up B, Restore E), the incident picker
+  (Cancel C, Browse B), incident manager (Open and add new period P), connect dialog (Find hosts F), the shared
+  name pickers (Select S, Create R, Cancel C) and the check-in dialog actions.
+- File menu accelerators: Ctrl+N New, Ctrl+O Open, Ctrl+S Save, Ctrl+Shift+S Save As, Ctrl+P Export forms as PDF,
+  Ctrl+Q Exit (Command on macOS).
+- Fixed repeated mnemonics in the menus (Import resources CSV is now M, IAP Phase is A); `MainMenuShortcutsTest`
+  fails if a menu repeats a mnemonic.

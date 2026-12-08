@@ -85,7 +85,7 @@ public class IncidentPickerDialog extends JDialog {
 			}
 		});
 
-		JButton cancelButton = new JButton("Cancel");
+		JButton cancelButton = UiSupport.mnemonic(new JButton("Cancel"), 'C');
 		cancelButton.addActionListener(e -> dispose());
 
 		JButton manageButton = new JButton("Manage Incidents…");
@@ -113,7 +113,7 @@ public class IncidentPickerDialog extends JDialog {
 			}
 		});
 
-		JButton browseButton = new JButton("Browse…");
+		JButton browseButton = UiSupport.mnemonic(new JButton("Browse…"), 'B');
 		browseButton.addActionListener(e -> {
 			JFileChooser chooser = new JFileChooser();
 			chooser.setFileFilter(new FileNameExtensionFilter("Incident JSON (*.json)", "json"));
@@ -148,7 +148,9 @@ public class IncidentPickerDialog extends JDialog {
 		buttons.add(cancelButton);
 		content.add(buttons, BorderLayout.SOUTH);
 
-		getRootPane().setDefaultButton(openButton);
+		UiSupport.mnemonic(openButton, 'O');
+		UiSupport.mnemonic(manageButton, 'M');
+		UiSupport.installDialogKeys(this, openButton, cancelButton);
 		setContentPane(content);
 		pack();
 		setMinimumSize(new Dimension(540, getHeight()));

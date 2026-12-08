@@ -230,7 +230,8 @@ public class Ics215aPdfRenderer extends AbstractPdfRenderer implements PdfFormRe
 				"1. Incident Name: " + safe(data.getIncidentContext().getIncidentName()));
 		drawLine(stream, bold, nameEnd + CELL_PADDING, top - 12f, "2. Operational Period");
 		drawLine(stream, regular, x + CELL_PADDING, row1Bottom - 13f,
-				"3. Incident Number: " + safe(data.getForm215a().getIncidentNumber()));
+				"3. Incident Number: " + safe(data.getForm201().getIncidentNumber().isBlank() ? data.getForm215a().getIncidentNumber()
+						: data.getForm201().getIncidentNumber()));
 		drawLine(stream, regular, x + CELL_PADDING, row1Bottom - 26f,
 				"4. Date/Time Prepared: " + safe(formatPdfDateTime(data, data.getForm215a().getPreparedDateTime())));
 		float rightX = nameEnd + CELL_PADDING;
@@ -348,7 +349,9 @@ public class Ics215aPdfRenderer extends AbstractPdfRenderer implements PdfFormRe
 		stream.lineTo(x + width, footerBandTop);
 		stream.stroke();
 		drawLine(stream, bold, x + CELL_PADDING, top - 12f,
-				"8. Safety Officer: " + safe(form.getSafetyOfficerName()) + "   Signature: "
+				"8. Safety Officer: " + safe(form.getSafetyOfficerName().isBlank()
+						? data.getOrganizationalChart().getSafetyOfficerName()
+						: form.getSafetyOfficerName()) + "   Signature: "
 						+ safe(form.getSafetyOfficerSignature()));
 		drawLine(stream, regular, x + CELL_PADDING, divider - 13f,
 				"Operations Section Chief: " + safe(form.getOperationsSectionChiefName()) + "   Signature: "

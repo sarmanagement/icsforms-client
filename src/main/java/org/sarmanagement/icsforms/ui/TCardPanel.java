@@ -7,6 +7,7 @@ import org.sarmanagement.icsforms.model.SarTaskAssignment;
 import org.sarmanagement.icsforms.model.SarTaskResource;
 import org.sarmanagement.icsforms.model.ResourceDirectoryEntry;
 import org.sarmanagement.icsforms.model.ResourceDirectorySource;
+import org.sarmanagement.icsforms.model.ResourceLifecycle;
 import org.sarmanagement.icsforms.model.ResourceStatus;
 import org.sarmanagement.icsforms.model.IdentityMigration;
 import org.sarmanagement.icsforms.model.TCard;
@@ -101,6 +102,7 @@ public class TCardPanel extends JPanel {
 	private final JTextField directoryNameFilterField = UiSupport.textField();
 	private final JComboBox<String> directoryPositionFilter = new JComboBox<>(new String[]{"All"});
 	private final JComboBox<String> directoryStateFilter = new JComboBox<>(new String[]{"All"});
+	private final JComboBox<String> directoryStatusFilter = new JComboBox<>(new String[]{"All"});
 	private final JComboBox<String> directoryUnitFilter = new JComboBox<>(new String[]{"All"});
 	private final JComboBox<String> directoryAssignmentFilter = new JComboBox<>(new String[]{"All"});
 	private final JButton clearDirectoryFiltersBtn = new JButton("Clear Filters");
@@ -110,6 +112,9 @@ public class TCardPanel extends JPanel {
 	 * Currently selected card in rack view; {@code null} when nothing is selected.
 	 */
 	private TCard selectedRackCard = null;
+	/** Re-evaluates whether the Edit and Remove buttons have a selected card in the current view. */
+	private Runnable rowButtonState = () -> {
+	};
 	/**
 	 * Assignment ID → team number, used to label task groups in table and rack
 	 * views.
@@ -245,9 +250,9 @@ public class TCardPanel extends JPanel {
 		super(new BorderLayout());
 		this.controller = controller;
 		this.tableModel = new TCardTableModel(this::isSarMode);
-		this.table = new JTable(tableModel);
+		this.table = UiSupport.named(new JTable(tableModel), "T-cards");
 		this.directoryTableModel = new DirectoryTableModel();
-		this.directoryTable = new JTable(directoryTableModel);
+		this.directoryTable = UiSupport.named(new JTable(directoryTableModel), "Personnel directory");
 		this.directorySorter = new TableRowSorter<>(directoryTableModel);
 		this.directoryBaseFont = directoryTable.getFont();
 		setBorder(BorderFactory.createTitledBorder("T-Cards (ICS 219 Resource Status)"));
@@ -267,12 +272,15 @@ public class TCardPanel extends JPanel {
 		JButton addCardBtn = new JButton("Add Card…");
 		JButton editBtn = new JButton("Edit Selected…");
 		JButton removeBtn = new JButton("Remove Selected");
+		JButton statusBtn = new JButton("Check In / Demobilize…");
+		statusBtn.setToolTipText("List requested, enroute, on-scene and demobilized resources and change their status");
 		JButton mergeDupBtn = new JButton("Merge Duplicates…");
 		JButton importCsvBtn = new JButton("Import from CSV…");
 
 		addCardBtn.addActionListener(e -> addCardWithTypeChoice());
 		editBtn.addActionListener(e -> editSelectedCard());
 		removeBtn.addActionListener(e -> removeSelectedCard());
+		statusBtn.addActionListener(e -> showStatusDialog());
 		mergeDupBtn.addActionListener(e -> mergeDuplicates());
 		importCsvBtn.addActionListener(e -> importFromCsv());
 		viewSelector.addActionListener(e -> switchView(selectedViewKey()));
@@ -282,10 +290,21 @@ public class TCardPanel extends JPanel {
 		buttonRow.add(addCardBtn);
 		buttonRow.add(editBtn);
 		buttonRow.add(removeBtn);
+		buttonRow.add(statusBtn);
 		buttonRow.add(mergeDupBtn);
 		buttonRow.add(importCsvBtn);
 
 		installTablePopupMenu();
+		rowButtonState = () -> {
+			boolean selected = selectedCard() != null;
+			editBtn.setEnabled(selected);
+			removeBtn.setEnabled(selected);
+		};
+		table.getSelectionModel().addListSelectionListener(e -> rowButtonState.run());
+		directoryTable.getSelectionModel().addListSelectionListener(e -> rowButtonState.run());
+		rowButtonState.run();
+		TableActions.installContextMenu(table, editBtn, removeBtn, statusBtn);
+		TableActions.installContextMenu(directoryTable, editBtn, removeBtn, statusBtn);
 
 		add(viewContainer, BorderLayout.CENTER);
 		add(buttonRow, BorderLayout.SOUTH);
@@ -337,6 +356,8 @@ public class TCardPanel extends JPanel {
 		row1.add(directoryPositionFilter);
 		row1.add(new JLabel("State:"));
 		row1.add(directoryStateFilter);
+		row2.add(new JLabel("Status:"));
+		row2.add(directoryStatusFilter);
 		row2.add(new JLabel("Unit:"));
 		row2.add(directoryUnitFilter);
 		row2.add(new JLabel("Assignment:"));
@@ -349,23 +370,10 @@ public class TCardPanel extends JPanel {
 	}
 
 	private void installDirectoryFilterListeners() {
-		javax.swing.event.DocumentListener docListener = new javax.swing.event.DocumentListener() {
-			@Override
-			public void insertUpdate(javax.swing.event.DocumentEvent e) {
-				applyDirectoryFilters();
-			}
-			@Override
-			public void removeUpdate(javax.swing.event.DocumentEvent e) {
-				applyDirectoryFilters();
-			}
-			@Override
-			public void changedUpdate(javax.swing.event.DocumentEvent e) {
-				applyDirectoryFilters();
-			}
-		};
-		directoryNameFilterField.getDocument().addDocumentListener(docListener);
+		UiSupport.onTextChange(directoryNameFilterField, this::applyDirectoryFilters);
 		directoryPositionFilter.addActionListener(e -> applyDirectoryFilters());
 		directoryStateFilter.addActionListener(e -> applyDirectoryFilters());
+		directoryStatusFilter.addActionListener(e -> applyDirectoryFilters());
 		directoryUnitFilter.addActionListener(e -> applyDirectoryFilters());
 		directoryAssignmentFilter.addActionListener(e -> applyDirectoryFilters());
 	}
@@ -457,6 +465,7 @@ public class TCardPanel extends JPanel {
 			rebuildRackView();
 		}
 		viewLayout.show(viewContainer, currentView);
+		rowButtonState.run();
 	}
 
 	private String selectedViewKey() {
@@ -478,7 +487,7 @@ public class TCardPanel extends JPanel {
 		TCard directorySelection = VIEW_DIRECTORY.equals(currentView)
 				? (preferredDirectorySelection != null ? preferredDirectorySelection : selectedCard())
 				: null;
-		directoryTableModel.setEntries(ResourceDirectorySource.build(controller.getData(), tableModel.getCards()));
+		directoryTableModel.setEntries(ResourceDirectorySource.buildAllResources(controller.getData(), tableModel.getCards()));
 		refreshDirectoryFilterChoices();
 		updateDirectoryColumnSizing();
 		applyDirectoryFilters();
@@ -486,6 +495,7 @@ public class TCardPanel extends JPanel {
 		if (VIEW_RACK.equals(currentView)) {
 			rebuildRackView();
 		}
+		rowButtonState.run();
 	}
 
 	private void restoreDirectorySelection(TCard selectedCard) {
@@ -506,8 +516,41 @@ public class TCardPanel extends JPanel {
 	private void refreshDirectoryFilterChoices() {
 		refreshFilterCombo(directoryPositionFilter, directoryTableModel.distinctAssignedPositions());
 		refreshFilterCombo(directoryStateFilter, directoryTableModel.distinctStates());
+		refreshFilterCombo(directoryStatusFilter, directoryStatusChoices());
 		refreshFilterCombo(directoryUnitFilter, directoryTableModel.distinctUnits());
 		refreshFilterCombo(directoryAssignmentFilter, directoryTableModel.distinctAssignments());
+	}
+
+	/**
+	 * Lists the statuses offered by the directory status filter: every standard lifecycle status, so requested,
+	 * enroute and demobilized resources can always be selected, followed by any other status in use.
+	 *
+	 * @return status filter choices.
+	 */
+	private List<String> directoryStatusChoices() {
+		List<String> choices = new ArrayList<>(ResourceLifecycle.STANDARD_STATUSES);
+		for (ResourceDirectoryEntry entry : directoryTableModel.entries) {
+			String status = directoryStatus(entry);
+			if (choices.stream().noneMatch(status::equalsIgnoreCase)) {
+				choices.add(status);
+			}
+		}
+		return choices;
+	}
+
+	/**
+	 * Normalises a directory row's status for filtering: a blank status is an available resource and the legacy
+	 * "Ordered" is "Requested".
+	 *
+	 * @param entry directory row.
+	 * @return status used by the status filter.
+	 */
+	private static String directoryStatus(ResourceDirectoryEntry entry) {
+		String status = entry.status() == null ? "" : entry.status().trim();
+		if (status.isBlank()) {
+			return ResourceLifecycle.AVAILABLE;
+		}
+		return ResourceLifecycle.isRequested(status) ? ResourceLifecycle.REQUESTED : status;
 	}
 
 	private void refreshFilterCombo(JComboBox<String> combo, List<String> values) {
@@ -549,6 +592,7 @@ public class TCardPanel extends JPanel {
 		}
 		addExactFilter(filters, directoryStateFilter, ResourceDirectoryEntry::state);
 		addExactFilter(filters, directoryPositionFilter, ResourceDirectoryEntry::assignedPosition);
+		addExactFilter(filters, directoryStatusFilter, TCardPanel::directoryStatus);
 		addExactFilter(filters, directoryUnitFilter, ResourceDirectoryEntry::unit);
 		addExactFilter(filters, directoryAssignmentFilter, ResourceDirectoryEntry::assignment);
 		directorySorter.setRowFilter(filters.isEmpty() ? null : RowFilter.andFilter(filters));
@@ -581,6 +625,7 @@ public class TCardPanel extends JPanel {
 		directoryNameFilterField.setText("");
 		directoryPositionFilter.setSelectedIndex(0);
 		directoryStateFilter.setSelectedIndex(0);
+		directoryStatusFilter.setSelectedIndex(0);
 		directoryUnitFilter.setSelectedIndex(0);
 		directoryAssignmentFilter.setSelectedIndex(0);
 		applyDirectoryFilters();
@@ -705,6 +750,15 @@ public class TCardPanel extends JPanel {
 			String matchStatus = card.getStatus() == null ? "" : card.getStatus();
 			String matchLocation = card.getLocation() == null ? "" : card.getLocation();
 			boolean matched = false;
+			if (ResourceLifecycle.isDemobilized(matchStatus)
+					&& sectionHeaders.stream().noneMatch(h -> ResourceLifecycle.isDemobilized(h.getDisplayLabel()))) {
+				continue;
+			}
+			if (ResourceLifecycle.isRequested(matchStatus)) {
+				matchStatus = sectionHeaders.stream().anyMatch(h -> "Ordered".equalsIgnoreCase(h.getDisplayLabel()))
+						? "Ordered"
+						: "Requested";
+			}
 			for (int i = 0; i < sectionHeaders.size(); i++) {
 				String headerLabel = sectionHeaders.get(i).getDisplayLabel();
 				if (!matchStatus.isBlank() && headerLabel.equalsIgnoreCase(matchStatus)) {
@@ -713,14 +767,19 @@ public class TCardPanel extends JPanel {
 					break;
 				}
 			}
-			if (!matched) {
+			if (!matched && !ResourceLifecycle.isIncoming(matchStatus)) {
 				for (int i = 0; i < sectionHeaders.size(); i++) {
 					String headerLabel = sectionHeaders.get(i).getDisplayLabel();
 					if (!matchLocation.isBlank() && headerLabel.equalsIgnoreCase(matchLocation)) {
 						colIndex = i;
+						matched = true;
 						break;
 					}
 				}
+			}
+			// Incoming resources have no on-scene column unless the operator created one for them.
+			if (!matched && ResourceLifecycle.isIncoming(matchStatus)) {
+				continue;
 			}
 			sectionCards.get(colIndex).add(card);
 		}
@@ -1077,6 +1136,7 @@ public class TCardPanel extends JPanel {
 			editTaskBtn.setMargin(new Insets(1, 4, 1, 4));
 			editTaskBtn.setFont(editTaskBtn.getFont().deriveFont(10f));
 			editTaskBtn.setToolTipText("Edit SAR assignment");
+			editTaskBtn.getAccessibleContext().setAccessibleName("Edit SAR assignment " + taskKey);
 			editTaskBtn.addActionListener(e -> onEditSarAssignmentRequest.accept(taskKey));
 			p.add(editTaskBtn, BorderLayout.EAST);
 		}
@@ -1379,6 +1439,7 @@ public class TCardPanel extends JPanel {
 			}
 		}
 		selectedRackCard = card;
+		rowButtonState.run();
 		JPanel p = rackCardWidgets.get(card);
 		if (p != null) {
 			p.putClientProperty("indented", indented);
@@ -1391,17 +1452,36 @@ public class TCardPanel extends JPanel {
 	 * Chooses a new resource type within the initiating document.
 	 */
 	private void addCardWithTypeChoice() {
+		addResourceCard(this, null);
+	}
+
+	/**
+	 * Chooses a resource type and opens the T-card editor for a new resource, checking whether the resource is
+	 * already listed as requested or enroute before adding it.
+	 *
+	 * @param owner component that owns the dialogs.
+	 * @param initialStatus status preset in the editor: {@link ResourceLifecycle#REQUESTED} for a requested
+	 *            resource, {@link ResourceLifecycle#AVAILABLE} for one arriving on scene (stamped with the current
+	 *            check-in time), or null to leave the status blank.
+	 */
+	void addResourceCard(Component owner, String initialStatus) {
 		JComboBox<TCardType> typeChooser = new JComboBox<>(TCardType.values());
 		typeChooser.setRenderer(tCardTypeRenderer());
 		typeChooser.setSelectedItem(TCardType.PERSONNEL);
-		int result = ActivityEntryDialog.showDocumentConfirm(this, new Object[]{"Select card type:", typeChooser}, "Add T-Card",
-				JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+		int result = ActivityEntryDialog.showDocumentConfirm(owner, new Object[]{"Select card type:", typeChooser},
+				"Add T-Card", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
 		if (result != JOptionPane.OK_OPTION) {
 			return;
 		}
 		TCard card = new TCard();
 		card.setCardType((TCardType) typeChooser.getSelectedItem());
-		if (openEditDialog(card)) {
+		if (initialStatus != null) {
+			card.setStatus(initialStatus);
+			if (ResourceLifecycle.isOnScene(initialStatus)) {
+				card.setCheckInDateTime(UtcTimestamp.now().withSecond(0).withNano(0));
+			}
+		}
+		if (openEditDialog(card, owner) && resolveIncomingMatch(card, owner)) {
 			tableModel.addCard(card);
 			recordCommittedCardEvents(null, card);
 			refreshDerivedViewsFromTableModel();
@@ -1409,10 +1489,64 @@ public class TCardPanel extends JPanel {
 		}
 	}
 
+	/**
+	 * Finds an existing resource of the same type and name that is still requested or enroute.
+	 *
+	 * @param card new resource being added.
+	 * @return the matching incoming card, or null when there is none.
+	 */
+	TCard findIncomingMatch(TCard card) {
+		if (!ResourceLifecycle.isResource(card)) {
+			return null;
+		}
+		String label = card.getDisplayLabel().trim();
+		for (TCard existing : tableModel.getCards()) {
+			if (ResourceLifecycle.isResource(existing) && ResourceLifecycle.isIncoming(existing.getStatus())
+					&& existing.getCardType() == card.getCardType()
+					&& label.equalsIgnoreCase(existing.getDisplayLabel().trim())) {
+				return existing;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Checks for an existing requested or enroute resource before a new card is added. For a new resource that is
+	 * itself requested or enroute the operator can cancel the duplicate; otherwise the operator can check in the
+	 * existing resource instead of adding a second card.
+	 *
+	 * @param card new resource about to be added.
+	 * @param owner component that owns the prompts.
+	 * @return true when the new card should still be added; false when it was cancelled or the existing resource
+	 *         was checked in instead.
+	 */
+	private boolean resolveIncomingMatch(TCard card, Component owner) {
+		TCard existing = findIncomingMatch(card);
+		if (existing == null) {
+			return true;
+		}
+		String name = existing.getDisplayLabel();
+		String state = existing.getStatus() == null ? "" : existing.getStatus().trim();
+		if (ResourceLifecycle.isIncoming(card.getStatus())) {
+			int choice = ActivityEntryDialog.showDocumentConfirm(owner,
+					name + " is already listed as " + state + ".\nAdd another card for it anyway?", "Resource already listed",
+					JOptionPane.YES_NO_OPTION);
+			return choice == JOptionPane.YES_OPTION;
+		}
+		int choice = ActivityEntryDialog.showDocumentConfirm(owner,
+				name + " is already listed as " + state + ".\nCheck in the existing resource instead of adding a duplicate?",
+				"Resource already listed", JOptionPane.YES_NO_CANCEL_OPTION);
+		if (choice == JOptionPane.YES_OPTION) {
+			applyLifecycle(List.of(existing), ResourceLifecycle.Transition.CHECK_IN);
+			return false;
+		}
+		return choice == JOptionPane.NO_OPTION;
+	}
+
 	private void addPersonnelCard() {
 		TCard card = new TCard();
 		card.setCardType(TCardType.PERSONNEL);
-		if (openEditDialog(card)) {
+		if (openEditDialog(card) && resolveIncomingMatch(card, this)) {
 			tableModel.addCard(card);
 			recordCommittedCardEvents(null, card);
 			refreshDerivedViewsFromTableModel();
@@ -1491,6 +1625,53 @@ public class TCardPanel extends JPanel {
 		}
 		refreshDerivedViewsFromTableModel(copy);
 		controller.markDirty();
+	}
+
+	/**
+	 * Returns the cards currently held by the table model.
+	 *
+	 * @return copy of the card list.
+	 */
+	List<TCard> cardsForTest() {
+		return tableModel.getCards();
+	}
+
+	/** Opens the dialog that moves resources between requested, enroute, on scene and demobilized. */
+	private void showStatusDialog() {
+		new TCardStatusDialog(tableModel::getCards, this::applyLifecycle, isSarMode(), this::addResourceCard).show(this);
+	}
+
+	/**
+	 * Applies a lifecycle transition to cards, recording check-in and check-out events for the operator.
+	 *
+	 * @param selected cards to change.
+	 * @param transition lifecycle change.
+	 */
+	void applyLifecycle(List<TCard> selected, ResourceLifecycle.Transition transition) {
+		java.time.LocalDateTime now = UtcTimestamp.now().withSecond(0).withNano(0);
+		boolean changed = false;
+		for (TCard card : selected) {
+			int row = tableModel.indexOfIdentity(card.peekResourceId());
+			if (row < 0) {
+				continue;
+			}
+			TCard copy = copyCard(card);
+			boolean event = ResourceLifecycle.apply(copy, transition, now);
+			tableModel.replaceCard(row, copy);
+			if (event && transition == ResourceLifecycle.Transition.CHECK_IN) {
+				controller.recordTCardCheckIn(copy, UtcTimestamp.nowInstant());
+			} else if (event) {
+				controller.recordTCardCheckOut(copy, UtcTimestamp.nowInstant());
+			}
+			if (selectedRackCard == card) {
+				selectedRackCard = copy;
+			}
+			changed = true;
+		}
+		if (changed) {
+			refreshDerivedViewsFromTableModel();
+			controller.markDirty();
+		}
 	}
 
 	/** Confirms removal of the selected resource without blocking other document roots. */
@@ -1982,7 +2163,7 @@ public class TCardPanel extends JPanel {
 		}
 
 		CsvPreviewTableModel previewModel = new CsvPreviewTableModel(previewData, colNames);
-		JTable previewTable = new JTable(previewModel);
+		JTable previewTable = UiSupport.named(new JTable(previewModel), "CSV import preview");
 		previewTable.setRowHeight(22);
 		previewTable.getColumnModel().getColumn(0).setMaxWidth(65);
 		JScrollPane scroll = new JScrollPane(previewTable);
@@ -2054,7 +2235,7 @@ public class TCardPanel extends JPanel {
 		presetGroup.add(radioEnroute);
 		presetGroup.add(radioAvailable);
 		JPanel statusPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 2));
-		statusPanel.setBorder(BorderFactory.createTitledBorder("Initial Status"));
+		UiSupport.section(statusPanel, "Initial Status");
 		statusPanel.add(radioNoChange);
 		statusPanel.add(radioRequested);
 		statusPanel.add(radioEnroute);
@@ -2062,9 +2243,11 @@ public class TCardPanel extends JPanel {
 
 		// --- Assemble dialog content ---
 		JPanel content = new JPanel(new BorderLayout(4, 4));
-		content.add(selPanel, BorderLayout.NORTH);
+		JPanel importControls = new JPanel(new BorderLayout(4, 4));
+		importControls.add(selPanel, BorderLayout.NORTH);
+		importControls.add(statusPanel, BorderLayout.CENTER);
 		content.add(scroll, BorderLayout.CENTER);
-		content.add(statusPanel, BorderLayout.SOUTH);
+		content.add(importControls, BorderLayout.SOUTH);
 
 		int choice = ActivityEntryDialog.showDocumentConfirm(this, content, "Select resources to import",
 				JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
@@ -2512,7 +2695,7 @@ public class TCardPanel extends JPanel {
 			sarModel.addRow(
 					new Object[]{t.getAssignmentTeamNumber(), t.getResourceType(), t.getLeader(), t.getAssignment()});
 		}
-		JTable sarTable = new JTable(sarModel);
+		JTable sarTable = UiSupport.named(new JTable(sarModel), "SAR assignment teams");
 		sarTable.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
 		sarTable.getTableHeader().setReorderingAllowed(false);
 		JScrollPane sarScroll = new JScrollPane(sarTable);
@@ -2609,6 +2792,8 @@ public class TCardPanel extends JPanel {
 
 		tabs.setPreferredSize(new Dimension(500, 230));
 
+		TableActions.enableOnSelection(sarTable, addAsResBtn, setAsLeaderBtn);
+		TableActions.installContextMenu(sarTable, addAsResBtn, setAsLeaderBtn);
 		if (tasks.isEmpty()) {
 			sarTable.setEnabled(false);
 			addAsResBtn.setEnabled(false);
@@ -2715,7 +2900,7 @@ public class TCardPanel extends JPanel {
 
 		JPanel panel = new JPanel(new BorderLayout(0, 2));
 		panel.setOpaque(false);
-		panel.setBorder(BorderFactory.createTitledBorder(sectionTitle));
+		UiSupport.section(panel, sectionTitle);
 
 		JPanel rows = new JPanel(new GridBagLayout());
 		rows.setOpaque(false);
@@ -2881,7 +3066,7 @@ public class TCardPanel extends JPanel {
 		private static final String[] COLUMNS = {"Name", "Contact", "Assigned Position", "Unit", "State", "Assignment",
 				"Status"};
 
-		private final List<ResourceDirectoryEntry> entries = new ArrayList<>();
+		final List<ResourceDirectoryEntry> entries = new ArrayList<>();
 
 		void setEntries(List<ResourceDirectoryEntry> newEntries) {
 			entries.clear();

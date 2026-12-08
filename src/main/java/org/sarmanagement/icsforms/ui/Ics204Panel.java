@@ -133,11 +133,11 @@ public class Ics204Panel extends JPanel {
 		preparedByRow.add(dtLabel);
 		preparedByRow.add(preparedDateTimeField);
 
-		form.setBorder(BorderFactory.createTitledBorder("ICS 204 Assignment Context"));
+		UiSupport.section(form, "ICS 204 Assignment Context");
 		UiSupport.addRow(form, 0, "Management level / context", managementLevelRow);
 		UiSupport.addRow(form, 1, "Management contacts", managementContactsPanel);
-		UiSupport.addRow(form, 2, "Shared work assignment", new JScrollPane(sharedAssignmentArea));
-		UiSupport.addRow(form, 3, "Special instructions", new JScrollPane(specialInstructionsArea));
+		UiSupport.addRow(form, 2, "Shared work assignment", textAreaScroll(sharedAssignmentArea));
+		UiSupport.addRow(form, 3, "Special instructions", textAreaScroll(specialInstructionsArea));
 		UiSupport.addRow(form, 4, "Prepared by", preparedByRow);
 		UiSupport.addRow(form, 5, "IAP page (auto)", iapPageField);
 		preparedByNameField.setEditable(false);
@@ -164,12 +164,12 @@ public class Ics204Panel extends JPanel {
 		installResourceRowEditor();
 
 		JPanel resourcesPanel = new JPanel(new BorderLayout());
-		resourcesPanel.setBorder(BorderFactory.createTitledBorder("Resources Assigned"));
+		UiSupport.countedSection(resourcesPanel, "Resources Assigned", resourceTable);
 		resourcesPanel.add(new JScrollPane(resourceTable), BorderLayout.CENTER);
 		resourcesPanel.add(resourcesButtonsPanel(), BorderLayout.SOUTH);
 
 		JPanel communicationsPanel = new JPanel(new BorderLayout());
-		communicationsPanel.setBorder(BorderFactory.createTitledBorder("Communications"));
+		UiSupport.section(communicationsPanel, "Communications");
 		communicationsPanel.add(new JScrollPane(communicationsTable), BorderLayout.CENTER);
 		JPanel commButtons = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 4, 2));
 		JButton addCommRowBtn = new JButton("Add Row");
@@ -189,17 +189,18 @@ public class Ics204Panel extends JPanel {
 		commButtons.add(addStaffBtn);
 		commButtons.add(planChannelBtn);
 		commButtons.add(removeCommBtn);
+		TableActions.enableOnSelection(communicationsTable, removeCommBtn);
+		TableActions.installContextMenu(communicationsTable, removeCommBtn);
 		communicationsPanel.add(commButtons, BorderLayout.SOUTH);
 
 		JPanel tablesPanel = new JPanel(new GridLayout(2, 1, 8, 8));
 		tablesPanel.add(resourcesPanel);
 		tablesPanel.add(communicationsPanel);
 
-		JScrollPane formScrollPane = new JScrollPane(form);
-		formScrollPane.setBorder(BorderFactory.createEmptyBorder());
-		formScrollPane.setPreferredSize(new Dimension(0, 260));
-		add(formScrollPane, BorderLayout.NORTH);
-		add(tablesPanel, BorderLayout.CENTER);
+		JPanel content = new JPanel(new BorderLayout(8, 8));
+		content.add(form, BorderLayout.NORTH);
+		content.add(tablesPanel, BorderLayout.CENTER);
+		add(UiSupport.verticalScroll(content), BorderLayout.CENTER);
 	}
 
 	/**
@@ -502,15 +503,8 @@ public class Ics204Panel extends JPanel {
 		JButton edit = new JButton("Edit…");
 		JButton remove = new JButton("Remove");
 		JButton editSarTask = new JButton("Edit linked SAR task…");
-		edit.setEnabled(false);
-		remove.setEnabled(false);
-		editSarTask.setEnabled(false);
-		resourceTable.getSelectionModel().addListSelectionListener(e -> {
-			boolean selected = resourceTable.getSelectedRow() >= 0;
-			edit.setEnabled(selected);
-			remove.setEnabled(selected);
-			editSarTask.setEnabled(selected && onEditSarTaskRequest != null);
-		});
+		TableActions.enableOnSelection(resourceTable, edit, remove);
+		TableActions.enableWhen(resourceTable, editSarTask, row -> onEditSarTaskRequest != null);
 		add.addActionListener(event -> openNewAssignmentEditor());
 		edit.addActionListener(event -> openSelectedResourceEditor());
 		remove.addActionListener(event -> removeSelectedResourceRow());
@@ -972,6 +966,18 @@ public class Ics204Panel extends JPanel {
 	}
 
 	/**
+	 * Wraps a multi-line text area in a scroll pane that never shrinks below its preferred row count.
+	 *
+	 * @param area text area to wrap.
+	 * @return scroll pane whose minimum size equals its preferred size.
+	 */
+	private static JScrollPane textAreaScroll(JTextArea area) {
+		JScrollPane scroll = new JScrollPane(area);
+		scroll.setMinimumSize(scroll.getPreferredSize());
+		return scroll;
+	}
+
+	/**
 	 * Removes a communication row after document-scoped confirmation.
 	 *
 	 * @param communicationsTable table containing the selected communication row.
@@ -992,25 +998,6 @@ public class Ics204Panel extends JPanel {
 			communicationsTableModel.removeRow(row);
 			controller.markDirty();
 		}
-	}
-
-	private static JPanel inlineFieldPanel(LabeledComponent... components) {
-		JPanel panel = new JPanel(new GridLayout(1, components.length, 8, 0));
-		panel.setOpaque(false);
-		for (LabeledComponent component : components) {
-			JPanel cell = new JPanel(new BorderLayout(0, 2));
-			cell.setOpaque(false);
-			cell.add(new JLabel(component.label()), BorderLayout.NORTH);
-			cell.add(component.component(), BorderLayout.CENTER);
-			panel.add(cell);
-		}
-		return panel;
-	}
-
-	private static JScrollPane textArea(String value, int rows) {
-		JTextArea area = UiSupport.textArea(rows);
-		area.setText(value == null ? "" : value);
-		return new JScrollPane(area);
 	}
 
 	private static JTextArea textAreaFrom(JScrollPane scrollPane) {
@@ -1044,9 +1031,6 @@ public class Ics204Panel extends JPanel {
 	 * @param contactField persistent contact control.
 	 */
 	private record ManagementContactRow(String label, JTextField nameField, JTextField contactField) {
-	}
-
-	private record LabeledComponent(String label, java.awt.Component component) {
 	}
 
 	/** Detached assignment fields, including optional supporting objective links. */
@@ -1126,11 +1110,11 @@ public class Ics204Panel extends JPanel {
 				}
 			}
 			reportingField.setText(row.getReportingLocation());
-			equipmentField = textArea(row.getSpecialEquipment(), 2);
-			suppliesField = textArea(row.getSupplies(), 2);
-			remarksField = textArea(row.getRemarks(), 2);
-			notesField = textArea(row.getNotes(), 2);
-			assignmentField = textArea(row.getAssignment(), 4);
+			equipmentField = UiSupport.scrollableTextArea(row.getSpecialEquipment(), 2, true);
+			suppliesField = UiSupport.scrollableTextArea(row.getSupplies(), 2, true);
+			remarksField = UiSupport.scrollableTextArea(row.getRemarks(), 2, true);
+			notesField = UiSupport.scrollableTextArea(row.getNotes(), 2, true);
+			assignmentField = UiSupport.scrollableTextArea(row.getAssignment(), 4, true);
 			objectiveIds.addAll(row.getObjectiveIds());
 			refreshLinkedObjectives();
 			objectivesField.setVisibleRowCount(2);
@@ -1162,14 +1146,14 @@ public class Ics204Panel extends JPanel {
 			int rowIndex = 0;
 			UiSupport.addRequiredRow(panel, rowIndex++, "Assignment/Team #", assignmentTeamNumberField);
 			UiSupport.addRow(panel, rowIndex++, "Task setup",
-					inlineFieldPanel(new LabeledComponent("Resource type", resourceTypeField),
-							new LabeledComponent("Task Geometry", taskTypeField),
-							new LabeledComponent("Persons", personsField)));
+					UiSupport.inlineFieldPanel(new UiSupport.LabeledField("Resource type", resourceTypeField),
+							new UiSupport.LabeledField("Task Geometry", taskTypeField),
+							new UiSupport.LabeledField("Persons", personsField)));
 			UiSupport.addRow(panel, rowIndex++, "Resource",
-					inlineFieldPanel(new LabeledComponent("Identifier", resourceField),
-							new LabeledComponent("Radio/Phone (contact)", contactField)));
-			UiSupport.addRow(panel, rowIndex++, "Leadership", inlineFieldPanel(
-					new LabeledComponent("Leader role", leaderRoleField), new LabeledComponent("Leader", leaderField)));
+					UiSupport.inlineFieldPanel(new UiSupport.LabeledField("Identifier", resourceField),
+							new UiSupport.LabeledField("Radio/Phone (contact)", contactField)));
+			UiSupport.addRow(panel, rowIndex++, "Leadership", UiSupport.inlineFieldPanel(
+					new UiSupport.LabeledField("Leader role", leaderRoleField), new UiSupport.LabeledField("Leader", leaderField)));
 			UiSupport.addRow(panel, rowIndex++, "Reporting location", reportingField);
 			UiSupport.addRow(panel, rowIndex++, "Special equipment", equipmentField);
 			UiSupport.addRow(panel, rowIndex++, "Supplies", suppliesField);

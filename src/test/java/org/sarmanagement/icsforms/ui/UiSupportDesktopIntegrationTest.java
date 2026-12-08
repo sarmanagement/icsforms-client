@@ -38,13 +38,13 @@ class UiSupportDesktopIntegrationTest {
 			JFrame log = new JFrame("Detached log");
 			javax.swing.JDialog modal = new javax.swing.JDialog(log, true);
 			try {
-				UiSupport.registerIncidentWindowFlush(log, () -> {
+				IncidentWindowRegistry.registerIncidentWindowFlush(log, () -> {
 					saved.set(true);
 					return true;
 				});
-				assertTrue(UiSupport.flushIncidentWindow(log));
+				assertTrue(IncidentWindowRegistry.flushIncidentWindow(log));
 				assertTrue(saved.get());
-				assertTrue(!UiSupport.flushIncidentWindow(modal));
+				assertTrue(!IncidentWindowRegistry.flushIncidentWindow(modal));
 			} finally {
 				modal.dispose();
 				log.dispose();

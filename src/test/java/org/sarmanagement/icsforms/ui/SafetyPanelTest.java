@@ -64,6 +64,104 @@ class SafetyPanelTest {
 	}
 
 	@Test
+	void safetyOfficerAndIncidentNumberComeFromSharedSources() throws Exception {
+		AppData data = new AppData();
+		data.getOrganizationalChart().setSafetyOfficerName("Sam Safety");
+		data.getForm201().setIncidentNumber("2026-0042");
+		AppController controller = IncidentStoreTestFixtures.controller(data);
+		SwingUtilities.invokeAndWait(() -> {
+			try {
+				SafetyPanel panel = new SafetyPanel(controller);
+				panel.refreshFromModel();
+				javax.swing.JTextField officer = (javax.swing.JTextField) field(panel, "safetyOfficerField");
+				javax.swing.JTextField number = (javax.swing.JTextField) field(panel, "incidentNumberField");
+				assertEquals("Sam Safety", officer.getText());
+				assertEquals("2026-0042", number.getText());
+				org.junit.jupiter.api.Assertions.assertFalse(officer.isEditable());
+				org.junit.jupiter.api.Assertions.assertFalse(number.isEditable());
+				org.junit.jupiter.api.Assertions.assertFalse(controller.isDirty());
+				panel.pushToModel();
+				assertEquals("Sam Safety", data.getForm215a().getSafetyOfficerName());
+				assertEquals("2026-0042", data.getForm215a().getIncidentNumber());
+				data.getOrganizationalChart().setSafetyOfficerName("Pat Replacement");
+				panel.refreshFromModel();
+				assertEquals("Pat Replacement", officer.getText());
+			} catch (ReflectiveOperationException exception) {
+				throw new IllegalStateException(exception);
+			}
+		});
+	}
+
+	@Test
+	void typingInMessageAndPreparedFieldsMarksDirtyButLoadingDoesNot() throws Exception {
+		AppController controller = IncidentStoreTestFixtures.controller(new AppData());
+		SwingUtilities.invokeAndWait(() -> {
+			try {
+				SafetyPanel panel = new SafetyPanel(controller);
+				panel.refreshFromModel();
+				org.junit.jupiter.api.Assertions.assertFalse(controller.isDirty());
+				((javax.swing.JTextArea) field(panel, "freeText")).setText("Watch for heat stress");
+				assertTrue(controller.isDirty());
+				assertEquals("Watch for heat stress", controller.getData().getForm208().getFreeText());
+				((javax.swing.JTextField) field(panel, "preparedDateTime")).setText("2026-10-10T07:30");
+				org.junit.jupiter.api.Assertions
+						.assertNotNull(controller.getData().getForm208().getPreparedDateTime());
+			} catch (ReflectiveOperationException exception) {
+				throw new IllegalStateException(exception);
+			}
+		});
+	}
+
+	@Test
+	void analysisRowButtonsFollowTableSelection() throws Exception {
+		AppData data = new AppData();
+		for (String hazard : new String[] {"Flooding", "Heat"}) {
+			SafetyAnalysisEntry entry = new SafetyAnalysisEntry();
+			entry.setHazardsRisks(hazard);
+			data.getForm215a().getEntries().add(entry);
+		}
+		AppController controller = IncidentStoreTestFixtures.controller(data);
+		SwingUtilities.invokeAndWait(() -> {
+			try {
+				SafetyPanel panel = new SafetyPanel(controller);
+				panel.refreshFromModel();
+				JTable table = (JTable) field(panel, "analysisTable");
+				java.util.Map<String, javax.swing.JButton> buttons = new java.util.HashMap<>();
+				collectButtons(panel, buttons);
+				String[] rowActions = {"Edit selected", "Move up", "Move down", "Remove selected"};
+				table.clearSelection();
+				for (String name : rowActions) {
+					org.junit.jupiter.api.Assertions.assertFalse(buttons.get(name).isEnabled(), name);
+				}
+				table.setRowSelectionInterval(0, 0);
+				assertTrue(buttons.get("Edit selected").isEnabled());
+				assertTrue(buttons.get("Remove selected").isEnabled());
+				org.junit.jupiter.api.Assertions.assertFalse(buttons.get("Move up").isEnabled());
+				assertTrue(buttons.get("Move down").isEnabled());
+			} catch (ReflectiveOperationException exception) {
+				throw new IllegalStateException(exception);
+			}
+		});
+	}
+
+	/**
+	 * Collects every button under a container by its text.
+	 *
+	 * @param container root to search.
+	 * @param buttons receives buttons keyed by text.
+	 */
+	private static void collectButtons(java.awt.Container container, java.util.Map<String, javax.swing.JButton> buttons) {
+		for (java.awt.Component component : container.getComponents()) {
+			if (component instanceof javax.swing.JButton button) {
+				buttons.put(button.getText(), button);
+			}
+			if (component instanceof java.awt.Container child) {
+				collectButtons(child, buttons);
+			}
+		}
+	}
+
+	@Test
 	void commonHazardChoicesResolveByIdentityEvenWhenLabelsMatch() {
 		SafetyAnalysisEntry first = new SafetyAnalysisEntry();
 		first.setIncidentArea("North");
@@ -275,6 +373,29 @@ class SafetyPanelTest {
 		assertEquals("A. Safety", report.getNotedBySafetyOfficer());
 		assertTrue(report.isDebriefingCompleted());
 		assertEquals(0, data.getSarTaskAssignments().size());
+	}
+
+	@Test
+	void reportAndMessageTablesHaveSelectionGatedButtonsAndContextMenus() throws Exception {
+		AppController controller = IncidentStoreTestFixtures.controller(new AppData());
+		SwingUtilities.invokeAndWait(() -> {
+			try {
+				SafetyPanel panel = new SafetyPanel(controller);
+				java.util.Map<String, javax.swing.JButton> buttons = new java.util.HashMap<>();
+				collectButtons(panel, buttons);
+				for (String tableName : new String[] {"analysisTable", "messageTable", "reportTable"}) {
+					JTable table = (JTable) field(panel, tableName);
+					assertTrue(table.getComponentPopupMenu() != null, tableName);
+				}
+				JTable reports = (JTable) field(panel, "reportTable");
+				assertTrue(!buttons.get("Mark noted by Safety Officer").isEnabled());
+				assertTrue(!buttons.get("Edit block").isEnabled());
+				assertTrue(reports.getComponentPopupMenu().getComponentCount() >= 2);
+				assertTrue(((JTable) field(panel, "analysisTable")).getComponentPopupMenu().getComponentCount() >= 4);
+			} catch (ReflectiveOperationException exception) {
+				throw new IllegalStateException(exception);
+			}
+		});
 	}
 
 	private static Object field(Object target, String name) throws ReflectiveOperationException {

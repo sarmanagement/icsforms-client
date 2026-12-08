@@ -95,6 +95,52 @@ class CanineMedicalPanelTest {
 	}
 
 	@Test
+	void shortVeterinaryTabScrollsAndKeepsDirectoryTableUsable() throws Exception {
+		org.junit.jupiter.api.Assumptions.assumeFalse(java.awt.GraphicsEnvironment.isHeadless());
+		AppController controller = IncidentStoreTestFixtures.controller(new AppData());
+		CanineMedicalPanel panel = new CanineMedicalPanel(controller, tempDirectory);
+		javax.swing.JFrame[] holder = new javax.swing.JFrame[1];
+		try {
+			SwingUtilities.invokeAndWait(() -> {
+				javax.swing.JFrame frame = new javax.swing.JFrame();
+				holder[0] = frame;
+				frame.add(panel);
+				panel.workspaceTabs().setSelectedIndex(1);
+				javax.swing.JScrollPane scroll = (javax.swing.JScrollPane) panel.workspaceTabs().getComponentAt(1);
+				JTable directory = (JTable) fieldValue(panel, "directoryTable");
+				frame.setSize(1100, 380);
+				frame.setVisible(true);
+				frame.validate();
+				assertTrue(scroll.getVerticalScrollBar().isVisible(), "scrolls when short");
+				assertTrue(directory.getParent().getParent().getHeight() >= directory.getRowHeight() * 6,
+						"directory table keeps usable height");
+				frame.setSize(1100, 1600);
+			});
+			// The native window resize is asynchronous, so wait for it outside the event dispatch thread.
+			long deadline = System.currentTimeMillis() + 5000;
+			int[] height = new int[1];
+			while (height[0] < 1000 && System.currentTimeMillis() < deadline) {
+				Thread.sleep(50);
+				SwingUtilities.invokeAndWait(() -> height[0] = holder[0].getHeight());
+			}
+			SwingUtilities.invokeAndWait(() -> {
+				javax.swing.JScrollPane scroll = (javax.swing.JScrollPane) panel.workspaceTabs().getComponentAt(1);
+				holder[0].validate();
+				holder[0].validate();
+				assertFalse(scroll.getVerticalScrollBar().isVisible(), "no scroll bar when tall: view wants "
+						+ scroll.getViewport().getView().getPreferredSize().height + ", viewport "
+						+ scroll.getViewport().getHeight() + ", frame " + holder[0].getHeight());
+			});
+		} finally {
+			SwingUtilities.invokeAndWait(() -> {
+				if (holder[0] != null) {
+					holder[0].dispose();
+				}
+			});
+		}
+	}
+
+	@Test
 	void caninePlanHasMatchingSectionsAndCanSelectSharedRoutingBase() throws Exception {
 		AppData data = new AppData();
 		IncidentLocation base = new IncidentLocation();
@@ -109,7 +155,13 @@ class CanineMedicalPanelTest {
 			assertEquals(3, panel.planSectionTabs().getTabCount());
 			assertEquals("Aid Stations & Special Procedures", panel.planSectionTabs().getTitleAt(0));
 			assertEquals("Transportation", panel.planSectionTabs().getTitleAt(1));
-			assertEquals("Veterinary Hospitals", panel.planSectionTabs().getTitleAt(2));
+			assertEquals("Veterinary Hospitals (0)", panel.planSectionTabs().getTitleAt(2));
+			javax.swing.table.DefaultTableModel accepted = (javax.swing.table.DefaultTableModel) ((JTable) fieldValue(
+					panel, "selectionTable")).getModel();
+			accepted.addRow(new Object[accepted.getColumnCount()]);
+			assertEquals("Veterinary Hospitals (1)", panel.planSectionTabs().getTitleAt(2));
+			accepted.setRowCount(0);
+			assertEquals("Veterinary Hospitals (0)", panel.planSectionTabs().getTitleAt(2));
 			Component aidAndProcedures = panel.planSectionTabs().getComponentAt(0);
 			assertTrue(containsComponent(aidAndProcedures, (javax.swing.JTextArea) fieldValue(panel, "aidStations")));
 			assertTrue(containsComponent(aidAndProcedures, (javax.swing.JTextArea) fieldValue(panel, "procedures")));
@@ -249,7 +301,7 @@ class CanineMedicalPanelTest {
 	}
 
 	@Test
-	void routingActionsRequireCoordinatesAndAConfirmedCurrentRoute() throws Exception {
+	void routingActionsRequireCoordinatesAndACurrentRoute() throws Exception {
 		AppData data = new AppData();
 		data.getStagingLocation().setAddress("1 Fictional Base Road");
 		data.getStagingLocation().setResolution("Confirmed base", 42.0, -71.0, "manual", "test", null);
@@ -270,9 +322,9 @@ class CanineMedicalPanelTest {
 					data.getStagingLocation().getGeneration());
 			panel.refreshFromModel();
 			assertTrue(preview.isEnabled());
-			facility.setAvailable24Hours(false);
+			facility.setAvailable24Hours(null);
 			panel.refreshFromModel();
-			assertFalse(preview.isEnabled());
+			assertTrue(preview.isEnabled());
 		});
 	}
 
@@ -370,13 +422,37 @@ class CanineMedicalPanelTest {
 				IncidentStoreTestFixtures.controller(new AppData()), tempDirectory);
 		javax.swing.JPopupMenu menu = (javax.swing.JPopupMenu) fieldValue(panel, "directoryPopupMenu");
 
-		assertEquals(3, menu.getComponentCount());
+		assertEquals(4, menu.getComponentCount());
 		assertEquals("Lookup coordinates from address…",
 				((javax.swing.JMenuItem) menu.getComponent(0)).getText());
 		assertEquals("Edit details…",
 				((javax.swing.JMenuItem) menu.getComponent(1)).getText());
 		assertEquals("Include in plan",
 				((javax.swing.JMenuItem) menu.getComponent(2)).getText());
+		assertEquals("Remove selected",
+				((javax.swing.JMenuItem) menu.getComponent(3)).getText());
+	}
+
+	@Test
+	void selectionTableButtonsFollowSelectionAndHaveContextMenu() throws Exception {
+		AppData data = new AppData();
+		for (String name : new String[] {"First", "Second"}) {
+			VetFacility facility = new VetFacility();
+			facility.setName(name);
+			data.getCanineMedicalPlan().getSelectedFacilities().add(facility);
+		}
+		CanineMedicalPanel panel = new CanineMedicalPanel(IncidentStoreTestFixtures.controller(data), tempDirectory);
+		JTable table = (JTable) fieldValue(panel, "selectionTable");
+		SwingUtilities.invokeAndWait(() -> {
+			javax.swing.JPopupMenu menu = table.getComponentPopupMenu();
+			assertEquals(3, menu.getComponentCount());
+			table.clearSelection();
+			assertFalse(menu.getComponent(0).isEnabled());
+			table.setRowSelectionInterval(0, 0);
+			assertTrue(menu.getComponent(0).isEnabled());
+			assertFalse(menu.getComponent(1).isEnabled());
+			assertTrue(menu.getComponent(2).isEnabled());
+		});
 	}
 
 	@Test

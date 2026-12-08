@@ -44,6 +44,7 @@ import javax.swing.JRadioButtonMenuItem;
 import javax.swing.JScrollPane;
 import javax.swing.JSpinner;
 import javax.swing.JTabbedPane;
+import javax.swing.JComponent;
 import javax.swing.JTable;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
@@ -164,9 +165,8 @@ public class MainFrame extends JFrame {
 	private JMenuItem duplicateItem;
 	private JMenuItem importIncidentItem;
 	private volatile boolean remoteNewer;
-	private java.util.function.Predicate<String> closeWhileSharingConfirmation = message -> JOptionPane
-			.showConfirmDialog(this, message, "Stop sharing and close", JOptionPane.YES_NO_OPTION,
-					JOptionPane.WARNING_MESSAGE) == JOptionPane.YES_OPTION;
+	private java.util.function.Predicate<String> closeWhileSharingConfirmation = message -> DialogSupport
+			.showWarningConfirm(this, "Stop sharing and close", message);
 	private IncidentId hostedIncident;
 	private final Preferences userPreferences = Preferences.userNodeForPackage(MainFrame.class);
 	private boolean descriptiveTabs = userPreferences.getBoolean(DESCRIPTIVE_TABS_PREFERENCE, false);
@@ -204,6 +204,11 @@ public class MainFrame extends JFrame {
 	};
 	private final javax.swing.Timer autosaveRetry = createAutosaveRetry();
 	private boolean restoringEditorState;
+	private final Map<Component, String> pendingDraftSharedText = new IdentityHashMap<>();
+	private final Map<Component, DraftMark> pendingDraftMarks = new IdentityHashMap<>();
+	private boolean flushingForAutosave;
+	private java.util.function.Function<List<DraftConflictDialog.Conflict>, List<String>> draftConflictResolver =
+			conflicts -> DraftConflictDialog.show(this, conflicts);
 	private boolean restoringTabSelection;
 	private boolean pendingEditorConflict;
 	private final PropertyChangeListener focusOwnerListener = event -> focusOwnerChanged(event.getOldValue(),
@@ -348,8 +353,13 @@ public class MainFrame extends JFrame {
 		this.safetyDashboardPanel = new SafetyDashboardPanel(this::openWorkspace);
 		controller.setPlanReuseEditorCallbacks(
 				() -> {
-					if (!pushToModel(linkSourceForTab(tabs.getSelectedIndex()))) {
-						throw new IllegalStateException("Refresh the active editor before reusing a plan.");
+					flushingForAutosave = true;
+					try {
+						if (!pushToModel(linkSourceForTab(tabs.getSelectedIndex()))) {
+							throw new IllegalStateException("Refresh the active editor before reusing a plan.");
+						}
+					} finally {
+						flushingForAutosave = false;
 					}
 				}, this::refreshFromModel);
 		controller.setEditorDraftReasonProbe(this::pendingEditorInputReason);
@@ -497,6 +507,18 @@ public class MainFrame extends JFrame {
 	}
 
 	/**
+	 * Builds a menu accelerator using the platform's menu shortcut key (Ctrl, or Command on macOS).
+	 *
+	 * @param keyCode {@link KeyEvent} key code.
+	 * @param shift whether Shift is also required.
+	 * @return the accelerator keystroke.
+	 */
+	private static javax.swing.KeyStroke shortcut(int keyCode, boolean shift) {
+		int modifiers = java.awt.Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
+		return javax.swing.KeyStroke.getKeyStroke(keyCode, shift ? modifiers | java.awt.event.InputEvent.SHIFT_DOWN_MASK : modifiers);
+	}
+
+	/**
 	 * Builds the application menu for file, saved-incident management and export workflows.
 	 *
 	 * @param defaultDirectory
@@ -573,6 +595,7 @@ public class MainFrame extends JFrame {
 
 		newItem = new JMenuItem("New…");
 		newItem.setMnemonic(KeyEvent.VK_N);
+		newItem.setAccelerator(shortcut(KeyEvent.VK_N, false));
 		newItem.addActionListener(event -> {
 			if (controller.getStore() == null || !saveBeforeSwitch()) {
 				return;
@@ -612,6 +635,7 @@ public class MainFrame extends JFrame {
 
 		JMenuItem openItem = new JMenuItem("Open…");
 		openItem.setMnemonic(KeyEvent.VK_O);
+		openItem.setAccelerator(shortcut(KeyEvent.VK_O, false));
 		openItem.addActionListener(event -> showIncidentManager());
 
 		JMenuItem manageIncidentsItem = new JMenuItem("Manage Incidents…");
@@ -619,6 +643,7 @@ public class MainFrame extends JFrame {
 
 		JMenuItem saveItem = new JMenuItem("Save");
 		saveItem.setMnemonic(KeyEvent.VK_S);
+		saveItem.setAccelerator(shortcut(KeyEvent.VK_S, false));
 		saveItem.addActionListener(event -> {
 			AppController.LinkSource source = linkSourceForTab(tabs.getSelectedIndex());
 			if (!pushToModel(source)) {
@@ -639,6 +664,7 @@ public class MainFrame extends JFrame {
 
 		JMenuItem saveAsItem = new JMenuItem("Export Incident JSON…");
 		saveAsItem.setMnemonic(KeyEvent.VK_A);
+		saveAsItem.setAccelerator(shortcut(KeyEvent.VK_S, true));
 		saveAsItem.addActionListener(event -> chooseFile(defaultDirectory, true, path -> {
 			AppController.LinkSource source = linkSourceForTab(tabs.getSelectedIndex());
 			if (!pushToModel(source)) {
@@ -654,6 +680,7 @@ public class MainFrame extends JFrame {
 
 		JMenuItem exitItem = new JMenuItem("Exit");
 		exitItem.setMnemonic(KeyEvent.VK_E);
+		exitItem.setAccelerator(shortcut(KeyEvent.VK_Q, false));
 		exitItem.addActionListener(event -> {
 			closeAfterSave();
 		});
@@ -746,6 +773,7 @@ public class MainFrame extends JFrame {
 
 		JMenuItem exportFormsPdfItem = new JMenuItem("Export forms as PDF…");
 		exportFormsPdfItem.setMnemonic(KeyEvent.VK_P);
+		exportFormsPdfItem.setAccelerator(shortcut(KeyEvent.VK_P, false));
 		exportFormsPdfItem.addActionListener(event -> openFormsExportDialog(defaultDirectory));
 
 		JMenuItem exportResourcesCsvItem = new JMenuItem("Export resources as CSV…");
@@ -753,7 +781,7 @@ public class MainFrame extends JFrame {
 		exportResourcesCsvItem.addActionListener(event -> tCardPanel.exportToCsv());
 
 		JMenuItem importResourcesCsvItem = new JMenuItem("Import Resources from CSV…");
-		importResourcesCsvItem.setMnemonic(KeyEvent.VK_R);
+		importResourcesCsvItem.setMnemonic(KeyEvent.VK_M);
 		importResourcesCsvItem.addActionListener(event -> tCardPanel.importFromCsv());
 
 		JMenuItem addLogItem = new JMenuItem("Add Log");
@@ -859,7 +887,7 @@ public class MainFrame extends JFrame {
 		configMenu.add(modeMenu);
 
 		JMenu iapPhaseMenu = new JMenu("IAP Phase");
-		iapPhaseMenu.setMnemonic(KeyEvent.VK_P);
+		iapPhaseMenu.setMnemonic(KeyEvent.VK_A);
 		ButtonGroup phaseGroup = new ButtonGroup();
 		JRadioButtonMenuItem preOpItem = new JRadioButtonMenuItem("Pre-Operational (planning)",
 				controller.getIapPhase() == IapPhase.PRE_OP);
@@ -3186,7 +3214,7 @@ public class MainFrame extends JFrame {
 	 * @param form incident briefing, possibly absent in an older document.
 	 * @return true when briefing-specific content was entered.
 	 */
-	private static boolean hasBriefingContent(Ics201Form form) {
+	static boolean hasBriefingContent(Ics201Form form) {
 		return form != null && (!form.getIncidentNumber().isBlank()
 				|| !form.getMapSketch().isBlank()
 				|| !form.getSituationSummary().isBlank()
@@ -3361,10 +3389,12 @@ public class MainFrame extends JFrame {
 	 * @return true when all editors accepted the flush.
 	 */
 	private boolean pushToModel(AppController.LinkSource source) {
-		if (!pendingDraftComponents.isEmpty()) {
-			validationLabel.setText("A shared value changed while this editor had a partial draft. Edit that draft "
-					+ "again before saving or navigating.");
-			java.util.logging.Logger.getLogger(MainFrame.class.getName()).log(java.util.logging.Level.WARNING, "Editor commit blocked: retained partial draft in {0}", pendingDraftComponents);
+		if (!pendingDraftComponents.isEmpty() && (flushingForAutosave || !resolvePendingDrafts())) {
+			validationLabel.setText("A shared value changed while this editor had a partial draft. Save or leave "
+					+ "this tab to choose which value to keep.");
+			java.util.logging.Logger.getLogger(MainFrame.class.getName()).log(
+					flushingForAutosave ? java.util.logging.Level.FINE : java.util.logging.Level.WARNING,
+					"Editor commit blocked: retained partial draft in {0}", pendingDraftComponents);
 			return false;
 		}
 		boolean committed;
@@ -3555,7 +3585,8 @@ public class MainFrame extends JFrame {
 		int selectedLogIndex = remoteRefresh ? -1 : selectedLogIndex(selectedComponent);
 		refreshEditor(fullRefresh, incidentContextPanel, incidentContextPanel::refreshFromModel,
 				data.getIncidentContext(), data.getIapPhase(), controller.getStoreDisplayLabel(), data.getOrganizationalChart(), data.getTCards(),
-				data.getIncidentLocations(), data.getCanineRoutingBaseLocationId(), data.getOperationalPeriodHistory());
+				data.getIncidentLocations(), data.getCanineRoutingBaseLocationId(), data.getOperationalPeriodHistory(),
+				data.getForm201());
 		refreshEditor(fullRefresh, organizationalChartPanel, organizationalChartPanel::refreshFromModel,
 				data.getIncidentContext(), data.getOrganizationalChart(), data.getTCards(),
 				data.getForm207(), data.getMedicalUnitLeaderAssignment());
@@ -3589,7 +3620,7 @@ public class MainFrame extends JFrame {
 		refreshEditor(fullRefresh, safetyPanel, safetyPanel::refreshFromModel,
 				data.getIncidentContext(), data.getIncidentMode(), data.getOrganizationalChart(), data.getTCards(),
 				data.getSafetyReview(), data.getPlanReviewStatus(org.sarmanagement.icsforms.model.PlanReviewArea.SAFETY),
-				data.getForm215a(), data.getForm208(), data.getSarTaskAssignments(),
+				data.getForm201(), MedicalRoleSupport.safetyOfficerName(data), data.getForm215a(), data.getForm208(), data.getSarTaskAssignments(),
 				data.getCommonSafetyHazards(), data.getArchivedSafetyHazardReports());
 		refreshEditor(fullRefresh, safetyDashboardPanel, () -> safetyDashboardPanel.refreshFromModel(data),
 				data.getIncidentContext(), data.getMedicalUnitLeaderAssignment(), MedicalRoleSupport.safetyOfficerName(data),
@@ -3692,7 +3723,7 @@ public class MainFrame extends JFrame {
 	private void refreshEditorsAfterCommit(AppController.IncidentChange change) {
 		AppData shown = controller.getData();
 		if (change.kind() == AppController.IncidentChangeKind.REMOTE_REFRESHED && windowData != null) {
-			UiSupport.rebindIncidentWindows(windowData, shown);
+			IncidentWindowRegistry.rebindIncidentWindows(windowData, shown);
 		}
 		windowData = shown;
 		if (!controller.isCurrent(change.binding()) || editorCommitBinding == null) {
@@ -3768,7 +3799,7 @@ public class MainFrame extends JFrame {
 				}
 			}
 		}
-		java.util.List<java.awt.Window> windows = UiSupport.windowsDeferringRefresh(this, controller.getData());
+		java.util.List<java.awt.Window> windows = IncidentWindowRegistry.windowsDeferringRefresh(this, controller.getData());
 		if (!windows.isEmpty()) {
 			String title = windows.get(0) instanceof java.awt.Dialog dialog ? dialog.getTitle()
 					: windows.get(0) instanceof java.awt.Frame frame ? frame.getTitle() : "window";
@@ -3876,6 +3907,7 @@ public class MainFrame extends JFrame {
 		restoringEditorState = true;
 		Component focusTarget = null;
 		List<Component> conflictTargets = new ArrayList<>();
+		Map<Component, String> conflictShared = new IdentityHashMap<>();
 		for (TableViewState tableState : state.tables()) {
 			JTable table = tableState.table();
 			if (remoteRefresh) {
@@ -3921,6 +3953,7 @@ public class MainFrame extends JFrame {
 								tableState.caretPosition());
 					}
 					conflictTargets.add(editor);
+					conflictShared.put(editor, String.valueOf(currentValue));
 				}
 				if (tableState.focused()) {
 					focusTarget = editor;
@@ -3939,6 +3972,7 @@ public class MainFrame extends JFrame {
 			if (!remoteRefresh && textState.edited() && !java.util.Objects.equals(textState.text(), refreshedText)) {
 				component.setText(textState.text());
 				conflictTargets.add(component);
+				conflictShared.put(component, refreshedText);
 			}
 			if (component == state.focusedText() || textState.edited()) {
 				restoreTextSelection(component, textState.selectionStart(), textState.selectionEnd(),
@@ -3971,6 +4005,8 @@ public class MainFrame extends JFrame {
 			pendingEditorConflict = true;
 			for (Component conflictTarget : conflictTargets) {
 				attachPendingDraftListeners(conflictTarget);
+				pendingDraftSharedText.put(conflictTarget, conflictShared.getOrDefault(conflictTarget, ""));
+				markPendingDraft(conflictTarget);
 			}
 			editorCommitBinding = previousBinding;
 			controller.rebaseEditorCommitGuards(previousBinding);
@@ -4101,27 +4137,8 @@ public class MainFrame extends JFrame {
 		pendingDraftComponents.add(component);
 		component.addKeyListener(pendingDraftKeyListener);
 		if (component instanceof JTextComponent text) {
-			javax.swing.event.DocumentListener listener = new javax.swing.event.DocumentListener() {
-				/** {@inheritDoc} */
-				@Override
-				public void insertUpdate(javax.swing.event.DocumentEvent event) {
-					confirmPendingDraft(component);
-				}
-
-				/** {@inheritDoc} */
-				@Override
-				public void removeUpdate(javax.swing.event.DocumentEvent event) {
-					confirmPendingDraft(component);
-				}
-
-				/** {@inheritDoc} */
-				@Override
-				public void changedUpdate(javax.swing.event.DocumentEvent event) {
-					confirmPendingDraft(component);
-				}
-			};
-			text.getDocument().addDocumentListener(listener);
-			pendingDraftDocumentListeners.put(component, listener);
+			pendingDraftDocumentListeners.put(component,
+					UiSupport.onTextChange(text, () -> confirmPendingDraft(component)));
 		}
 	}
 
@@ -4140,6 +4157,7 @@ public class MainFrame extends JFrame {
 			text.getDocument().removeDocumentListener(listener);
 		}
 		pendingDraftComponents.remove(component);
+		unmarkPendingDraft(component);
 		if (!pendingDraftComponents.isEmpty()) {
 			return;
 		}
@@ -4157,8 +4175,113 @@ public class MainFrame extends JFrame {
 			if (listener != null && component instanceof JTextComponent text) {
 				text.getDocument().removeDocumentListener(listener);
 			}
+			unmarkPendingDraft(component);
 		}
 		pendingDraftComponents.clear();
+		pendingDraftSharedText.clear();
+	}
+
+	/**
+	 * Remembers how a component looked before a conflicting draft was flagged.
+	 *
+	 * @param background original background
+	 * @param opaque original opacity
+	 * @param tooltip original tooltip text
+	 */
+	private record DraftMark(java.awt.Color background, boolean opaque, String tooltip) {
+	}
+
+	/**
+	 * Turns a conflicting draft field red so the operator can see which value needs a decision.
+	 *
+	 * @param component field holding the retained draft
+	 */
+	private void markPendingDraft(Component component) {
+		if (!(component instanceof JComponent field) || pendingDraftMarks.containsKey(component)) {
+			return;
+		}
+		pendingDraftMarks.put(component, new DraftMark(field.getBackground(), field.isOpaque(), field.getToolTipText()));
+		field.setOpaque(true);
+		field.setBackground(new java.awt.Color(255, 205, 205));
+		field.setToolTipText("This value conflicts with a newer shared value. Save or leave this tab to choose "
+				+ "which value to keep.");
+	}
+
+	/**
+	 * Restores a field flagged by {@link #markPendingDraft(Component)}.
+	 *
+	 * @param component field to restore
+	 */
+	private void unmarkPendingDraft(Component component) {
+		DraftMark mark = pendingDraftMarks.remove(component);
+		if (mark != null && component instanceof JComponent field) {
+			field.setBackground(mark.background());
+			field.setOpaque(mark.opaque());
+			field.setToolTipText(mark.tooltip());
+		}
+	}
+
+	/**
+	 * Describes a conflicting field by its tab and accessible name or table column.
+	 *
+	 * @param component conflicting field
+	 * @return operator-facing description
+	 */
+	private String describeDraftField(Component component) {
+		String name = component.getAccessibleContext() == null ? null
+				: component.getAccessibleContext().getAccessibleName();
+		JTable table = (JTable) javax.swing.SwingUtilities.getAncestorOfClass(JTable.class, component);
+		if ((name == null || name.isBlank()) && table != null && table.getEditingColumn() >= 0) {
+			name = table.getColumnName(table.getEditingColumn());
+		}
+		String tab = "";
+		for (int index = 0; index < tabs.getTabCount(); index++) {
+			if (javax.swing.SwingUtilities.isDescendingFrom(component, tabs.getComponentAt(index))) {
+				tab = tabs.getTitleAt(index);
+				break;
+			}
+		}
+		String field = name == null || name.isBlank() ? "Text field" : name;
+		return tab.isEmpty() ? field : tab + " \u2013 " + field;
+	}
+
+	/**
+	 * Asks the operator which value to keep for each conflicting draft and applies the answer. The editors are
+	 * rebased on the latest shared revision first so the chosen values commit normally.
+	 *
+	 * @return true when every conflict was resolved and editing can continue
+	 */
+	private boolean resolvePendingDrafts() {
+		List<Component> targets = new ArrayList<>(pendingDraftComponents);
+		List<DraftConflictDialog.Conflict> conflicts = new ArrayList<>();
+		for (Component target : targets) {
+			conflicts.add(new DraftConflictDialog.Conflict(describeDraftField(target),
+					java.util.Objects.toString(textOf(target), ""), pendingDraftSharedText.getOrDefault(target, "")));
+		}
+		List<String> values = draftConflictResolver.apply(conflicts);
+		if (values == null || values.size() != targets.size()) {
+			return false;
+		}
+		clearPendingDraftListeners();
+		pendingEditorConflict = false;
+		editorCommitBinding = controller.captureEditorCommitBinding();
+		controller.rebaseEditorCommitGuards(editorCommitBinding);
+		for (int index = 0; index < targets.size(); index++) {
+			if (!java.util.Objects.equals(textOf(targets.get(index)), values.get(index))) {
+				setText(targets.get(index), values.get(index));
+			}
+		}
+		validationLabel.setText("Conflicting edits resolved.");
+		return true;
+	}
+
+	/**
+	 * Replaces the prompt shown when a retained draft conflicts with a newer shared value, for tests.
+	 *
+	 * @param resolver receives the conflicts and returns the chosen text per field, or null to decide later
+	 */
+	void setDraftConflictResolver(java.util.function.Function<List<DraftConflictDialog.Conflict>, List<String>> resolver) {
+		this.draftConflictResolver = resolver;
 	}
 
 	/** Discards temporary conflict state when the incident or frame is replaced. */
@@ -4703,7 +4826,7 @@ public class MainFrame extends JFrame {
 	/** Pauses user input during synchronous worker waits without blocking Swing dispatch or asynchronous saves. */
 	private void refreshIncidentInputAvailability() {
 		if (hostTransitionActive || controller.isAtomicSavePending() || controller.isPersistenceWaitPending()) {
-			List<java.awt.Window> windows = new ArrayList<>(UiSupport.outstandingIncidentWindows(this,
+			List<java.awt.Window> windows = new ArrayList<>(IncidentWindowRegistry.outstandingIncidentWindows(this,
 					controller.getData()));
 			windows.add(this);
 			for (java.awt.Window window : windows) {
@@ -4766,14 +4889,14 @@ public class MainFrame extends JFrame {
 	 */
 	private boolean resolveOutstandingEditors() {
 		List<java.awt.Window> outstanding = new ArrayList<>(
-				UiSupport.outstandingIncidentWindows(this, controller.getData()));
+				IncidentWindowRegistry.outstandingIncidentWindows(this, controller.getData()));
 		for (java.awt.Window window : new ArrayList<>(outstanding)) {
-			if (UiSupport.flushIncidentWindow(window)) {
+			if (IncidentWindowRegistry.flushIncidentWindow(window)) {
 				outstanding.remove(window);
 			}
 		}
 		if (outstanding.isEmpty()) {
-			UiSupport.disposeIncidentWindows(controller.getData());
+			IncidentWindowRegistry.disposeIncidentWindows(controller.getData());
 		} else {
 			Object[] options = {"Return to editors to save", "Discard open editors", "Cancel"};
 			int choice = JOptionPane.showOptionDialog(this,
@@ -4789,7 +4912,7 @@ public class MainFrame extends JFrame {
 				return false;
 			}
 			outstanding.forEach(java.awt.Window::dispose);
-			UiSupport.disposeIncidentWindows(controller.getData());
+			IncidentWindowRegistry.disposeIncidentWindows(controller.getData());
 		}
 		return true;
 	}
@@ -4822,10 +4945,8 @@ public class MainFrame extends JFrame {
 			return;
 		}
 		if (hostSharingDialog != null && hostSharingDialog.isSharing()) {
-			if (closeWhileSharingConfirmation.test("This window is sharing an incident ("
-					+ hostSharingDialog.connectedDeviceCount() + " device(s) connected). Closing it stops sharing "
-					+ "and tells clients the host is stopping. Pending edits are saved first and are not "
-					+ "discarded. Stop sharing and close?")) {
+			if (closeWhileSharingConfirmation
+					.test(closeWhileSharingMessage(hostSharingDialog.connectedDeviceCount()))) {
 				hostSharingDialog.stopAsync(this::closeAfterSave);
 			}
 			return;
@@ -4983,6 +5104,20 @@ public class MainFrame extends JFrame {
 		}
 
 		refreshStatus();
+	}
+
+	/**
+	 * Builds the multi-line prompt asked when the window closes while sharing: a headline, bulleted
+	 * consequences and the question.
+	 *
+	 * @param devices number of connected devices
+	 * @return message with one line per sentence
+	 */
+	static String closeWhileSharingMessage(int devices) {
+		return "This window is sharing an incident (" + devices + (devices == 1 ? " device" : " devices")
+				+ " connected)\n" + DialogSupport.BULLET + " Closing it stops sharing and tells clients the host is "
+				+ "stopping.\n" + DialogSupport.BULLET + " Pending edits are saved first and are not discarded.\n"
+				+ "Stop sharing and close?";
 	}
 
 	/**
@@ -5624,15 +5759,6 @@ public class MainFrame extends JFrame {
 		}
 		String trimmed = value.trim();
 		return trimmed.length() <= maxLength ? trimmed : trimmed.substring(0, maxLength);
-	}
-
-	/**
-	 * Normalizes optional text for display.
-	 * @param value nullable text
-	 * @return nonnull display text
-	 */
-	private static String safe(String value) {
-		return value == null ? "" : value;
 	}
 
 	/**
