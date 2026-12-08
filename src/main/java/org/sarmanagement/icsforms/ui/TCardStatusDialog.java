@@ -138,6 +138,22 @@ final class TCardStatusDialog {
 	}
 
 	/**
+	 * Chooses the Alt-key mnemonic for a lifecycle action button.
+	 *
+	 * @param label button text.
+	 * @return mnemonic character.
+	 */
+	private static char mnemonicFor(String label) {
+		return switch (label) {
+			case "Mark enroute" -> 'E';
+			case "Check in on scene" -> 'C';
+			case "Mark requested" -> 'R';
+			case "Demobilize" -> 'D';
+			default -> label.charAt(0);
+		};
+	}
+
+	/**
 	 * A button and the lifecycle transition it applies.
 	 *
 	 * @param label button text.
@@ -189,6 +205,7 @@ final class TCardStatusDialog {
 			List<JButton> buttonList = new ArrayList<>();
 			for (Action action : actions) {
 				JButton button = new JButton(action.label);
+				UiSupport.mnemonic(button, mnemonicFor(action.label));
 				button.addActionListener(event -> run(this, action));
 				buttons.add(button);
 				buttonList.add(button);
@@ -196,7 +213,7 @@ final class TCardStatusDialog {
 			TableActions.enableOnSelection(table, buttonList.toArray(new JButton[0]));
 			TableActions.installContextMenu(table, buttonList.toArray(new JButton[0]));
 			if (resourceAdder != null && addLabel != null) {
-				JButton add = new JButton(addLabel);
+				JButton add = UiSupport.mnemonic(new JButton(addLabel), 'A');
 				add.addActionListener(event -> {
 					resourceAdder.accept(table, addStatus);
 					refresh();

@@ -379,7 +379,7 @@ final class DialogSupport {
 		list.setVisibleRowCount(10);
 
 		// Populate list according to current filter text
-		JButton createButton = new JButton("Create");
+		JButton createButton = A11ySupport.mnemonic(new JButton("Create"), 'R');
 		createButton.setVisible(onCreate != null);
 
 		Runnable applyFilter = () -> {
@@ -440,7 +440,7 @@ final class DialogSupport {
 		});
 
 		// Buttons
-		JButton okButton = new JButton("Select");
+		JButton okButton = A11ySupport.mnemonic(new JButton("Select"), 'S');
 		okButton.addActionListener(ev -> accept.run());
 		createButton.addActionListener(ev -> {
 			if (onCreate == null) {
@@ -455,7 +455,7 @@ final class DialogSupport {
 				}
 			}
 		});
-		JButton cancelButton = new JButton("Cancel");
+		JButton cancelButton = A11ySupport.mnemonic(new JButton("Cancel"), 'C');
 		cancelButton.addActionListener(ev -> dialog.dispose());
 
 		JPanel buttonPanel = new JPanel();
@@ -570,9 +570,9 @@ final class DialogSupport {
 			}
 		});
 
-		JButton selectButton = new JButton("Select");
+		JButton selectButton = A11ySupport.mnemonic(new JButton("Select"), 'S');
 		selectButton.addActionListener(event -> accept.run());
-		JButton cancelButton = new JButton("Cancel");
+		JButton cancelButton = A11ySupport.mnemonic(new JButton("Cancel"), 'C');
 		cancelButton.addActionListener(event -> dialog.dispose());
 
 		JPanel top = new JPanel(new BorderLayout(4, 4));

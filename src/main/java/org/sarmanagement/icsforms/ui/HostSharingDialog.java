@@ -559,6 +559,18 @@ public class HostSharingDialog extends JDialog {
 		pairPanel.setBorder(BorderFactory.createTitledBorder(
 				"3. Add a device: it connects, shows a number, you enter it here"));
 		pairPanel.add(codeText, BorderLayout.CENTER);
+		UiSupport.mnemonic(startButton, 'S');
+		UiSupport.mnemonic(stopButton, 'P');
+		UiSupport.mnemonic(hideButton, 'H');
+		UiSupport.mnemonic(pairButton, 'A');
+		UiSupport.mnemonic(inviteButton, 'L');
+		UiSupport.mnemonic(copyInvitationButton, 'C');
+		UiSupport.mnemonic(entryButton, 'N');
+		UiSupport.mnemonic(revokeButton, 'R');
+		UiSupport.mnemonic(detailsButton, 'D');
+		UiSupport.mnemonic(reviewRequestsButton, 'V');
+		UiSupport.mnemonic(backupButton, 'B');
+		UiSupport.mnemonic(restoreButton, 'E');
 		hideButton.addActionListener(event -> setVisible(false));
 		UiSupport.installDialogKeys(this, null, hideButton);
 		hideButton.setEnabled(false);

@@ -507,6 +507,18 @@ public class MainFrame extends JFrame {
 	}
 
 	/**
+	 * Builds a menu accelerator using the platform's menu shortcut key (Ctrl, or Command on macOS).
+	 *
+	 * @param keyCode {@link KeyEvent} key code.
+	 * @param shift whether Shift is also required.
+	 * @return the accelerator keystroke.
+	 */
+	private static javax.swing.KeyStroke shortcut(int keyCode, boolean shift) {
+		int modifiers = java.awt.Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
+		return javax.swing.KeyStroke.getKeyStroke(keyCode, shift ? modifiers | java.awt.event.InputEvent.SHIFT_DOWN_MASK : modifiers);
+	}
+
+	/**
 	 * Builds the application menu for file, saved-incident management and export workflows.
 	 *
 	 * @param defaultDirectory
@@ -583,6 +595,7 @@ public class MainFrame extends JFrame {
 
 		newItem = new JMenuItem("New…");
 		newItem.setMnemonic(KeyEvent.VK_N);
+		newItem.setAccelerator(shortcut(KeyEvent.VK_N, false));
 		newItem.addActionListener(event -> {
 			if (controller.getStore() == null || !saveBeforeSwitch()) {
 				return;
@@ -622,6 +635,7 @@ public class MainFrame extends JFrame {
 
 		JMenuItem openItem = new JMenuItem("Open…");
 		openItem.setMnemonic(KeyEvent.VK_O);
+		openItem.setAccelerator(shortcut(KeyEvent.VK_O, false));
 		openItem.addActionListener(event -> showIncidentManager());
 
 		JMenuItem manageIncidentsItem = new JMenuItem("Manage Incidents…");
@@ -629,6 +643,7 @@ public class MainFrame extends JFrame {
 
 		JMenuItem saveItem = new JMenuItem("Save");
 		saveItem.setMnemonic(KeyEvent.VK_S);
+		saveItem.setAccelerator(shortcut(KeyEvent.VK_S, false));
 		saveItem.addActionListener(event -> {
 			AppController.LinkSource source = linkSourceForTab(tabs.getSelectedIndex());
 			if (!pushToModel(source)) {
@@ -649,6 +664,7 @@ public class MainFrame extends JFrame {
 
 		JMenuItem saveAsItem = new JMenuItem("Export Incident JSON…");
 		saveAsItem.setMnemonic(KeyEvent.VK_A);
+		saveAsItem.setAccelerator(shortcut(KeyEvent.VK_S, true));
 		saveAsItem.addActionListener(event -> chooseFile(defaultDirectory, true, path -> {
 			AppController.LinkSource source = linkSourceForTab(tabs.getSelectedIndex());
 			if (!pushToModel(source)) {
@@ -664,6 +680,7 @@ public class MainFrame extends JFrame {
 
 		JMenuItem exitItem = new JMenuItem("Exit");
 		exitItem.setMnemonic(KeyEvent.VK_E);
+		exitItem.setAccelerator(shortcut(KeyEvent.VK_Q, false));
 		exitItem.addActionListener(event -> {
 			closeAfterSave();
 		});
@@ -756,6 +773,7 @@ public class MainFrame extends JFrame {
 
 		JMenuItem exportFormsPdfItem = new JMenuItem("Export forms as PDF…");
 		exportFormsPdfItem.setMnemonic(KeyEvent.VK_P);
+		exportFormsPdfItem.setAccelerator(shortcut(KeyEvent.VK_P, false));
 		exportFormsPdfItem.addActionListener(event -> openFormsExportDialog(defaultDirectory));
 
 		JMenuItem exportResourcesCsvItem = new JMenuItem("Export resources as CSV…");
@@ -763,7 +781,7 @@ public class MainFrame extends JFrame {
 		exportResourcesCsvItem.addActionListener(event -> tCardPanel.exportToCsv());
 
 		JMenuItem importResourcesCsvItem = new JMenuItem("Import Resources from CSV…");
-		importResourcesCsvItem.setMnemonic(KeyEvent.VK_R);
+		importResourcesCsvItem.setMnemonic(KeyEvent.VK_M);
 		importResourcesCsvItem.addActionListener(event -> tCardPanel.importFromCsv());
 
 		JMenuItem addLogItem = new JMenuItem("Add Log");
@@ -869,7 +887,7 @@ public class MainFrame extends JFrame {
 		configMenu.add(modeMenu);
 
 		JMenu iapPhaseMenu = new JMenu("IAP Phase");
-		iapPhaseMenu.setMnemonic(KeyEvent.VK_P);
+		iapPhaseMenu.setMnemonic(KeyEvent.VK_A);
 		ButtonGroup phaseGroup = new ButtonGroup();
 		JRadioButtonMenuItem preOpItem = new JRadioButtonMenuItem("Pre-Operational (planning)",
 				controller.getIapPhase() == IapPhase.PRE_OP);

@@ -108,6 +108,7 @@ public class IncidentManagerDialog extends JDialog {
 		closeButton.addActionListener(event -> dispose());
 		JPanel buttons = UiSupport.buttonBar(FlowLayout.RIGHT, openButton, openNewPeriodButton, newButton, importButton, backupButton, deleteButton, refreshButton, closeButton);
 		UiSupport.mnemonic(openButton, 'O');
+		UiSupport.mnemonic(openNewPeriodButton, 'P');
 		UiSupport.mnemonic(newButton, 'N');
 		UiSupport.mnemonic(importButton, 'L');
 		UiSupport.mnemonic(backupButton, 'B');

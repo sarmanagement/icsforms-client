@@ -1200,3 +1200,14 @@ Human platform verification remains unrun.
 - Adding a resource from any T-card add path now checks for an existing resource of the same type and name that is
   still requested or enroute. Adding a requested resource asks before creating a duplicate; adding an on-scene
   resource offers to check in the existing one instead (Yes), add a separate card (No) or cancel.
+
+## Mnemonics and menu shortcuts
+
+- Alt-key mnemonics added to the Host Sharing dialog (Start S, Stop P, Hide H, Allow devices A, Create invitation L,
+  Copy C, Confirm number N, Revoke R, Details D, Review requests V, Back up B, Restore E), the incident picker
+  (Cancel C, Browse B), incident manager (Open and add new period P), connect dialog (Find hosts F), the shared
+  name pickers (Select S, Create R, Cancel C) and the check-in dialog actions.
+- File menu accelerators: Ctrl+N New, Ctrl+O Open, Ctrl+S Save, Ctrl+Shift+S Save As, Ctrl+P Export forms as PDF,
+  Ctrl+Q Exit (Command on macOS).
+- Fixed repeated mnemonics in the menus (Import resources CSV is now M, IAP Phase is A); `MainMenuShortcutsTest`
+  fails if a menu repeats a mnemonic.

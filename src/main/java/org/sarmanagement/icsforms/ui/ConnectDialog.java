@@ -177,7 +177,7 @@ final class ConnectDialog extends JDialog {
 		});
 		hosts.add(new JScrollPane(foundList), BorderLayout.CENTER);
 		JPanel searchRow = new JPanel(new FlowLayout(FlowLayout.LEFT));
-		JButton refresh = new JButton("Find hosts on this network");
+		JButton refresh = UiSupport.mnemonic(new JButton("Find hosts on this network"), 'F');
 		refresh.addActionListener(event -> search());
 		searchRow.add(refresh);
 		searchRow.add(searchStatus);
