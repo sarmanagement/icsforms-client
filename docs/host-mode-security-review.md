@@ -80,7 +80,8 @@ penetration test or a Stage 2 release approval.
    replacement key issued later. Keep the requesting client open until a
    decision. Durable ticket/key recovery is a release blocker if operators
    require restart-safe approval recovery; OS-protected key storage remains
-   out of scope.
+   out of scope. **Decided 2026-12-13:** this is a Stage 2 blocker; the
+   credential and ticket must be persisted owner-only.
 2. **Approval queue and audit are bounded.** Pending requests cap at 64; the
    registry retains at most 500 administrator decisions. This bounds abuse and
    local storage but is not a permanent audit archive. Export/retention policy
@@ -97,6 +98,11 @@ penetration test or a Stage 2 release approval.
    consume the global request budget or occupy the 64 pending slots using
    otherwise valid requests. Operators must review and decide requests
    promptly. The host must not be exposed to untrusted networks.
+
+The pilot threat assumptions, named adversaries and accepted residual risks,
+including the lack of tamper-evident history against people with host file
+access, are recorded in the
+[Stage 0 decision record](stage-0-decisions.md#threat-assumptions-for-the-pilot).
 
 No credentials, outbox contents or backup data should be included in logs,
 issue reports or support bundles. This review records implementation checks

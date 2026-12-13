@@ -16,37 +16,11 @@ their own phones.
 
 ### Where it is today
 
-A single-user Java Swing desktop application: one operator, one laptop, one
-incident at a time, saved as local JSON files with revision checks and backups.
-The core SAR form set is complete, as are focused role panels (Safety, Medical
-Unit Leader, Operations, Incident Command, Communications) and separate human and
-canine medical reference windows. The persistence foundation is merged: saves use
-detached snapshots on a background coordinator behind backend-neutral revision
-and failure seams. Host-mode Part 1's stable record identity, migration, index,
-and diff primitives are delivered locally; displayed-test CI verifies rollover
-and copied-record identity boundaries. The current #57 review follow-up adds
-copy/reuse coverage, schema-17 compatibility, and write-once identity setters;
-adjacent controller shutdown hardening restores retryability after a failed
-save drain. Issue #58 adds the in-process versioned service and file-backed
-record history; the #74 branch adds a history-preserving `REMOVE` and
-field-level merging of independent creates; #59 and #60 add host transport and connected operation. Issue
-#61's disconnected workflow is merged; #72 tracks its remaining recovery,
-platform verification and acceptance work. Issue #62 implements administrator-approved renewal and
-revoked-device replacement with request limits and operations documentation;
-full Stage 2 acceptance and durable client credential/ticket recovery remain
-open. All nine #72 items are merged (PR #76), with field-data fixes and
-client/host diagnostics added from a live session; human platform verification and
-acceptance review are outstanding. Stage 2/T1 is not complete. Follow-ups from the
-live session: show the client's "last confirmed" time in the display zone (it uses the
-system zone), why a SAR task edit is sometimes recorded as a remove-and-create, and
-the unexplained duplicate K9 card. Jackson is held at the 2.18 line (patched for the
-open advisories); a later 2.x bump and a separate migration to Jackson 3 are possible
-later work. Delivery evidence is in
-[`docs/completed-work.md`](docs/completed-work.md). Work to make
-open views refresh without flicker or stale content is merged
-(PR #56). Production host deployment also depends on the open Stage 0 decisions.
-Details of delivered work are in
-[`docs/completed-work.md`](docs/completed-work.md).
+A Java Swing desktop application that works standalone (T0) with local JSON
+files, and can also share one incident from a host workstation to admitted
+workstations on incident Wi-Fi (T1, not yet accepted). The SAR form set, role
+panels and the Stage 1 persistence foundation are complete. Stage 2 is
+implemented but not accepted; see [Part I — Status](#part-i--status) below.
 
 ### Where it is going
 
@@ -90,15 +64,11 @@ Four ideas are central to the design:
 
 ### How we get there
 
-1. **Done: standalone preparation (T0).** Role panels (issues #33, #46, #49)
-   and Stage 1, the persistence foundation (issues #37, #39–#44) together with
-   the live-refresh work that removed avoidable rebuilds and flicker (PR #56,
-   the standalone part of idea 4), are complete.
-2. **Next: decide, then build T1 (Stages 0 and 2).** Record the remaining
-   operational Stage 0 decisions. Stage 2 adds the incident API,
-   `RemoteIncidentStore`, stable record versions, atomic multi-record batches,
-   a durable client outbox, and the first local host with basic device
-   admission.
+1. **Done: standalone preparation (T0).** Role panels and Stage 1, the
+   persistence foundation, including live refresh without flicker (the
+   standalone part of idea 4).
+2. **Now: accept T1 (Stage 2).** Close the Stage 2 blockers, then run the
+   T1 pilot planned in Stage 0.
 3. **Then: shared operations and offline recovery (T2, Stages 3–4).** Stage 3
    adds the full invitation lifecycle, operator claim, roles and attributable
    audit. Stage 4 expands the Stage 2 outbox into robust offline replay and
@@ -116,31 +86,42 @@ the later stages may make the solo-laptop case harder.
 
 ### How to read this document
 
-**Status date:** 2026-11-18. Status entries are based on the source
-tree, named regression tests, CI results and recorded decisions, not on issue or
-PR closure alone.
+This is a plan: goals, binding contracts, target architecture, stages, gates
+and exit criteria. It holds one status table and no progress notes.
 
-- **Part I — Delivered work:** summary only; the detailed record is in
-  [`docs/completed-work.md`](docs/completed-work.md).
+- **Part I — Status:** one row per stage or area, with what blocks it.
 - **Part II — Design contracts:** binding invariants for role-panel and
   persistence work.
 - **Part III — Architecture and topologies:** target architecture, device trust
   boundary, freshness requirements and engineering requirements.
-- **Part IV — Staged work plan:** gates, dependencies, exit criteria and sizes.
+- **Part IV — Staged work plan:** scope, gates, exit criteria and sizes.
 
-## Part I — Delivered work (summary)
+Delivery evidence, progress notes and follow-up findings are in
+[`docs/completed-work.md`](docs/completed-work.md). Detailed Stage 2 design
+and per-issue status are in the [host mode plan](docs/host-mode-plan.md).
+Stage 0 decisions are in the [Stage 0 decision record](docs/stage-0-decisions.md).
 
-| Area | Tracking | State |
+## Part I — Status
+
+**Status date:** 2026-12-13. A row is complete only when its exit criteria are
+met with recorded evidence, not when its issues or PRs close.
+
+| Area | State | What remains |
 | --- | --- | --- |
-| Core SAR forms (ICS 203, 205, 206 and canine 206, 215/215A, 208, 233-CG clue log), ICS 215, SAR task ↔ ICS 214 integration, ICS 204 layout | #13–#20, #35 | Complete |
-| File-backed `IncidentStore` with UUID identity, revision checks, edit-lock capability and backups | PR #34, #39–#42 | Complete for standalone use |
-| Live local role panels (ten phases): live multi-view, objectives and linkage, review tracking, medical references, Safety/MUL, Operations, Incident Command, Communications and console | #33, #46, #49 | Implementation delivered; automated coverage recorded. Manual assistive-technology review is not recorded (optional). |
-| Stage 1 persistence foundation: deterministic Swing tests, store contract suite, backend-neutral semantics, legacy import migration, UTC time, provenance seam, asynchronous snapshot persistence, and live refresh without flicker | #37, #39–#44, PR #56 | Complete; substitute-store evidence accepted |
-| Host-mode Part 1: stable record identity, schema 18 migration, index and diff | #57 | Delivered as local model/persistence groundwork; rollover/copy regressions, schema-17 compatibility, and write-once setter evidence recorded in [`docs/completed-work.md`](docs/completed-work.md); no host service |
-| In-person pairing: Bouncy Castle FIPS ECDH with a typed 6-character confirmation number behind swappable SAS and channel interfaces, pairing window, fingerprint QR, mDNS discovery | #74, PR #75 | In review (PR #75, checks green); host start after record replacement is fixed, and history-preserving removal, independent-create merging, quiet saving, remote-only edit gating, host dialog tuning, Troubleshoot, role-aware Sharing menu, Communications network footer and host-governed time zone are delivered on the branch (CodeQL runs in the GitHub agent environment and is outstanding); details in [`docs/completed-work.md`](docs/completed-work.md#in-person-pairing--issue-74) |
+| Core SAR forms and ICS 204/214/215 integration | Complete | — |
+| Role panels (#33, #46, #49) | Complete | Optional manual assistive-technology review |
+| Stage 0 — decisions | Complete (2026-12-13) | — |
+| Stage 1 — local persistence foundation and live refresh | Complete | — |
+| Stage 2 — incident API and local host (T1) | Implemented, not accepted | Client credential and ticket recovery across restart (blocker); the open follow-ups below; human platform verification; operator restore drill; minimum hardware; host address change behavior; then the pilot, run against the agreed measures |
+| Stage 3–7 | Not started | — |
 
-Role-panel work is independent of the persistence roadmap and must not
-introduce network, authentication or remote persistence features.
+Open Stage 2 follow-ups, with detail in
+[`docs/completed-work.md`](docs/completed-work.md#open-follow-ups):
+
+- A SAR task edit is sometimes submitted as remove-and-create of the task record.
+- An unexplained duplicate K9 card was seen in a live session.
+- The client's "last confirmed" time uses the system zone, not the incident's
+  display zone.
 
 ---
 
@@ -485,200 +466,159 @@ These are logical boundaries first; introduce Maven modules only when they reduc
 
 Estimates are rough person-weeks for a small experienced team, excluding review,
 field trials and delays; refine after each stage. Each stage leaves a usable,
-recoverable standalone application. Completed stages are recorded in
-[`docs/completed-work.md`](docs/completed-work.md).
+recoverable standalone application.
 
-| Stage | Delivers | State | Size |
-| --- | --- | --- | --- |
-| 0 | Written decisions and constraints | Not evidenced as complete | 1–2 weeks |
-| 1 | Local persistence foundation, including live refresh without flicker | Complete; substitute-store evidence accepted | done (4–7 weeks) |
-| 2 | Record-level incident API and local host (T1) | Identity/index/diff foundation (#57), service (#58), transport/admission (#59), connected operation (#60), #61 and #62 merged; #72 follow-up in progress, with platform results and acceptance outstanding | 7–12 weeks |
-| 3 | Device lifecycle, operator claim, roles and attributable audit (T2) | Not started | 4–6 weeks |
-| 4 | Offline replay/conflict recovery and attachments | Not started; #72 remains in progress; scope can be narrowed only after acceptance | 4–8 weeks |
-| 5 | Field-host packaging and authority transfer | Not started | 4–8 weeks |
-| 6 | Hosted deployment and remote mirrors (T3) | Not started | 4–8 weeks |
-| 7 | Mobile client and hardening | Not started | 6–12 weeks |
+| Stage | Delivers | Size |
+| --- | --- | --- |
+| 0 | Written decisions and constraints | 1–2 weeks |
+| 1 | Local persistence foundation, including live refresh without flicker | done (4–7 weeks) |
+| 2 | Record-level incident API and local host (T1) | 7–12 weeks; to be re-estimated at acceptance |
+| 3 | Device lifecycle, operator claim, roles and attributable audit (T2) | 4–6 weeks |
+| 4 | Offline replay/conflict recovery and attachments | 4–8 weeks |
+| 5 | Field-host packaging and authority transfer | 4–8 weeks |
+| 6 | Hosted deployment and remote mirrors (T3) | 4–8 weeks |
+| 7 | Mobile client and hardening | 6–12 weeks |
 
 ### Stage 0 — Decisions and operational constraints
 
 Agree, in writing, on incident authority and transfer, data classification and
 retention, offline conflict semantics, how staleness and conflicts are presented
 (idea 4), supported device/network assumptions, join-invitation roles and
-recovery, host operations, and minimum supported client versions. Choose the first deployment target (T1 is recommended) and technology
-only after those constraints are explicit. This stage may run in parallel with
-Stage 1; it must finish before Stage 2 begins.
+recovery, host operations, and minimum supported client versions. Choose the
+first deployment target and technology only after those constraints are
+explicit.
 
-**Exit criteria:** written decisions, threat and recovery assumptions, first
-API/domain boundary, success measures, and a deliberately limited T1 pilot plan.
-**Status:** not complete. The [Stage 0 decision inventory](docs/stage-0-decisions.md)
-maps existing targets and outstanding decisions to the exit criteria. Record and
-agree the outstanding decisions before starting Stage 2 implementation.
-**Rough size:** 1–2 person-weeks.
+Stage 0 was planned to finish before Stage 2 began. In practice, Stage 2
+design decisions were recorded issue by issue (#57–#62, #74) and implemented
+before the operational decisions were closed. Many Stage 0 items are therefore
+settled by recorded decisions and delivered code; the rest are the decisions a
+T1 pilot needs. Stage 0's decisions define **Stage 2 acceptance and the
+pilot**; they did not gate the Stage 2 implementation already done. The [Stage 0 decision record](docs/stage-0-decisions.md)
+lists, per item, what is settled and by which evidence, and what remains open.
+
+Items that concern later stages (authority transfer between hosts, hosted
+deployment, long-term retention and archive) are deferred to the stage that
+needs them and do not block the T1 pilot.
+
+**Status:** the pilot decisions were recorded on 2026-12-13: synthetic data
+only; client credential recovery is a Stage 2 blocker; the proposed success
+measures are agreed; host loss is recovered by restoring the full backup; one
+release on every device; hourly and event-driven backups with up to one hour
+of acceptable loss; a threat model with named adversaries and residual risks;
+and a plan for a future training-exercise pilot of one host and two to four
+clients, owned and approved by the development team, to be held once the
+Stage 2 blockers are closed. Stage 0 is complete.
+
+**Exit criteria:** written decisions for every item the T1 pilot depends on;
+threat and recovery assumptions with residual risks; the first API/domain
+boundary; agreed success measures and how evidence is collected; a deliberately
+limited T1 pilot plan with a named decision owner.
 
 ### Stage 1 — Local persistence foundation (complete)
 
-All gates (deterministic Swing tests, store contract suite, backend-neutral
-semantics, strict import and identity migration, UTC time, provenance seam,
-asynchronous snapshot persistence) are closed and merged, with no network code,
-authentication or server. Gate details, the entity-ID audit and CI evidence are
-in [`docs/completed-work.md`](docs/completed-work.md).
-
-Live refresh was an unanticipated part of this stage (PR #56). Open views now
-update only what changed and no longer flicker: no-op flushes commit nothing,
-the tab strip is reconciled in place, role panels skip unchanged rebuilds,
-organizational chart identities and recorded review statuses are stable, and
-plan-reuse checks no longer pause incident windows. The behaviour was checked
-by hand against the Maple Ridge example for tab switches and ICS 214 log-entry
-adds with role panels open. This is the standalone part of idea 4; the
-requirements that extend it to multiple stations are in Part III.
-
-**Exit evidence:** on 2026-11-17 the merged test-only, lockless
-`RemoteIncidentStore` double was accepted as equivalent evidence for the
-original unmerged-spike criterion. It passes the shared contract and is
-exercised through `AppController`; it does not demonstrate a network-backed
-store. The displayed-test CI follow-up also covers new-period channel identity,
-fresh identities for copied records, persistence retention and legacy T-card
-history overlap. See the [exit assessment](docs/completed-work.md#stage-1--local-persistence-foundation-prerequisite-for-any-remote-store)
-and [identity record](docs/completed-work.md#host-mode-series--issue-57-stable-record-identity-and-record-diff).
-
-**T0/T1 readiness:** Stage 0 remains open, so transport, admission, and pilot
-deployment are not cleared to start. Issue #58's contract and in-process service
-slice is delivered against the decisions recorded in that issue. Stage 1
-requires no API, authentication or outbox.
+Deterministic Swing tests, a store contract suite, backend-neutral store
+semantics, strict import and identity migration, UTC time, a provenance seam
+and asynchronous snapshot persistence, with no network code, authentication or
+server. Live refresh without flicker (the standalone part of idea 4) was added
+to this stage. Gates, exit evidence and the accepted substitute-store decision
+are in [`docs/completed-work.md`](docs/completed-work.md#stage-1--local-persistence-foundation-prerequisite-for-any-remote-store).
 
 ### Stage 2 — Incident API and single local host (delivers T1)
 
 Implement the incident-scoped API, host-side validation and persistence, and a
-`RemoteIncidentStore` built on the Stage 1 contract. Issue #58 delivered the
-written contract and an in-process service over the file backend. It does not
-include network transport, admission, a remote store, UI changes, or an outbox;
-those were assigned to issues #59–#62. Issue #59 has since delivered the transport,
-admission and host lifecycle (see [completed work](docs/completed-work.md));
-issue #60 has delivered the production remote store, polling and connected operation; issues #61 and #62 are merged, and #72 tracks their remaining limits. A persisted record is the
-unit of submission and versioning: the client supplies the record version it
-edited, and the host compares base, current and proposed values field by field.
-A field changed only by the client is accepted; a field changed only by the host
-is retained; a field changed to different values by both sides is an explicit
-conflict. Equal net values are unchanged. Keep record-version history and
-durable operation receipts indefinitely. Apply multi-record edits as atomic
-batches. Clients persist pending operations in a durable outbox.
+`RemoteIncidentStore` built on the Stage 1 contract.
 
-The eventual first host embeds the incident service in the desktop Java application,
-serving other instances on incident Wi-Fi with no internet. Initially each host
-shares one selected incident at a time. Both the host UI and connected UIs use
-that service boundary, with no direct-write bypass. See the
-[host mode implementation plan](docs/host-mode-plan.md) for the record contract,
-admission flow, concurrency and recovery evidence, and open scope decisions.
-Status: part 3/6 (transport, admission, lifecycle, backup) is delivered; remaining
-open item from it is a demobilisation source for the credential cutoff (the
-operational period end is already wired). Part 4/6 (production remote store,
-polling, connected operation, capability-driven UI and contract suites against
-the real host) is delivered; see [completed work](docs/completed-work.md).
-Part 5 (#61) is merged; the #72 follow-up is **work in progress**. The named dependent-edit,
-ambiguous-authorization, stale-refresh/cursor retry and pre-submit rejection
-defects have targeted fixes and regression tests. A rejected head can be
-replaced by a corrected draft (originals archived), the journal supports
-Windows-style ACLs, and tabs show per-view accepted labels for the current
-window. The follow-up adds durable receipt attribution and further recovery
-controls and hosted-runner platform results (all eight cases pass), but full acceptance remains outstanding. See the
-[#72 status table](docs/host-mode-plan.md#issue-72--closing-the-disconnected-entry-limits).
-Part 6 (#62) includes a durable host approval queue and decision audit,
-same-key expired renewal, invitation-backed new identity for revoked devices,
-pending-outbox review, client waiting/preservation and post-approval replay,
-plus operational and security documentation. The polling ticket and credentials
-are still session-memory-only. The client flow, bounded outbox description,
-queued-work-only attribution and a one-JVM multi-instance scenario are now
-automated; #72 acceptance remains outstanding; hosted-runner platform verification passes. See
-[host-mode validation](docs/host-mode-validation.md) and the
-[security review](docs/host-mode-security-review.md).
-The connected-operation CI follow-up uses the saved host baseline and tests
-independent stale-client edits before polling. The host-stop follow-up waits
-for local-store restoration before reporting standalone. Remote-refresh
-follow-up coverage checks failed/in-flight model drafts, and the displayed
-end-to-end scenario exercises three windows. Remote refresh defers while any editor holds uncommitted input (edited text or
-spinner text, a table cell being edited, a retained conflicting draft, or a modal
-unit-edit dialog) and offers the snapshot again on the next poll. Clean remote
-refresh retains text focus, caret, selection and scroll; activity log tabs are
-matched by identity; location and ICS 214 resource selections use stable IDs,
-and other table selections are cleared rather than moved to potentially
-different records. See [completed work](docs/completed-work.md#host-mode-46-production-remote-store-and-connected-operation-issue-60).
-Add explicit host identity (self-signed certificate with fingerprint shown for
-QR embedding) and health status. Device admission by invitation is included
-here in its simplest form so that the API is never reachable without a
-credential, even in a pilot.
+A persisted record is the unit of submission and versioning: the client
+supplies the record version it edited, and the host compares base, current and
+proposed values field by field. A field changed only by the client is accepted;
+a field changed only by the host is retained; a field changed to different
+values by both sides is an explicit conflict. Equal net values are unchanged.
+Keep record-version history and durable operation receipts indefinitely. Apply
+multi-record edits as atomic batches. Clients persist pending operations in a
+durable outbox.
+
+The first host embeds the incident service in the desktop Java application,
+serving other instances on incident Wi-Fi with no internet. Each host shares
+one selected incident at a time. Both the host UI and connected UIs use that
+service boundary, with no direct-write bypass. The host has an explicit
+identity (self-signed authority whose fingerprint clients pin) and reports its
+health. Device admission by invitation is included in its simplest form so
+that the API is never reachable without a credential, even in a pilot.
+Expired-credential renewal and revoked-device replacement require explicit
+administrator approval. See the [host mode implementation plan](docs/host-mode-plan.md)
+for the record contract, admission flow, concurrency and recovery design, and
+the [API contract](docs/host-api-contract.md).
 
 **Exit criteria:** two admitted workstations read and update one incident through
 the API; a non-admitted device on the same network is refused; one incident cannot
 access another; per-record versions and atomic batches preserve independent edits
-and report same-field conflicts; outbox operations survive restart and receive
-durable receipts; the standalone path is unchanged; the Stage 1 contract suite
-passes against the remote store.
+and report same-field conflicts; outbox operations survive restart, can still be
+sent after restart, and receive durable receipts; the standalone path is
+unchanged; the Stage 1 contract suite passes against the remote store.
 A client shows when it cannot reach the host and labels what it shows as
 possibly stale, with the time it was last confirmed; remote changes refresh
 open views without flicker or loss of drafts.
 Expired renewal and revoked-device replacement require explicit administrator
 approval; denial and host unavailability preserve the durable outbox. Restoring
-the complete host backup retains its device registry and revocations. Proposed
-data-size, response and refresh measures are documented for pilot agreement but
-are not yet accepted.
-**Rough size:** 7–12 person-weeks.
+the complete host backup retains its device registry and revocations, and an
+operator restore drill has been performed. The Stage 0 success measures are
+met in the pilot.
 
 ### Stage 3 — Device lifecycle, operator claim, roles and audit (delivers T2)
 
 Add full invitation lifecycle (issue, expiry, use limit, revocation), device roster,
 operator claim from the ICS 211 roster with optional PIN, role-based permissions,
 host-populated `acceptedAt`, and attributable audit history keyed by device and
-operator. Build clear conflict and stale-update UX on the Stage 2 record-version
+operator. Make that history tamper-evident (for example hash-chained or
+signed, with an off-host copy of its head), so that changes made outside the
+service, or by restoring an older backup, are detectable; see the
+[Stage 0 threat assumptions](docs/stage-0-decisions.md#threat-assumptions-for-the-pilot).
+Build clear conflict and stale-update UX on the Stage 2 record-version
 contract. Keep the first role set to the five roles in Part III.
 
-Stage 1 establishes the provenance fields and controller seam only. The production
-standalone startup currently uses the empty default `OperatorContext`; it does not
-wire a locally entered name to that context. Injected nonempty contexts are covered
-by tests. The Stage 3 claim is intended to populate operator and station attribution
-for new records; only the authoritative host sets `acceptedAt`. Existing records
-without provenance remain unattributed.
+Stage 1 established the provenance fields and controller seam only; standalone
+startup uses the empty default `OperatorContext`. The Stage 3 claim populates
+operator and station attribution for new records; only the authoritative host
+sets `acceptedAt`. Existing records without provenance remain unattributed.
 
 **Exit criteria:** a responder joins with a scoped invitation in under a minute;
 shared-workstation operator switch is one action; administrators see and revoke
-devices; simultaneous edits do not silently overwrite; every change is attributable.
+devices; simultaneous edits do not silently overwrite; every change is attributable;
+an after-the-fact change to stored history is detected.
 A newer remote change to a record being edited is surfaced explicitly, with
 the operator's draft preserved.
-**Rough size:** 4–6 person-weeks.
 
 ### Stage 4 — Offline recovery and attachment handling
 
 Extend the Stage 2 durable outbox with ordered host change cursors, robust replay,
 reconnect and conflict-resolution workflows, attachment transfer, and
 closed-operational-period behavior. Unsynced work survives client restarts and
-can be exported. Issue #72 remains in progress; it does not narrow this scope or
-satisfy these exit criteria. Any future narrowing depends on acceptance. The intended
-queue order is stable per incident, not based
-on device clocks; submitted batches retain their exact identity and payload
-through ambiguous retries. Conflict review and duplicate-event review remain
-distinct from operation receipt deduplication.
-Workspace indicators show queue state and, for operations acknowledged while the
-window is open, an “accepted” label; the label is not persisted across restarts,
-and “no queued changes” is not per-view acceptance. The displayed last successful sync uses cached confirmation
-time, not the monitor's last-contact time.
+can be exported. Queue order is stable per incident, not based on device
+clocks; submitted batches retain their exact identity and payload through
+ambiguous retries. Conflict review and duplicate-event review remain distinct
+from operation receipt deduplication.
+
+Much of the replay and recovery mechanism was built early, in the Stage 2
+disconnected-entry work (#61, #72). Narrow this stage's scope only after that
+work is accepted with Stage 2.
 
 **Exit criteria:** airplane-mode edits sync correctly after reconnect; replay does
 not duplicate work; conflicts and rejected edits are visible and recoverable;
 attachments transfer reliably on constrained links.
 Pending, accepted and rejected changes are labelled per view, and the last
 successful sync time is always visible.
-**Rough size:** 4–8 person-weeks.
 
 ### Stage 5 — Field-host packaging and authority transfer
 
 Package and document a field host that runs without internet: installation,
 upgrade, rollback, backup/restore, encrypted incident export/import, and planned
 authority transfer between hosts. Evaluate Bluetooth or removable-media workflows
-only against tested security and operational requirements.
+only against tested security and operational requirements. Decide host
+identity rotation here.
 
 **Exit criteria:** a field exercise starts, operates, backs up, transfers and
 restores an incident without internet; no database service is exposed to clients;
 host loss and recovery are rehearsed.
-**Rough size:** 4–8 person-weeks.
 
 ### Stage 6 — Hosted deployment and remote mirrors (delivers T3)
 
@@ -690,7 +630,6 @@ between field and hosted deployments.
 **Exit criteria:** remote users access only permitted incidents and functions;
 restores and transfer are tested; mirror staleness and authority are visible.
 A mirror never presents data as current beyond its last confirmed sync time.
-**Rough size:** 4–8 person-weeks.
 
 ### Stage 7 — Mobile client and operational hardening
 
@@ -703,7 +642,6 @@ supportability testing before broad deployment.
 offline/reconnect, access-control and transfer tests; representative users
 complete a field exercise; release, support and incident-record procedures are
 documented.
-**Rough size:** 6–12 person-weeks.
 
 ### Time and provenance roadmap
 

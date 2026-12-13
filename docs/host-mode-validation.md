@@ -54,6 +54,10 @@ this drill.
 
 ## Proposed acceptance measures (not yet agreed)
 
+**Agreed on 2026-12-13** as the T1 pilot thresholds (see the
+[Stage 0 decision record](stage-0-decisions.md#pilot-decisions-2026-12-13));
+the heading is kept for existing links. Revise them after the pilot.
+
 - Representative pilot fixture: **proposed** 200 records, up to 5 MiB of
   incident JSON, and a pending outbox no larger than the implemented 900,000
   character request limit. Larger data requires a new measured limit.
@@ -71,5 +75,4 @@ this drill.
   denial, host restart or interrupted response; replay begins only after an
   approved credential is received.
 
-These values are proposals for the Stage 0 pilot decision, not observed
-performance or approved thresholds.
+These values are agreed pilot thresholds, not observed performance.

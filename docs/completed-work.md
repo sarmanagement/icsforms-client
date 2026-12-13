@@ -16,9 +16,129 @@ Contents:
 - Live refresh and flicker work (PR #56)
 - Host-mode series Part 1 — stable record identity and record diff (issue #57)
 - Sharing reliability and data safety (PR #75 for issue #74)
+- Current status, open follow-ups and status notes moved from the work plan
 
 Note: the Stage 1 "T1" and "T2" gates are time gates (UTC and provenance) and
 are unrelated to the deployment topologies of the same names.
+
+## Current status and open follow-ups
+
+The work plan's [status table](../DraftWorkPlan.md#part-i--status) summarizes
+each stage. This section holds the detail.
+
+### Open follow-ups
+
+From the live session recorded under
+[Field-data fixes and diagnostics](#field-data-fixes-and-diagnostics-issue-72-pr-76):
+
+- A SAR task edit is sometimes recorded as remove-and-create of the task
+  record. The likely place to look is the document-to-record diff
+  (`RecordDiff.between`, used by `RemoteIncidentStore.save`), which infers
+  operations from two document snapshots rather than recording the edit.
+- An unexplained duplicate K9 card.
+- The client's "last confirmed" time is shown in the system zone, not the
+  incident's display zone.
+- The client's yellow safety status, expected to be the refresh deferral;
+  confirm with diagnostics.
+
+Other open Stage 2 items: client credentials and approval tickets are
+session-memory-only, which is a Stage 2 blocker (see the
+[Stage 0 decision record](stage-0-decisions.md#pilot-decisions-2026-12-13));
+human platform verification and the operator restore drill
+([validation exercise](host-mode-validation.md)) have not been run; host
+identity rotation is deferred.
+
+Dependencies: Jackson is held at the 2.18 line, patched for the open
+advisories (PR #79). A later 2.x bump and a separate migration to Jackson 3
+are possible later work.
+
+### Status notes moved from the work plan (2026-12-13)
+
+These notes were in `DraftWorkPlan.md` up to its 2026-11-18 status date. They
+are kept here unchanged in substance so the plan can stay a plan. Later
+entries in this document and in the [host mode plan](host-mode-plan.md)
+supersede them where they differ.
+
+**Summary as of 2026-11-18 ("Where it is today").**
+
+A single-user Java Swing desktop application: one operator, one laptop, one
+incident at a time, saved as local JSON files with revision checks and backups.
+The core SAR form set is complete, as are focused role panels (Safety, Medical
+Unit Leader, Operations, Incident Command, Communications) and separate human and
+canine medical reference windows. The persistence foundation is merged: saves use
+detached snapshots on a background coordinator behind backend-neutral revision
+and failure seams. Host-mode Part 1's stable record identity, migration, index,
+and diff primitives are delivered locally; displayed-test CI verifies rollover
+and copied-record identity boundaries. The current #57 review follow-up adds
+copy/reuse coverage, schema-17 compatibility, and write-once identity setters;
+adjacent controller shutdown hardening restores retryability after a failed
+save drain. Issue #58 adds the in-process versioned service and file-backed
+record history; the #74 branch adds a history-preserving `REMOVE` and
+field-level merging of independent creates; #59 and #60 add host transport and connected operation. Issue
+#61's disconnected workflow is merged; #72 tracks its remaining recovery,
+platform verification and acceptance work. Issue #62 implements administrator-approved renewal and
+revoked-device replacement with request limits and operations documentation;
+full Stage 2 acceptance and durable client credential/ticket recovery remain
+open. All nine #72 items are merged (PR #76), with field-data fixes and
+client/host diagnostics added from a live session; human platform verification and
+acceptance review are outstanding. Stage 2/T1 is not complete. Follow-ups from the
+live session: show the client's "last confirmed" time in the display zone (it uses the
+system zone), why a SAR task edit is sometimes recorded as a remove-and-create, and
+the unexplained duplicate K9 card. Jackson is held at the 2.18 line (patched for the
+open advisories); a later 2.x bump and a separate migration to Jackson 3 are possible
+later work. Work to make
+open views refresh without flicker or stale content is merged
+(PR #56). Production host deployment also depends on the open Stage 0 decisions.
+
+**Stage 2 progress.**
+
+Issue #58 delivered the
+written contract and an in-process service over the file backend. It does not
+include network transport, admission, a remote store, UI changes, or an outbox;
+those were assigned to issues #59–#62. Issue #59 has since delivered the transport,
+admission and host lifecycle (see below);
+issue #60 has delivered the production remote store, polling and connected operation; issues #61 and #62 are merged, and #72 tracks their remaining limits.
+
+Status: part 3/6 (transport, admission, lifecycle, backup) is delivered; remaining
+open item from it is a demobilisation source for the credential cutoff (the
+operational period end is already wired). Part 4/6 (production remote store,
+polling, connected operation, capability-driven UI and contract suites against
+the real host) is delivered; see below.
+Part 5 (#61) is merged; the #72 follow-up is **work in progress**. The named dependent-edit,
+ambiguous-authorization, stale-refresh/cursor retry and pre-submit rejection
+defects have targeted fixes and regression tests. A rejected head can be
+replaced by a corrected draft (originals archived), the journal supports
+Windows-style ACLs, and tabs show per-view accepted labels for the current
+window. The follow-up adds durable receipt attribution and further recovery
+controls and hosted-runner platform results (all eight cases pass), but full acceptance remains outstanding. See the
+[#72 status table](host-mode-plan.md#issue-72--closing-the-disconnected-entry-limits).
+Part 6 (#62) includes a durable host approval queue and decision audit,
+same-key expired renewal, invitation-backed new identity for revoked devices,
+pending-outbox review, client waiting/preservation and post-approval replay,
+plus operational and security documentation. The polling ticket and credentials
+are still session-memory-only. The client flow, bounded outbox description,
+queued-work-only attribution and a one-JVM multi-instance scenario are now
+automated; #72 acceptance remains outstanding; hosted-runner platform verification passes. See
+[host-mode validation](host-mode-validation.md) and the
+[security review](host-mode-security-review.md).
+The connected-operation CI follow-up uses the saved host baseline and tests
+independent stale-client edits before polling. The host-stop follow-up waits
+for local-store restoration before reporting standalone. Remote-refresh
+follow-up coverage checks failed/in-flight model drafts, and the displayed
+end-to-end scenario exercises three windows. Remote refresh defers while any editor holds uncommitted input (edited text or
+spinner text, a table cell being edited, a retained conflicting draft, or a modal
+unit-edit dialog) and offers the snapshot again on the next poll. Clean remote
+refresh retains text focus, caret, selection and scroll; activity log tabs are
+matched by identity; location and ICS 214 resource selections use stable IDs,
+and other table selections are cleared rather than moved to potentially
+different records. See [completed work](#host-mode-46-production-remote-store-and-connected-operation-issue-60).
+
+**Stage 4 notes on work done early in Stage 2.**
+
+Workspace indicators show queue state and, for operations acknowledged while the
+window is open, an “accepted” label; the label is not persisted across restarts,
+and “no queued changes” is not per-view acceptance. The displayed last successful sync uses cached confirmation
+time, not the monitor's last-contact time.
 
 ## Work in progress — issue #72 disconnected-entry follow-up
 
@@ -110,7 +230,7 @@ open; host identity rotation is deferred pending real-world use.
 ## Delivered work
 
 **Planning update, 2026-11-17:** recorded the agreed embedded host-service
-direction in the [Stage 0 inventory](stage-0-decisions.md) and added a
+direction in the [Stage 0 decision record](stage-0-decisions.md) and added a
 [host mode implementation plan](host-mode-plan.md). Subsequent decisions cover
 one shared incident per host, version-checked read/save/update operations, local
 PDF/export on both host and clients, explicit sharing, individual admission,
@@ -250,8 +370,8 @@ was agreed. Statuses were determined by inspecting the merged tree.
 | 6 — Safety / MUL | Worklist, detail, preview, focused edits | Delivered | `ui/SafetyRolePanel.java`, `ui/MedicalUnitLeaderRolePanel.java`; role-panel and reference regressions cover the current implementation. |
 | 7 — Operations | Live task board with status/log/clue/debrief actions | Delivered | `ui/OperationsRolePanel.java`; lifecycle actions are covered in `OperationsRolePanelTest` and `SarTaskPanelTest`. |
 | 8 — Incident Command | Objective-centred **editable** layout with supporting assignments and results | **Delivered; automated regression coverage** | `ui/IncidentCommandRolePanel.java` supports objective wording and assessment edits, command emphasis and situational awareness, existing assignment links, normal prelinked assignment creation, and reported results with stated sources. Missing links are indicated in the objectives table and coverage badges; a separate observational-attention panel is not required. Automated coverage is in `IncidentCommandRolePanelTest` and `IncidentCommandPlanningProgressTest`; no achievement/readiness is computed. |
-| 9 — Communications | ICS 205 Plan and communications Console modes / `ChannelLinkSource` | **Delivered; #49 console extension** | `ui/CommunicationsRolePanel.java` retains Plan editing and switches to `ui/CommunicationsConsolePanel.java` for task-scoped resource/contact/channel lookup, recent ICP activity, contextual shared-editor logging, and explicit atomic check-plus-log operations through `AppController` / `IncidentStore`. Assignment, availability, and problem logs do not imply checks or readiness; unresolved links remain visible. The reusable `ui/IncidentClockPanel.java` serves Console, timeline, IC, and Operations. `CommunicationsRolePanelTest`, `CommunicationsConsolePanelTest`, `AppControllerCommunicationsActivityTest`, `ActivityEntryDialogTest`, `IncidentClockPanelTest`, and `IcpActivityTimelineDialogTest` cover retained drafts/selections, stable/legacy associations, live refresh, cleanup, cancellation, and rollback (including a backend-neutral rejecting store). See [`docs/role-panels.md`](docs/role-panels.md). |
-| 10 — Consolidation/hardening | Panel entry points, retire role-driven tab ordering, canine-tool extraction, accessibility evidence, docs | **Implementation delivered** | Role Panels entry points and stable `WorkspaceId` navigation are in place; `View > Dashboard` ordering is retired. Shared canine directory lookup, facility presentation, routing, and shortlist operations are used by independent workspace/reference Swing instances over the same incident model; concurrent-use/isolation coverage is in `MedicalReferencePanelTest.canineWorkspaceAndReferenceCanRunConcurrentlyFromSharedDirectory`. Role-panel documentation is in [`docs/role-panels.md`](docs/role-panels.md). Resizing and second-screen use are user-confirmed; manual assistive-technology review is not recorded (see acceptance matrix). Offline workflow testing is not applicable to this scope. |
+| 9 — Communications | ICS 205 Plan and communications Console modes / `ChannelLinkSource` | **Delivered; #49 console extension** | `ui/CommunicationsRolePanel.java` retains Plan editing and switches to `ui/CommunicationsConsolePanel.java` for task-scoped resource/contact/channel lookup, recent ICP activity, contextual shared-editor logging, and explicit atomic check-plus-log operations through `AppController` / `IncidentStore`. Assignment, availability, and problem logs do not imply checks or readiness; unresolved links remain visible. The reusable `ui/IncidentClockPanel.java` serves Console, timeline, IC, and Operations. `CommunicationsRolePanelTest`, `CommunicationsConsolePanelTest`, `AppControllerCommunicationsActivityTest`, `ActivityEntryDialogTest`, `IncidentClockPanelTest`, and `IcpActivityTimelineDialogTest` cover retained drafts/selections, stable/legacy associations, live refresh, cleanup, cancellation, and rollback (including a backend-neutral rejecting store). See [`docs/role-panels.md`](role-panels.md). |
+| 10 — Consolidation/hardening | Panel entry points, retire role-driven tab ordering, canine-tool extraction, accessibility evidence, docs | **Implementation delivered** | Role Panels entry points and stable `WorkspaceId` navigation are in place; `View > Dashboard` ordering is retired. Shared canine directory lookup, facility presentation, routing, and shortlist operations are used by independent workspace/reference Swing instances over the same incident model; concurrent-use/isolation coverage is in `MedicalReferencePanelTest.canineWorkspaceAndReferenceCanRunConcurrentlyFromSharedDirectory`. Role-panel documentation is in [`docs/role-panels.md`](role-panels.md). Resizing and second-screen use are user-confirmed; manual assistive-technology review is not recorded (see acceptance matrix). Offline workflow testing is not applicable to this scope. |
 
 ## Issue #46 implementation status and integration acceptance
 
@@ -271,7 +391,7 @@ Issue #33 was closed when PR #32 merged. Issue #46 implementation is delivered:
    operations are used by the workspace and read-only reference, with independent
    Swing instances and automated concurrent-use/isolation coverage (Phase 10).
 5. Dashboard retirement (the former **View > Dashboard** role-ordered tabs, replaced by one stable workspace order), stable `WorkspaceId` navigation, scope decisions, and
-   [`docs/role-panels.md`](docs/role-panels.md) are delivered.
+   [`docs/role-panels.md`](role-panels.md) are delivered.
 6. Remaining acceptance evidence is limited to the specific items in the matrix
    below. No implementation gap is currently identified.
 
@@ -311,7 +431,7 @@ establish that every stage-level exit criterion below has been demonstrated.
 | 7 — Operations | Task board, every agreed direct action, recorded resources, objective/member/hazard/comms/results context. | Representative task creation/status/log/clue/debrief/resource scenarios preserve existing lifecycle rules and selection. | Panel is delivered; `OperationsRolePanelTest` and `SarTaskPanelTest` cover representative lifecycle actions. No specific Issue #46 implementation gap is identified. |
 | 8 — IC | Agreed objective-centered layout, explicit assessments, linked effort, and results. | Objective wording/assessment edits preserve identity and links; existing assignment links and normal prelinked assignment creation work; results retain stated sources; no calculated achievement, request queue or duplicate allocation count. | **Delivered and tested:** focused objective editing/assessment, visible/editable ICS 202 context, linked and newly created supporting assignments, operator-reported results with sources, and missing-link markers in the table/badges. No separate attention panel or computed achievement/readiness is required. |
 | 9 — Communications | Full workflow on PR31's model/accessor/editor/import/PDF. | Resolved/unresolved/broken-link cases preserve recorded semantics; focused edits, review and full tools work live. | Panel, explicit radio-check data, channel links, CSV import/export, and PDF workflows are delivered and covered by existing communications tests. No specific Issue #46 implementation gap is identified. |
-| 10 — Consolidation/hardening | Discoverable Panels entry points, stable full workspace/log instances, accessibility evidence, lifecycle robustness and docs. | All migrations, save/reload, standard exports, full tests, Spotless and Checkstyle pass; relevant manual desktop scenarios recorded. | **Delivered:** Role Panels entry points, typed `WorkspaceId` navigation, Dashboard retirement, shared canine operations and [`docs/role-panels.md`](docs/role-panels.md). Resizing and second-screen use are user-confirmed; no online/offline workflow was introduced or required. Automated accessible-name checks exist; a manual assistive-technology review has not been recorded and is not a keyboard-only gate. |
+| 10 — Consolidation/hardening | Discoverable Panels entry points, stable full workspace/log instances, accessibility evidence, lifecycle robustness and docs. | All migrations, save/reload, standard exports, full tests, Spotless and Checkstyle pass; relevant manual desktop scenarios recorded. | **Delivered:** Role Panels entry points, typed `WorkspaceId` navigation, Dashboard retirement, shared canine operations and [`docs/role-panels.md`](role-panels.md). Resizing and second-screen use are user-confirmed; no online/offline workflow was introduced or required. Automated accessible-name checks exist; a manual assistive-technology review has not been recorded and is not a keyboard-only gate. |
 
 ## Acceptance and regression matrix
 
