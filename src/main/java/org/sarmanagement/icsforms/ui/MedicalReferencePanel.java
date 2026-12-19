@@ -154,7 +154,7 @@ class MedicalReferencePanel extends JPanel {
 				? "unspecified"
 				: UiSupport.formatDateTime(data.getIncidentContext().getOperationalPeriodEnd(), PERIOD_TIME);
 		PlanReviewArea area = canine ? PlanReviewArea.CANINE_MEDICAL : PlanReviewArea.HUMAN_MEDICAL;
-		RolePanelSupport.banner(banner, referenceTitle(), data.getIncidentContext().getIncidentName(),
+		RolePanelSupport.banner(banner, referenceTitle(), RolePanelSupport.incidentLabel(data),
 				"Period: " + start + " — " + end);
 		PlanReviewStatus status = data.getPlanReviewStatus(area);
 		boolean recorded = IncidentCommandSummary.recordedContent(data, area) > 0;

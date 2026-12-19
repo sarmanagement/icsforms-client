@@ -331,6 +331,36 @@ class MainFrameDataRetentionTest {
 		}
 	}
 
+	@Test
+	void incidentNameAndNumberTypedOnTheSharedTabAppearOnIcs201() throws Exception {
+		assumeFalse(GraphicsEnvironment.isHeadless());
+		try (FileIncidentStore store = new FileIncidentStore(directory)) {
+			AppData data = populatedIncident(IncidentMode.SAR);
+			data.setIapPhase(org.sarmanagement.icsforms.model.IapPhase.INITIAL_RESPONSE);
+			var id = store.create(data);
+			SwingUtilities.invokeAndWait(() -> {
+				MainFrame frame = new MainFrame(data, store, id, new PdfExportService(),
+						new IncidentValidator(), directory);
+				try {
+					frame.openWorkspace(WorkspaceDestination.of(WorkspaceId.SHARED));
+					Object shared = field(frame, "incidentContextPanel");
+					((JTextField) field(shared, "incidentNameField")).setText("Typed name");
+					((JTextField) field(shared, "incidentNumberField")).setText("INC-77");
+					javax.swing.JTabbedPane tabPane = (javax.swing.JTabbedPane) field(frame, "tabs");
+					Object panel201 = field(frame, "ics201Panel");
+					tabPane.setSelectedComponent((java.awt.Component) panel201);
+					assertEquals("Typed name", ((JTextField) field(panel201, "incidentNameField")).getText());
+					assertEquals("INC-77", ((JTextField) field(panel201, "incidentNumberField")).getText());
+				} catch (Exception exception) {
+					throw new AssertionError(exception);
+				} finally {
+					((Timer) field(field(frame, "controller"), "autosaveTimer")).stop();
+					frame.dispose();
+				}
+			});
+		}
+	}
+
 	/**
 	 * Invokes a private single-argument method reflectively.
 	 *

@@ -168,7 +168,7 @@ public class IncidentCommandRolePanel extends JPanel {
 	 */
 	public void refreshFromModel() {
 		AppData data = controller.getData();
-		if (!refreshState.roleChanged(data, data.getIapPlanningStage(), data.getForm202(),
+		if (!refreshState.roleChanged(data, data.getForm201().getIncidentNumber(), data.getIapPlanningStage(), data.getForm202(),
 				data.getAllAssignmentResources(), data.getSarTaskAssignments(), data.getForm205(),
 				data.getForm215a(), data.getForm208(), data.getMedicalPlan(), data.getCanineMedicalPlan(),
 				data.getTCards(), data.getSafetyReview(), data.getHumanMedicalReview(),
@@ -179,7 +179,7 @@ public class IncidentCommandRolePanel extends JPanel {
 		}
 		refreshing = true;
 		try {
-		RolePanelSupport.banner(banner, "INCIDENT COMMAND", data.getIncidentContext().getIncidentName(),
+		RolePanelSupport.banner(banner, "INCIDENT COMMAND", RolePanelSupport.incidentLabel(data),
 				"Operational period: " + periodLabel(data)
 						+ " | Recorded resource states, not readiness certification");
 		planningStage.setSelectedItem(data.getIapPlanningStage());

@@ -157,7 +157,7 @@ public class CommunicationsRolePanel extends JPanel {
 	 */
 	public void refreshFromModel() {
 		AppData data = controller.getData();
-		if (!refreshState.roleChanged(data, planBadges.displayInputs(data), data.getForm205(), data.getAllAssignmentResources(),
+		if (!refreshState.roleChanged(data, data.getForm201().getIncidentNumber(), planBadges.displayInputs(data), data.getForm205(), data.getAllAssignmentResources(),
 				data.getSarTaskAssignments(), ChannelLinkSource.links(data),
 				data.getCommunicationsReview(), data.getPlanReviewStatus(PlanReviewArea.COMMUNICATIONS),
 				editorDirty)) {
@@ -169,7 +169,7 @@ public class CommunicationsRolePanel extends JPanel {
 		if (selectedId.isBlank()) {
 			selectedId = loadedChannelId;
 		}
-		RolePanelSupport.banner(banner, "COMMUNICATIONS UNIT", data.getIncidentContext().getIncidentName(),
+		RolePanelSupport.banner(banner, "COMMUNICATIONS UNIT", RolePanelSupport.incidentLabel(data),
 				"Radio checks are explicit operator assertions; programming and coverage are not inferred");
 		planBadges.refreshFromModel(data);
 		channelModel.setRows(data.getForm205().getChannels());

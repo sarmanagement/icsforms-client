@@ -165,7 +165,7 @@ public class OperationsRolePanel extends JPanel {
 	/** Refreshes the board while retaining task and resource selection identities. */
 	public void refreshFromModel() {
 		AppData data = controller.getData();
-		if (!refreshState.roleChanged(data, data.getForm202(), data.getAllAssignmentResources(),
+		if (!refreshState.roleChanged(data, data.getForm201().getIncidentNumber(), data.getForm202(), data.getAllAssignmentResources(),
 				data.getSarTaskAssignments(), data.getTCards(), ChannelLinkSource.links(data), planBadges.displayInputs(data))) {
 			return;
 		}
@@ -178,7 +178,7 @@ public class OperationsRolePanel extends JPanel {
 		String end = data.getIncidentContext().getOperationalPeriodEnd() == null
 				? "unspecified"
 				: UiSupport.formatDateTime(data.getIncidentContext().getOperationalPeriodEnd(), PERIOD_TIME);
-		RolePanelSupport.banner(banner, "OPERATIONS", data.getIncidentContext().getIncidentName(),
+		RolePanelSupport.banner(banner, "OPERATIONS", RolePanelSupport.incidentLabel(data),
 				"Operational period: " + start + " — " + end
 						+ " | Recorded status/location, not readiness confirmation");
 		planBadges.refreshFromModel(data);

@@ -1211,3 +1211,7 @@ Human platform verification remains unrun.
   Ctrl+Q Exit (Command on macOS).
 - Fixed repeated mnemonics in the menus (Import resources CSV is now M, IAP Phase is A); `MainMenuShortcutsTest`
   fails if a menu repeats a mnemonic.
+
+## Role banners show incident number
+
+Role panel banners (Incident Command, Communications, Operations, Medical) now read "Incident: {name} {number}" using `RolePanelSupport.incidentLabel`; the number is omitted when blank and changes to it trigger a banner refresh. A regression test confirms Shared-tab name/number entries reach ICS 201 page 1 on tab change.
