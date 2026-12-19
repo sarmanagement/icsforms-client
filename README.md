@@ -642,3 +642,13 @@ release: <https://doi.org/10.5281/zenodo.24618312>.
 ## Generative AI
 
 This codebase has been developed with the assistance of generative AI tools, particularly GitHub Copilot.
+
+## Screen readers on Linux (Orca)
+
+Java Swing needs the ATK bridge before Orca can see the application. On Debian-based systems, including XFCE:
+
+1. Install `libatk-wrapper-java` and `libatk-wrapper-java-jni`, and make sure the AT-SPI bus is running (`at-spi2-core`).
+2. Create `~/.accessibility.properties` containing `assistive_technologies=org.GNOME.Accessibility.AtkWrapper` (the class name in the 0.40 package; check the jar if yours differs).
+3. Start Orca, then run the application as your normal desktop user with the bridge on the classpath: `java -cp target/icsforms-client-<version>.jar:/usr/share/java/java-atk-wrapper.jar org.sarmanagement.icsforms.Launcher`.
+
+`java -jar` cannot see the bridge jar, and running as root uses a different session bus, so Orca will not see the application.
