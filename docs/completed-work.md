@@ -1215,3 +1215,11 @@ Human platform verification remains unrun.
 ## Role banners show incident number
 
 Role panel banners (Incident Command, Communications, Operations, Medical) now read "Incident: {name} {number}" using `RolePanelSupport.incidentLabel`; the number is omitted when blank and changes to it trigger a banner refresh. A regression test confirms Shared-tab name/number entries reach ICS 201 page 1 on tab change.
+
+## Incident locations, staging base and shortcuts
+
+- `IncidentLocation` gained optional latitude/longitude (omitted from JSON when unset; preserved when the Shared tab location table is saved).
+- Canine plan "Staging / base location" has "Save as incident location…": create a new Staging Area location or update an existing one with the base address and coordinates, and link it as the routing base. Later geocoded or manual coordinates sync to the linked location; choosing a location with coordinates applies them to the base.
+- Adding a second ICP on the Shared tab asks for confirmation first.
+- The Sharing menu has mnemonic Alt+S. Ctrl+Q asks "Exit the application?" before closing; File > Exit stays immediate.
+- Not reproduced: a changed incident number on the Shared tab failing to reach ICS 201 (regression test added; needs steps if it recurs).

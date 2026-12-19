@@ -14,6 +14,7 @@ import javax.swing.JButton;
 import javax.swing.DefaultCellEditor;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JSpinner;
@@ -388,7 +389,16 @@ public class IncidentContextPanel extends JPanel {
 	 */
 	private void addLocationButton(JPanel controls, String label, String type) {
 		JButton button = new JButton(label);
-		button.addActionListener(event -> locationsModel.addRow(new Object[]{type, "", "", ""}));
+		button.addActionListener(event -> {
+			if ("ICP".equals(type) && hasIcp() && JOptionPane.showConfirmDialog(this,
+					"An ICP is already recorded for this incident. An incident normally has one ICP; add a second"
+							+ " only if the ICP moved and you want to keep both locations.\n\nAdd another ICP?",
+					"Second ICP", JOptionPane.YES_NO_OPTION,
+					JOptionPane.WARNING_MESSAGE) != JOptionPane.YES_OPTION) {
+				return;
+			}
+			locationsModel.addRow(new Object[]{type, "", "", ""});
+		});
 		controls.add(button);
 	}
 
@@ -413,6 +423,20 @@ public class IncidentContextPanel extends JPanel {
 	}
 
 	/**
+	 * Reports whether the location table already contains an ICP.
+	 *
+	 * @return true when any row has the ICP type.
+	 */
+	private boolean hasIcp() {
+		for (int row = 0; row < locationsModel.getRowCount(); row++) {
+			if ("ICP".equals(String.valueOf(locationsModel.getValueAt(row, 0)))) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
 	 * Applies edited table rows to the active incident while retaining location identifiers.
 	 */
 	private void saveIncidentLocations() {
@@ -423,6 +447,12 @@ public class IncidentContextPanel extends JPanel {
 			for (int row = 0; row < locationsModel.getRowCount(); row++) {
 				IncidentLocation location = new IncidentLocation(
 						String.valueOf(locationsModel.getValueAt(row, 3)));
+				// The table has no coordinate columns, so carry them over from the stored location.
+				for (IncidentLocation stored : controller.getData().getIncidentLocations()) {
+					if (stored != null && stored.getId().equals(location.getId()) && stored.hasCoordinates()) {
+						location.setCoordinates(stored.getLatitude(), stored.getLongitude());
+					}
+				}
 				location.setType(String.valueOf(locationsModel.getValueAt(row, 0)));
 				location.setName(String.valueOf(locationsModel.getValueAt(row, 1)));
 				location.setAddress(String.valueOf(locationsModel.getValueAt(row, 2)));

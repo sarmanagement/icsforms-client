@@ -337,6 +337,8 @@ class MainFrameDataRetentionTest {
 		try (FileIncidentStore store = new FileIncidentStore(directory)) {
 			AppData data = populatedIncident(IncidentMode.SAR);
 			data.setIapPhase(org.sarmanagement.icsforms.model.IapPhase.INITIAL_RESPONSE);
+			data.getForm201().setIncidentNumber("OLD-1");
+			data.getIncidentContext().setIncidentName("Old name");
 			var id = store.create(data);
 			SwingUtilities.invokeAndWait(() -> {
 				MainFrame frame = new MainFrame(data, store, id, new PdfExportService(),
@@ -351,6 +353,10 @@ class MainFrameDataRetentionTest {
 					tabPane.setSelectedComponent((java.awt.Component) panel201);
 					assertEquals("Typed name", ((JTextField) field(panel201, "incidentNameField")).getText());
 					assertEquals("INC-77", ((JTextField) field(panel201, "incidentNumberField")).getText());
+					tabPane.setSelectedComponent((java.awt.Component) shared);
+					((JTextField) field(shared, "incidentNumberField")).setText("INC-78");
+					tabPane.setSelectedComponent((java.awt.Component) panel201);
+					assertEquals("INC-78", ((JTextField) field(panel201, "incidentNumberField")).getText());
 				} catch (Exception exception) {
 					throw new AssertionError(exception);
 				} finally {

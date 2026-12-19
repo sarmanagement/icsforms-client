@@ -17,6 +17,10 @@ public class IncidentLocation implements Identified {
 	private String type = "Other";
 	private String name = "";
 	private String address = "";
+	@com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+	private Double latitude;
+	@com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+	private Double longitude;
 
 	/**
 	 * Creates an empty incident location.
@@ -105,6 +109,55 @@ public class IncidentLocation implements Identified {
 	 */
 	public void setAddress(String address) {
 		this.address = safe(address);
+	}
+
+	/**
+	 * Returns the optional latitude in decimal degrees.
+	 *
+	 * @return latitude, or null when no coordinates are recorded.
+	 */
+	public Double getLatitude() {
+		return latitude;
+	}
+
+	/**
+	 * Returns the optional longitude in decimal degrees.
+	 *
+	 * @return longitude, or null when no coordinates are recorded.
+	 */
+	public Double getLongitude() {
+		return longitude;
+	}
+
+	/**
+	 * Records or clears the location's coordinates.
+	 *
+	 * @param latitude latitude in decimal degrees, or null to clear.
+	 * @param longitude longitude in decimal degrees, or null to clear.
+	 * @throws IllegalArgumentException when only one value is given or a value is out of range.
+	 */
+	public void setCoordinates(Double latitude, Double longitude) {
+		if (latitude == null && longitude == null) {
+			this.latitude = null;
+			this.longitude = null;
+			return;
+		}
+		if (latitude == null || longitude == null) {
+			throw new IllegalArgumentException("Latitude and longitude must be given together");
+		}
+		StagingLocation.validateCoordinates(latitude, longitude);
+		this.latitude = latitude;
+		this.longitude = longitude;
+	}
+
+	/**
+	 * Returns whether valid coordinates are recorded.
+	 *
+	 * @return true when both coordinates are present.
+	 */
+	@com.fasterxml.jackson.annotation.JsonIgnore
+	public boolean hasCoordinates() {
+		return latitude != null && longitude != null;
 	}
 
 	/**

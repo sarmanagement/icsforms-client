@@ -41,6 +41,7 @@ class MainMenuShortcutsTest {
 					JMenuBar bar = frame.getJMenuBar();
 					Set<Integer> topLevel = new HashSet<>();
 					for (int i = 0; i < bar.getMenuCount(); i++) {
+						assertTrue(bar.getMenu(i).getMnemonic() != 0, "No mnemonic: " + bar.getMenu(i).getText());
 						assertTrue(topLevel.add(bar.getMenu(i).getMnemonic()), bar.getMenu(i).getText());
 						assertNoRepeatedMnemonics(bar.getMenu(i));
 					}
@@ -52,6 +53,7 @@ class MainMenuShortcutsTest {
 					}
 					assertTrue(accelerated >= 4, "File menu accelerators: " + accelerated);
 					assertNotNull(bar.getMenu(0));
+					assertNotNull(frame.getRootPane().getActionMap().get("confirmExit"));
 				} finally {
 					((javax.swing.Timer) Ics205PanelTest.field(Ics205PanelTest.field(frame, "controller"),
 							"autosaveTimer")).stop();

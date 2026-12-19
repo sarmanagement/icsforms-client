@@ -506,6 +506,9 @@ public class MainFrame extends JFrame {
 		super.dispose();
 	}
 
+	/** Action key of the confirmed Ctrl+Q exit shortcut. */
+	private static final String EXIT_SHORTCUT_ACTION = "confirmExit";
+
 	/**
 	 * Builds a menu accelerator using the platform's menu shortcut key (Ctrl, or Command on macOS).
 	 *
@@ -683,6 +686,19 @@ public class MainFrame extends JFrame {
 		exitItem.setAccelerator(shortcut(KeyEvent.VK_Q, false));
 		exitItem.addActionListener(event -> {
 			closeAfterSave();
+		});
+		// A root-pane binding takes precedence over the menu accelerator, so the shortcut can confirm while
+		// choosing Exit from the menu stays immediate.
+		getRootPane().getInputMap(javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW).put(shortcut(KeyEvent.VK_Q, false),
+				EXIT_SHORTCUT_ACTION);
+		getRootPane().getActionMap().put(EXIT_SHORTCUT_ACTION, new javax.swing.AbstractAction() {
+			@Override
+			public void actionPerformed(java.awt.event.ActionEvent event) {
+				if (JOptionPane.showConfirmDialog(MainFrame.this, "Exit the application?", "Confirm exit",
+						JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE) == JOptionPane.YES_OPTION) {
+					closeAfterSave();
+				}
+			}
 		});
 
 		duplicateItem = new JMenuItem("Duplicate Incident");
@@ -1028,6 +1044,7 @@ public class MainFrame extends JFrame {
 	 */
 	private JMenu createSharingMenu() {
 		JMenu sharingMenu = new JMenu("Sharing");
+		sharingMenu.setMnemonic(KeyEvent.VK_S);
 		JMenuItem standaloneItem = new JMenuItem("Standalone (stop sharing)");
 		standaloneItem.addActionListener(event -> {
 			if (hostSharingDialog != null && hostSharingDialog.isSharing() && hostSharingDialog.confirmStop()) {

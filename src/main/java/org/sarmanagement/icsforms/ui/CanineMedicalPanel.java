@@ -30,6 +30,7 @@ import javax.swing.JFileChooser;
 import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JOptionPane;
+import javax.swing.JRadioButton;
 import javax.swing.JPanel;
 import javax.swing.JProgressBar;
 import javax.swing.JScrollPane;
@@ -82,6 +83,7 @@ public class CanineMedicalPanel extends JPanel {
 	private final JTextField shortlistLimit = new JTextField("8", 4);
 	private final JButton geocodeBaseButton = new JButton("Look up address…");
 	private final JButton setBaseCoordinatesButton = new JButton("Set coordinates");
+	private final JButton saveBaseLocationButton = new JButton("Save as incident location…");
 	private final JButton calculateRoutesButton = new JButton("3. Calculate routes");
 	private final JButton previewSelectionButton = new JButton("4. Review closest…");
 	private final JButton geocodeVetButton = new JButton("2. Look up selected address(es)…");
@@ -429,7 +431,8 @@ public class CanineMedicalPanel extends JPanel {
 		UiSupport.section(base, "Staging / base location");
 		base.add(UiSupport.label("Incident location", routingBaseLocations));
 		base.add(routingBaseLocations);
-		base.add(new JLabel(""));
+		saveBaseLocationButton.addActionListener(event -> saveBaseAsIncidentLocation());
+		base.add(saveBaseLocationButton);
 		base.add(new JLabel(""));
 		base.add(new JLabel(""));
 		base.add(new JLabel(""));
@@ -513,6 +516,12 @@ public class CanineMedicalPanel extends JPanel {
 				stagingAddress.setText(choice.address());
 				stagingLatitude.setText("");
 				stagingLongitude.setText("");
+				for (IncidentLocation location : data.getIncidentLocations()) {
+					if (location != null && location.getId().equals(choice.locationId()) && location.hasCoordinates()) {
+						staging.setResolution(choice.address(), location.getLatitude(), location.getLongitude(),
+								"manual", "Coordinates from incident location", UtcTimestamp.nowInstant());
+					}
+				}
 			} finally {
 				loading = false;
 			}
@@ -1039,6 +1048,7 @@ public class CanineMedicalPanel extends JPanel {
 		AppData data = controller.getData();
 		boolean working = activeWorker != null && !activeWorker.isDone();
 		geocodeBaseButton.setEnabled(!working && !stagingAddress.getText().isBlank());
+		saveBaseLocationButton.setEnabled(!working && !stagingAddress.getText().isBlank());
 		setBaseCoordinatesButton.setEnabled(!working && !stagingAddress.getText().isBlank()
 				&& coordinate(stagingLatitude.getText(), -90, 90) != null
 				&& coordinate(stagingLongitude.getText(), -180, 180) != null);
@@ -1896,6 +1906,7 @@ public class CanineMedicalPanel extends JPanel {
 								candidate.point().longitude(), "openrouteservice-geocoder",
 								"Operator-confirmed candidate; confidence " + candidate.confidence(),
 								UtcTimestamp.nowInstant());
+						CanineMedicalFacilityTools.syncLinkedLocation(incident);
 						controller.markDirty();
 						refreshFromModel();
 						status.setText("Confirmed base coordinates from ORS geocoding.");
@@ -2172,6 +2183,56 @@ public class CanineMedicalPanel extends JPanel {
 	}
 
 	/**
+	 * Lets the operator record the staging/base location as a new incident location or update an
+	 * existing one with its address and coordinates.
+	 */
+	private void saveBaseAsIncidentLocation() {
+		if (!pushToModel()) {
+			return;
+		}
+		AppData data = controller.getData();
+		JRadioButton createNew = new JRadioButton("Create a new incident location", true);
+		JRadioButton updateExisting = new JRadioButton("Update an existing incident location:");
+		javax.swing.ButtonGroup group = new javax.swing.ButtonGroup();
+		group.add(createNew);
+		group.add(updateExisting);
+		JComboBox<RoutingBaseChoice> existing = new JComboBox<>();
+		for (IncidentLocation location : data.getIncidentLocations()) {
+			if (location != null) {
+				String name = location.getName().isBlank() ? location.getType() : location.getName();
+				existing.addItem(new RoutingBaseChoice(location.getId(), location.getType() + " — " + name, name,
+						location.getAddress()));
+			}
+		}
+		updateExisting.setEnabled(existing.getItemCount() > 0);
+		existing.setEnabled(existing.getItemCount() > 0);
+		String linked = data.getCanineRoutingBaseLocationId();
+		for (int index = 0; index < existing.getItemCount(); index++) {
+			if (existing.getItemAt(index).locationId().equals(linked)) {
+				existing.setSelectedIndex(index);
+				updateExisting.setSelected(true);
+			}
+		}
+		JPanel form = new JPanel(new GridLayout(0, 1, 4, 4));
+		form.add(new JLabel("Record \"" + stagingLabel.getText() + "\" (" + stagingAddress.getText()
+				+ ") and its coordinates as an incident location."));
+		form.add(createNew);
+		form.add(updateExisting);
+		form.add(existing);
+		if (JOptionPane.showConfirmDialog(this, form, "Save as incident location", JOptionPane.OK_CANCEL_OPTION,
+				JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) {
+			return;
+		}
+		String targetId = updateExisting.isSelected() && existing.getSelectedItem() instanceof RoutingBaseChoice choice
+				? choice.locationId()
+				: "";
+		IncidentLocation saved = CanineMedicalFacilityTools.saveStagingAsIncidentLocation(data, targetId);
+		controller.markDirty();
+		refreshFromModel();
+		status.setText("Saved the base as incident location \"" + saved.getName() + "\".");
+	}
+
+	/**
 	 * Saves validated manually entered base coordinates.
 	 */
 	private void setManualBaseCoordinates() {
@@ -2186,6 +2247,7 @@ public class CanineMedicalPanel extends JPanel {
 		}
 		controller.getData().getStagingLocation().setResolution(stagingAddress.getText(), latitude, longitude,
 				"manual", "Operator-entered coordinates", UtcTimestamp.nowInstant());
+		CanineMedicalFacilityTools.syncLinkedLocation(controller.getData());
 		controller.markDirty();
 		refreshFromModel();
 	}

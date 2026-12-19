@@ -225,4 +225,63 @@ final class CanineMedicalFacilityTools {
 	 */
 	record FacilityDisplay(String facilityId, String source, String label, String detail) {
 	}
+
+	/**
+	 * Records the staging/base location as an incident location, either creating a new location or
+	 * updating an existing one, and links it as the routing base.
+	 *
+	 * @param data active incident.
+	 * @param existingLocationId identifier of the incident location to update; null or blank creates a new one.
+	 * @return the created or updated incident location.
+	 * @throws IllegalArgumentException when an identifier is given that matches no incident location.
+	 */
+	static org.sarmanagement.icsforms.model.IncidentLocation saveStagingAsIncidentLocation(AppData data,
+			String existingLocationId) {
+		StagingLocation staging = data.getStagingLocation();
+		List<org.sarmanagement.icsforms.model.IncidentLocation> locations = new ArrayList<>(
+				data.getIncidentLocations());
+		org.sarmanagement.icsforms.model.IncidentLocation location = null;
+		if (existingLocationId != null && !existingLocationId.isBlank()) {
+			for (org.sarmanagement.icsforms.model.IncidentLocation candidate : locations) {
+				if (candidate != null && candidate.getId().equals(existingLocationId)) {
+					location = candidate;
+				}
+			}
+			if (location == null) {
+				throw new IllegalArgumentException("Unknown incident location " + existingLocationId);
+			}
+		} else {
+			location = new org.sarmanagement.icsforms.model.IncidentLocation();
+			location.setType("Staging Area");
+			locations.add(location);
+		}
+		if (!staging.getLabel().isBlank()) {
+			location.setName(staging.getLabel());
+		}
+		location.setAddress(staging.getAddress());
+		if (staging.hasValidCoordinates()) {
+			location.setCoordinates(staging.getLatitude(), staging.getLongitude());
+		}
+		data.setIncidentLocations(locations);
+		data.setCanineRoutingBaseLocationId(location.getId());
+		return location;
+	}
+
+	/**
+	 * Copies freshly resolved staging coordinates to the linked incident location, if any.
+	 *
+	 * @param data active incident.
+	 */
+	static void syncLinkedLocation(AppData data) {
+		String linked = data.getCanineRoutingBaseLocationId();
+		if (linked.isBlank() || !data.getStagingLocation().hasValidCoordinates()) {
+			return;
+		}
+		for (org.sarmanagement.icsforms.model.IncidentLocation location : data.getIncidentLocations()) {
+			if (location != null && location.getId().equals(linked)) {
+				location.setCoordinates(data.getStagingLocation().getLatitude(),
+						data.getStagingLocation().getLongitude());
+			}
+		}
+	}
 }
