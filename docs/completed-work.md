@@ -1223,3 +1223,9 @@ Role panel banners (Incident Command, Communications, Operations, Medical) now r
 - Adding a second ICP on the Shared tab asks for confirmation first.
 - The Sharing menu has mnemonic Alt+S. Ctrl+Q asks "Exit the application?" before closing; File > Exit stays immediate.
 - Not reproduced: a changed incident number on the Shared tab failing to reach ICS 201 (regression test added; needs steps if it recurs).
+
+## Check-in dialog filter and sort
+
+Each Resource check-in and demobilization tab has a Filter box (case-insensitive match on resource name, type or agency) and a "Sort by" column selector with a Descending toggle, in addition to clicking column headers. Row actions still act on the visible selected rows.
+
+The On scene tab also has an "Assignment" column showing the task number and name a resource is linked to (blank when unassigned); it is sortable like the other columns but not part of the filter.

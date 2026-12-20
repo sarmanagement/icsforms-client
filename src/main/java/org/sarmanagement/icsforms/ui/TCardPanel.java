@@ -195,6 +195,25 @@ public class TCardPanel extends JPanel {
 		}
 	}
 
+	/**
+	 * Describes the task assignment a resource card is currently linked to.
+	 *
+	 * @param card resource card.
+	 * @return assignment number and name, or blank when the card is not linked to a task.
+	 */
+	String assignmentLabel(TCard card) {
+		String[] parts = card.getSourceRef().split(":", 3);
+		if (!card.getSourceRef().startsWith("sar:") || parts.length < 2) {
+			return "";
+		}
+		SarTaskAssignment task = sarTaskByAssignmentId.get(parts[1]);
+		if (task == null) {
+			return "";
+		}
+		String label = (task.getAssignmentTeamNumber() + " " + task.getAssignment()).trim();
+		return label.isEmpty() ? task.getAssignmentId() : label;
+	}
+
 	/** Returns {@code true} when the incident is running in SAR mode. */
 	private boolean isSarMode() {
 		return controller.getIncidentMode() == org.sarmanagement.icsforms.model.IncidentMode.SAR;
@@ -1638,7 +1657,8 @@ public class TCardPanel extends JPanel {
 
 	/** Opens the dialog that moves resources between requested, enroute, on scene and demobilized. */
 	private void showStatusDialog() {
-		new TCardStatusDialog(tableModel::getCards, this::applyLifecycle, isSarMode(), this::addResourceCard).show(this);
+		new TCardStatusDialog(tableModel::getCards, this::applyLifecycle, isSarMode(), this::addResourceCard)
+				.withAssignments(this::assignmentLabel).show(this);
 	}
 
 	/**

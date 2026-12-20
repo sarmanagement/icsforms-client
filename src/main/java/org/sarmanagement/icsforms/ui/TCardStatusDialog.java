@@ -39,6 +39,7 @@ final class TCardStatusDialog {
 	private final BiConsumer<List<TCard>, Transition> applier;
 	private final boolean sarMode;
 	private final BiConsumer<java.awt.Component, String> resourceAdder;
+	private java.util.function.Function<TCard, String> assignmentLabel = card -> "";
 	private final JTabbedPane tabs = new JTabbedPane();
 	private final List<Stage> stages = new ArrayList<>();
 
@@ -69,13 +70,13 @@ final class TCardStatusDialog {
 		this.applier = applier;
 		this.sarMode = sarMode;
 		this.resourceAdder = resourceAdder;
-		stages.add(new Stage("Requested / enroute", ResourceLifecycle::isIncoming,
+		stages.add(new Stage("Requested / enroute", ResourceLifecycle::isIncoming, false,
 				new Action("Mark enroute", Transition.ENROUTE), new Action("Check in on scene", Transition.CHECK_IN),
 				new Action("Mark requested", Transition.REQUEST)).withAdd("Add requested resource…",
 						ResourceLifecycle.REQUESTED));
-		stages.add(new Stage("On scene", ResourceLifecycle::isOnScene, new Action("Demobilize", Transition.DEMOBILIZE))
+		stages.add(new Stage("On scene", ResourceLifecycle::isOnScene, true, new Action("Demobilize", Transition.DEMOBILIZE))
 				.withAdd("Add resource…", ResourceLifecycle.AVAILABLE));
-		stages.add(new Stage("Demobilized", ResourceLifecycle::isDemobilized,
+		stages.add(new Stage("Demobilized", ResourceLifecycle::isDemobilized, false,
 				new Action("Return to scene (check in)", Transition.CHECK_IN)));
 		for (Stage stage : stages) {
 			tabs.addTab(stage.title, stage.panel());
@@ -170,22 +171,35 @@ final class TCardStatusDialog {
 		private final List<TCard> rows = new ArrayList<>();
 		private String addLabel;
 		private String addStatus;
-		private final DefaultTableModel model = new DefaultTableModel(COLUMNS, 0) {
-			private static final long serialVersionUID = 1L;
+		private final boolean assignmentColumn;
+		private final DefaultTableModel model;
+		private final JTable table;
+		private final javax.swing.table.TableRowSorter<DefaultTableModel> sorter;
+		private final javax.swing.JTextField filterField = UiSupport.textField();
+		private final javax.swing.JComboBox<String> sortColumn = new javax.swing.JComboBox<>();
+		private final javax.swing.JCheckBox descending = new javax.swing.JCheckBox("Descending");
 
-			@Override
-			public boolean isCellEditable(int row, int column) {
-				return false;
-			}
-		};
-		private final JTable table = UiSupport.named(new JTable(model), "Resources");
+		Stage(String title, java.util.function.Predicate<String> includes, boolean assignmentColumn,
+				Action... actions) {
+			this.assignmentColumn = assignmentColumn;
+			String[] columns = assignmentColumn ? java.util.stream.Stream
+					.concat(java.util.Arrays.stream(COLUMNS), java.util.stream.Stream.of("Assignment"))
+					.toArray(String[]::new) : COLUMNS;
+			model = new DefaultTableModel(columns, 0) {
+				private static final long serialVersionUID = 1L;
 
-		Stage(String title, java.util.function.Predicate<String> includes, Action... actions) {
+				@Override
+				public boolean isCellEditable(int row, int column) {
+					return false;
+				}
+			};
+			table = UiSupport.named(new JTable(model), "Resources");
+			sorter = new javax.swing.table.TableRowSorter<>(model);
 			this.title = title;
 			this.includes = includes;
 			this.actions = actions;
 			table.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
-			table.setAutoCreateRowSorter(true);
+			table.setRowSorter(sorter);
 			table.setFillsViewportHeight(true);
 			table.getAccessibleContext().setAccessibleName(title);
 		}
@@ -200,6 +214,7 @@ final class TCardStatusDialog {
 		/** Builds the stage's panel: the table above its action buttons. */
 		JPanel panel() {
 			JPanel panel = new JPanel(new BorderLayout(0, 4));
+			panel.add(buildFilterBar(), BorderLayout.NORTH);
 			panel.add(new JScrollPane(table), BorderLayout.CENTER);
 			JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEADING, 4, 2));
 			List<JButton> buttonList = new ArrayList<>();
@@ -224,6 +239,57 @@ final class TCardStatusDialog {
 			return panel;
 		}
 
+		/** Builds the filter text box and the keyboard-friendly sort controls above the table. */
+		private JPanel buildFilterBar() {
+			JPanel bar = new JPanel(new FlowLayout(FlowLayout.LEADING, 4, 2));
+			filterField.setColumns(18);
+			filterField.setToolTipText("Show only resources whose name, type or agency contains this text");
+			filterField.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+				@Override
+				public void insertUpdate(javax.swing.event.DocumentEvent event) {
+					applyFilter();
+				}
+
+				@Override
+				public void removeUpdate(javax.swing.event.DocumentEvent event) {
+					applyFilter();
+				}
+
+				@Override
+				public void changedUpdate(javax.swing.event.DocumentEvent event) {
+					applyFilter();
+				}
+			});
+			sortColumn.addItem("(unsorted)");
+			for (int column = 0; column < model.getColumnCount(); column++) {
+				sortColumn.addItem(model.getColumnName(column));
+			}
+			sortColumn.addActionListener(event -> applySort());
+			descending.addActionListener(event -> applySort());
+			bar.add(UiSupport.label("Filter", filterField));
+			bar.add(filterField);
+			bar.add(UiSupport.label("Sort by", sortColumn));
+			bar.add(sortColumn);
+			bar.add(descending);
+			return bar;
+		}
+
+		/** Shows only the rows whose resource name, type or agency contains the filter text, ignoring case. */
+		void applyFilter() {
+			String text = filterField.getText().trim();
+			sorter.setRowFilter(text.isEmpty() ? null
+					: javax.swing.RowFilter.regexFilter("(?i)" + java.util.regex.Pattern.quote(text), 0, 1, 2));
+		}
+
+		/** Sorts by the column chosen in the sort control, or clears the sort. */
+		void applySort() {
+			int column = sortColumn.getSelectedIndex() - 1;
+			sorter.setSortKeys(column < 0 ? List.of()
+					: List.of(new javax.swing.RowSorter.SortKey(column,
+							descending.isSelected() ? javax.swing.SortOrder.DESCENDING
+									: javax.swing.SortOrder.ASCENDING)));
+		}
+
 		/** Reloads the table with the resources in this stage, keeping the selection by card identity. */
 		void load(List<TCard> all) {
 			rows.clear();
@@ -231,12 +297,16 @@ final class TCardStatusDialog {
 			for (TCard card : all) {
 				if (ResourceLifecycle.isResource(card) && includes.test(card.getStatus())) {
 					rows.add(card);
-					model.addRow(new Object[] {card.getDisplayLabel(), card.getCardType().getLabel(sarMode),
-							card.getHomeAgency(), card.getStatus() == null || card.getStatus().isBlank()
-									? ResourceLifecycle.AVAILABLE
+					List<Object> values = new ArrayList<>(List.of(card.getDisplayLabel(),
+							card.getCardType().getLabel(sarMode), card.getHomeAgency(),
+							card.getStatus() == null || card.getStatus().isBlank() ? ResourceLifecycle.AVAILABLE
 									: card.getStatus(),
 							card.getCheckInDateTime() == null ? "" : UiSupport.formatDateTime(card.getCheckInDateTime()),
-							card.getLocation()});
+							card.getLocation()));
+					if (assignmentColumn) {
+						values.add(assignmentLabel.apply(card));
+					}
+					model.addRow(values.toArray());
 				}
 			}
 		}
@@ -249,6 +319,18 @@ final class TCardStatusDialog {
 			}
 			return selected;
 		}
+	}
+
+	/**
+	 * Supplies the text shown in the On scene "Assignment" column and reloads the tables.
+	 *
+	 * @param lookup maps a resource card to its current assignment text, or blank when unassigned.
+	 * @return this dialog.
+	 */
+	TCardStatusDialog withAssignments(java.util.function.Function<TCard, String> lookup) {
+		this.assignmentLabel = lookup;
+		refresh();
+		return this;
 	}
 
 	/**

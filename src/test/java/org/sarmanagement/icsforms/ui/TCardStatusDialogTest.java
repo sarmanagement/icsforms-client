@@ -71,6 +71,63 @@ class TCardStatusDialogTest {
 	}
 
 	@Test
+	void stageTablesCanBeFilteredAndSorted() throws Exception {
+		AppData data = new AppData();
+		data.setTCards(List.of(card("Bravo", "Requested"), card("Alpha", "Requested"), card("Charlie", "Enroute")));
+		TCardPanel panel = new TCardPanel(IncidentStoreTestFixtures.controller(data));
+		SwingUtilities.invokeAndWait(() -> {
+			panel.refreshFromModel();
+			TCardStatusDialog dialog = new TCardStatusDialog(() -> panel.cardsForTest(), panel::applyLifecycle, true);
+			java.awt.Container tab = (java.awt.Container) ((JTabbedPane) dialog.content()).getComponentAt(0);
+			javax.swing.JTextField filter = (javax.swing.JTextField) find(tab, javax.swing.JTextField.class);
+			javax.swing.JComboBox<?> sort = (javax.swing.JComboBox<?>) find(tab, javax.swing.JComboBox.class);
+			javax.swing.JCheckBox descending = (javax.swing.JCheckBox) find(tab, javax.swing.JCheckBox.class);
+			JTable table = dialog.tableAt(0);
+			assertEquals(3, table.getRowCount());
+			filter.setText("alp");
+			assertEquals(1, table.getRowCount());
+			filter.setText("requested");
+			assertEquals(0, table.getRowCount());
+			filter.setText("");
+			sort.setSelectedIndex(1);
+			assertEquals("Alpha", String.valueOf(table.getValueAt(0, 0)).split(" ")[0]);
+			descending.doClick();
+			assertEquals("Charlie", String.valueOf(table.getValueAt(0, 0)).split(" ")[0]);
+		});
+	}
+
+	@Test
+	void onSceneTabShowsAssignmentColumn() throws Exception {
+		AppData data = new AppData();
+		data.setTCards(List.of(card("Olive Onscene", "Available")));
+		TCardPanel panel = new TCardPanel(IncidentStoreTestFixtures.controller(data));
+		SwingUtilities.invokeAndWait(() -> {
+			panel.refreshFromModel();
+			TCardStatusDialog dialog = new TCardStatusDialog(() -> panel.cardsForTest(), panel::applyLifecycle, true)
+					.withAssignments(c -> "T-5 Search north");
+			assertEquals("Assignment", dialog.tableAt(1).getColumnName(6));
+			assertEquals("T-5 Search north", dialog.tableAt(1).getValueAt(0, 6));
+			assertEquals(6, dialog.tableAt(0).getColumnCount());
+			assertEquals("", panel.assignmentLabel(card("Nobody", "")));
+		});
+	}
+
+	private static java.awt.Component find(java.awt.Container root, Class<?> type) {
+		for (java.awt.Component child : root.getComponents()) {
+			if (type.isInstance(child)) {
+				return child;
+			}
+			if (child instanceof java.awt.Container container) {
+				java.awt.Component found = find(container, type);
+				if (found != null) {
+					return found;
+				}
+			}
+		}
+		return null;
+	}
+
+	@Test
 	void addButtonsPassTheInitialStatusAndExistingIncomingResourcesAreFound() throws Exception {
 		TCard requested = card("Rita Requested", "Requested");
 		TCard enroute = card("Eli Enroute", "Enroute");
