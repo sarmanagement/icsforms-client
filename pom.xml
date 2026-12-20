@@ -130,6 +130,8 @@
                     <!-- Isolate static Swing state between test classes. -->
                     <forkCount>1</forkCount>
                     <reuseForks>false</reuseForks>
+                    <!-- Ignore a developer's ~/.accessibility.properties (e.g. an Orca ATK bridge) in test JVMs; child JVMs started by tests pass the same flag. -->
+                    <argLine>-Djavax.accessibility.assistive_technologies=</argLine>
                     <systemPropertyVariables>
                         <icsforms.testMode>true</icsforms.testMode>
                         <!-- Real multicast DNS registration and teardown costs seconds per host session. -->

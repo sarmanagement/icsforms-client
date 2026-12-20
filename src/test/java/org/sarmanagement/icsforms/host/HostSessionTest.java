@@ -606,7 +606,7 @@ class HostSessionTest {
 	 */
 	private static List<String> runForeignWriter(HostFixture fixture) throws Exception {
 		String javaBinary = Path.of(System.getProperty("java.home"), "bin", "java").toString();
-		Process process = new ProcessBuilder(javaBinary, "-Djava.awt.headless=true", "-cp",
+		Process process = new ProcessBuilder(javaBinary, "-Djava.awt.headless=true", "-Djavax.accessibility.assistive_technologies=", "-cp",
 				System.getProperty("java.class.path"), HostForeignWriter.class.getName(),
 				fixture.directory.toString(), fixture.incident.value()).redirectErrorStream(true).start();
 		List<String> lines = new ArrayList<>();

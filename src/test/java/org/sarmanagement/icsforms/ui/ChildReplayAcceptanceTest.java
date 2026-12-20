@@ -77,7 +77,7 @@ class ChildReplayAcceptanceTest {
 	private static String runChild(HostedIncidentFixture host, Path cache, String phase, String expected,
 			boolean kill) throws Exception {
 		Process child = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
-				"-Djava.awt.headless=true", "-Djava.io.tmpdir=" + System.getProperty("java.io.tmpdir"),
+				"-Djava.awt.headless=true", "-Djavax.accessibility.assistive_technologies=", "-Djava.io.tmpdir=" + System.getProperty("java.io.tmpdir"),
 				"-cp", System.getProperty("java.class.path"),
 				ClientProcess.class.getName(), phase, cache.toString(), host.incident().value(), expected)
 				.redirectErrorStream(true).start();
