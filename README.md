@@ -648,7 +648,8 @@ This codebase has been developed with the assistance of generative AI tools, par
 Java Swing needs the ATK bridge before Orca can see the application. On Debian-based systems, including XFCE:
 
 1. Install `libatk-wrapper-java` and `libatk-wrapper-java-jni`, and make sure the AT-SPI bus is running (`at-spi2-core`).
-2. Create `~/.accessibility.properties` containing `assistive_technologies=org.GNOME.Accessibility.AtkWrapper` (the class name in the 0.40 package; check the jar if yours differs).
-3. Start Orca, then run the application as your normal desktop user with the bridge on the classpath: `java -cp target/icsforms-client-<version>.jar:/usr/share/java/java-atk-wrapper.jar org.sarmanagement.icsforms.Launcher`.
+2. Start Orca, then run the application as your normal desktop user, naming the bridge for this launch only: `java -Djavax.accessibility.assistive_technologies=org.GNOME.Accessibility.AtkWrapper -cp target/icsforms-client-<version>.jar:/usr/share/java/java-atk-wrapper.jar org.sarmanagement.icsforms.Launcher`. The class name is the one in the 0.40 package; check the jar if yours differs.
 
-`java -jar` cannot see the bridge jar, and running as root uses a different session bus, so Orca will not see the application.
+Avoid `~/.accessibility.properties`: it applies to every Java program you run, and any program that does not have the bridge jar on its classpath will fail to start. `java -jar` cannot see the bridge jar, and running as root uses a different session bus, so Orca will not see the application.
+
+The test build ignores any `~/.accessibility.properties`, so it is safe to keep one.
