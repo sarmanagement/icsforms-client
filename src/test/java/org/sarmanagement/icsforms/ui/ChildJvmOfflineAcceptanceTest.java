@@ -185,7 +185,7 @@ class ChildJvmOfflineAcceptanceTest {
 		var command = new java.util.ArrayList<>(List.of(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
 				"-Djava.io.tmpdir=" + directory, "-Djava.awt.headless=" + mode.startsWith("headless-"),
 				"-Dicsforms.testMode=true", "-Dicsforms.discovery=none",
-				"-Djavax.accessibility.assistive_technologies=", "-cp", System.getProperty("java.class.path"), Client.class.getName(), mode, cache.toString(),
+				"-cp", System.getProperty("java.class.path"), Client.class.getName(), mode, cache.toString(),
 				host.incident().value(), fingerprint, host.session().issueInvitation(), directory.toString()));
 		command.addAll(List.of(ids));
 		Process child = new ProcessBuilder(command).redirectErrorStream(true).redirectOutput(output.toFile()).start();
