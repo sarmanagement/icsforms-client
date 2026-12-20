@@ -335,4 +335,32 @@ class OpenActionTrackerPanelTest {
 		assertNotSame(clue, copies.get(0));
 	}
 
+	@Test
+	void rowButtonsFollowSelectionAndStayBelowTable() throws Exception {
+		Path path = Path.of("target/tracker-panel-selection-store");
+		try (FileIncidentStore store = new FileIncidentStore(path)) {
+			AppData data = new AppData();
+			AppController controller = new AppController(data, store, store.create(data),
+					new PdfExportService(new Ics202PdfRenderer(), new Ics204PdfRenderer(),
+							new SarTaskAssignmentPdfRenderer()), new IncidentValidator());
+			OpenActionTrackerPanel panel = new OpenActionTrackerPanel(controller);
+			OpenActionItem open = new OpenActionItem();
+			open.setPoc("Current POC");
+			panel.addItem(open);
+			JTable table = (JTable) ((JScrollPane) panel.getComponent(1)).getViewport().getView();
+			JPanel buttons = (JPanel) panel.getComponent(2);
+			assertSame(buttons, ((java.awt.BorderLayout) panel.getLayout()).getLayoutComponent(java.awt.BorderLayout.SOUTH));
+			javax.swing.JButton edit = (javax.swing.JButton) buttons.getComponent(1);
+			javax.swing.JButton remove = (javax.swing.JButton) buttons.getComponent(2);
+			assertEquals("Edit", edit.getText());
+			assertFalse(edit.isEnabled());
+			assertFalse(remove.isEnabled());
+			table.setRowSelectionInterval(0, 0);
+			assertTrue(edit.isEnabled());
+			assertTrue(remove.isEnabled());
+			table.clearSelection();
+			assertFalse(edit.isEnabled());
+		}
+	}
+
 }

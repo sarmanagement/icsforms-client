@@ -542,7 +542,7 @@ class ActivityEntryDialogTest {
 			detached.add(activity);
 			main.setSize(800, 600);
 			detached.setSize(800, 600);
-			UiSupport.registerIncidentWindow(detached, data);
+			IncidentWindowRegistry.registerIncidentWindow(detached, data);
 			java.util.concurrent.atomic.AtomicInteger stage = new java.util.concurrent.atomic.AtomicInteger();
 			java.util.concurrent.atomic.AtomicReference<javax.swing.JDialog> mainEditor =
 					new java.util.concurrent.atomic.AtomicReference<>();
@@ -569,7 +569,7 @@ class ActivityEntryDialogTest {
 							return;
 						}
 						if ((stage.get() == 1 || stage.get() == 3) && dialog.getTitle().equals("Add log entry")) {
-							assertSame(detached, UiSupport.documentRoot(dialog));
+							assertSame(detached, IncidentWindowRegistry.documentRoot(dialog));
 							assertTrue(mainEditor.get().isVisible());
 							assertEquals("Pending assignment editor text", pending.get().getText());
 							selectEvent(dialog, stage.get() == 1
@@ -579,7 +579,7 @@ class ActivityEntryDialogTest {
 							return;
 						}
 						if (stage.get() == 4 && dialog.getTitle().equals("Capture clue details")) {
-							assertSame(detached, UiSupport.documentRoot(dialog));
+							assertSame(detached, IncidentWindowRegistry.documentRoot(dialog));
 							stage.set(5);
 							component(dialog, javax.swing.JOptionPane.class).setValue(javax.swing.JOptionPane.CANCEL_OPTION);
 							return;

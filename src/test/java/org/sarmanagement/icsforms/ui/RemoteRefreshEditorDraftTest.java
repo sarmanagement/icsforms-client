@@ -160,7 +160,7 @@ class RemoteRefreshEditorDraftTest {
 			AtomicReference<JDialog> dialog = new AtomicReference<>();
 			SwingUtilities.invokeAndWait(() -> {
 				JDialog editor = new JDialog(frame, "Editor", false);
-				UiSupport.registerIncidentWindow(editor, controller.getData());
+				IncidentWindowRegistry.registerIncidentWindow(editor, controller.getData());
 				editor.setVisible(true);
 				dialog.set(editor);
 			});
@@ -188,7 +188,7 @@ class RemoteRefreshEditorDraftTest {
 				assertEquals(IapPhase.DURING_OP, controller.getData().getIapPhase());
 				assertTrue(onEdt(() -> RolePanelWindows.openSafety(frame, controller, ignored -> {
 				}) == window.get()), "the open window is reused, not duplicated");
-				assertEquals(1, UiSupport.outstandingIncidentWindows(frame, controller.getData()).size());
+				assertEquals(1, IncidentWindowRegistry.outstandingIncidentWindows(frame, controller.getData()).size());
 			} finally {
 				SwingUtilities.invokeAndWait(() -> window.get().dispose());
 			}
@@ -212,7 +212,7 @@ class RemoteRefreshEditorDraftTest {
 				changeRemotely(remote, host);
 				assertEquals(AppController.RemoteRefreshOutcome.REFRESHED, controller.refreshFromRemote());
 				SwingUtilities.invokeAndWait(() -> { });
-				assertEquals(1, UiSupport.outstandingIncidentWindows(frame, controller.getData()).size());
+				assertEquals(1, IncidentWindowRegistry.outstandingIncidentWindows(frame, controller.getData()).size());
 				assertTrue(window.get().isDisplayable());
 
 				var typed = onEdt(() -> descendants(window.get(), javax.swing.JTextField.class).stream()

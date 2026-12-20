@@ -61,6 +61,9 @@ final class DiagnosticsDialog extends JDialog {
 		buttons.add(copy);
 		buttons.add(refresh);
 		buttons.add(close);
+		UiSupport.mnemonic(copy, 'C');
+		UiSupport.mnemonic(refresh, 'R');
+		UiSupport.installDialogKeys(this, close, close);
 		add(new JScrollPane(area), BorderLayout.CENTER);
 		add(buttons, BorderLayout.SOUTH);
 		setMinimumSize(new Dimension(420, 300));

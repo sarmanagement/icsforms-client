@@ -165,7 +165,7 @@ public class OperationsRolePanel extends JPanel {
 	/** Refreshes the board while retaining task and resource selection identities. */
 	public void refreshFromModel() {
 		AppData data = controller.getData();
-		if (!refreshState.roleChanged(data, data.getForm202(), data.getAllAssignmentResources(),
+		if (!refreshState.roleChanged(data, data.getForm201().getIncidentNumber(), data.getForm202(), data.getAllAssignmentResources(),
 				data.getSarTaskAssignments(), data.getTCards(), ChannelLinkSource.links(data), planBadges.displayInputs(data))) {
 			return;
 		}
@@ -178,7 +178,7 @@ public class OperationsRolePanel extends JPanel {
 		String end = data.getIncidentContext().getOperationalPeriodEnd() == null
 				? "unspecified"
 				: UiSupport.formatDateTime(data.getIncidentContext().getOperationalPeriodEnd(), PERIOD_TIME);
-		RolePanelSupport.banner(banner, "OPERATIONS", data.getIncidentContext().getIncidentName(),
+		RolePanelSupport.banner(banner, "OPERATIONS", RolePanelSupport.incidentLabel(data),
 				"Operational period: " + start + " — " + end
 						+ " | Recorded status/location, not readiness confirmation");
 		planBadges.refreshFromModel(data);
@@ -264,7 +264,7 @@ public class OperationsRolePanel extends JPanel {
 	 */
 	private JSplitPane buildBody() {
 		JPanel left = new JPanel(new BorderLayout());
-		left.setBorder(javax.swing.BorderFactory.createTitledBorder("Task board"));
+		UiSupport.section(left, "Task board");
 		taskBoard.setCellRenderer(new SarTaskStageListRenderer(
 				value -> value instanceof TaskChoice choice ? SarTaskStage.of(choice.task()) : null));
 		left.add(new JScrollPane(taskBoard), BorderLayout.CENTER);
@@ -292,7 +292,7 @@ public class OperationsRolePanel extends JPanel {
 		tasks.setResizeWeight(0.35);
 		tasks.setDividerLocation(380);
 		JPanel resources = new JPanel(new BorderLayout(4, 4));
-		resources.setBorder(javax.swing.BorderFactory.createTitledBorder("Recorded available resources"));
+		UiSupport.section(resources, "Recorded available resources");
 		resources.add(new JScrollPane(availableResources), BorderLayout.CENTER);
 		resources.add(resourceHint, BorderLayout.SOUTH);
 		JSplitPane body = new JSplitPane(JSplitPane.VERTICAL_SPLIT, tasks, resources);

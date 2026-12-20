@@ -70,7 +70,7 @@ final class RolePanelWindows {
 				SAFETY_WINDOWS.remove(incident);
 			}
 		});
-		UiSupport.registerObservingWindow(frame, incident);
+		IncidentWindowRegistry.registerObservingWindow(frame, incident);
 		SAFETY_WINDOWS.put(incident, frame);
 		frame.setVisible(true);
 		return frame;
@@ -103,7 +103,7 @@ final class RolePanelWindows {
 				MEDICAL_WINDOWS.remove(incident);
 			}
 		});
-		UiSupport.registerObservingWindow(frame, incident);
+		IncidentWindowRegistry.registerObservingWindow(frame, incident);
 		MEDICAL_WINDOWS.put(incident, frame);
 		frame.setVisible(true);
 		return frame;
@@ -172,7 +172,7 @@ final class RolePanelWindows {
 				OPERATIONS_WINDOWS.remove(incident);
 			}
 		});
-		UiSupport.registerObservingWindow(frame, incident);
+		IncidentWindowRegistry.registerObservingWindow(frame, incident);
 		OPERATIONS_WINDOWS.put(incident, frame);
 		frame.setVisible(true);
 		return frame;
@@ -219,7 +219,7 @@ final class RolePanelWindows {
 				INCIDENT_COMMAND_WINDOWS.remove(incident);
 			}
 		});
-		UiSupport.registerObservingWindow(frame, incident);
+		IncidentWindowRegistry.registerObservingWindow(frame, incident);
 		INCIDENT_COMMAND_WINDOWS.put(incident, frame);
 		frame.setVisible(true);
 		return frame;
@@ -309,7 +309,7 @@ final class RolePanelWindows {
 				COMMUNICATIONS_WINDOWS.remove(incident);
 			}
 		});
-		UiSupport.registerObservingWindow(frame, incident);
+		IncidentWindowRegistry.registerObservingWindow(frame, incident);
 		COMMUNICATIONS_WINDOWS.put(incident, frame);
 		frame.setVisible(true);
 		return frame;

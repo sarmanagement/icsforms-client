@@ -19,6 +19,20 @@ final class RolePanelSupport {
 	}
 
 	/**
+	 * Builds the read-only incident identification shown in role banners.
+	 *
+	 * @param data incident supplying the shared name and ICS 201 incident number.
+	 * @return incident name followed by the incident number when one is recorded.
+	 */
+	static String incidentLabel(org.sarmanagement.icsforms.model.AppData data) {
+		String name = data.getIncidentContext().getIncidentName();
+		String number = data.getForm201().getIncidentNumber();
+		String base = name == null ? "" : name.trim();
+		String suffix = number == null ? "" : number.trim();
+		return suffix.isEmpty() ? base : (base + " " + suffix).trim();
+	}
+
+	/**
 	 * Separates banner context into readable lines without allowing an unbounded
 	 * incident name to displace controls. Full incident text remains accessible.
 	 *

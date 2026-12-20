@@ -39,6 +39,30 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 class Ics202PanelTest {
 
 	@Test
+	void objectiveRowButtonsFollowSelectionAndContextMenuMirrorsThem() throws Exception {
+		AppController controller = sampleController();
+		controller.getData().getForm202().setStructuredObjectives(
+				List.of(new IncidentObjective("First", 0), new IncidentObjective("Second", 1)));
+		SwingUtilities.invokeAndWait(() -> {
+			Ics202Panel panel = new Ics202Panel(controller);
+			panel.refreshFromModel();
+			JTable table = (JTable) fieldValue(panel, "objectivesTable");
+			table.clearSelection();
+			JButton up = findButton(panel, "Move up");
+			JButton down = findButton(panel, "Move down");
+			JButton edit = findButton(panel, "Edit objective…");
+			assertFalse(edit.isEnabled());
+			assertFalse(up.isEnabled());
+			assertFalse(down.isEnabled());
+			table.setRowSelectionInterval(0, 0);
+			assertTrue(edit.isEnabled());
+			assertFalse(up.isEnabled());
+			assertTrue(down.isEnabled());
+			assertEquals(5, table.getComponentPopupMenu().getComponentCount());
+		});
+	}
+
+	@Test
 	void compactTableCommitsUntrimmedTextAndRetainsAssessmentAndIdentity() throws Exception {
 		AppController controller = sampleController();
 		IncidentObjective objective = new IncidentObjective("Original", 0);
@@ -682,6 +706,46 @@ class Ics202PanelTest {
 
 		assertFalse(controller.getData().getMedicalPlan().isActive());
 		assertTrue(controller.getData().getCanineMedicalPlan().isActive());
+	}
+
+	@Test
+	void adaptedClueLogFoldsIntoClueLogAndMapPacketRoundTrips() throws Exception {
+		AppController controller = sampleController();
+		controller.getData().getForm202().setIncidentActionPlanAttachments(
+				List.of("Clue Log (ICS 233-CG adapted)", "Map packet", "Other"));
+		Ics202Panel panel = new Ics202Panel(controller);
+		SwingUtilities.invokeAndWait(() -> {
+			panel.refreshFromModel();
+			panel.pushToModel();
+		});
+		List<String> saved = controller.getData().getForm202().getIncidentActionPlanAttachments();
+		assertTrue(saved.contains("Clue Log"));
+		assertFalse(saved.contains("Clue Log (ICS 233-CG adapted)"));
+		assertTrue(saved.contains("Map packet"));
+		assertTrue(saved.contains("Other"));
+	}
+
+	@Test
+	void attachmentsUseFourColumnsAutoCheckContentAndKeepAdditionalItems() throws Exception {
+		AppController controller = sampleController();
+		controller.getData().getForm202().setIncidentActionPlanAttachments(List.of("Mystery sheet", "Radio plan"));
+		controller.getData().getSarTaskAssignments().add(new org.sarmanagement.icsforms.model.SarTaskAssignment());
+		Ics202Panel panel = new Ics202Panel(controller);
+		SwingUtilities.invokeAndWait(() -> {
+			panel.refreshFromModel();
+			JCheckBox sar = (JCheckBox) fieldValue(panel, "includeSarTaskAssignment");
+			assertTrue(sar.isSelected());
+			assertTrue(sar.getAccessibleContext().getAccessibleDescription().contains("content"));
+			java.awt.Container grid = sar.getParent();
+			assertEquals(4, ((java.awt.GridLayout) grid.getLayout()).getColumns());
+			assertEquals("Mystery sheet; Radio plan",
+					((javax.swing.JTextField) fieldValue(panel, "additionalFormsField")).getText());
+			panel.pushToModel();
+		});
+		List<String> saved = controller.getData().getForm202().getIncidentActionPlanAttachments();
+		assertTrue(saved.contains("Mystery sheet"));
+		assertTrue(saved.contains("Radio plan"));
+		assertTrue(saved.contains("SAR Task Assignment"));
 	}
 
 	private static Object fieldValue(Object instance, String fieldName) {

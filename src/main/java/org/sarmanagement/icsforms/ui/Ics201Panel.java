@@ -39,14 +39,18 @@ public class Ics201Panel extends JPanel {
 	private final JLabel phaseNoteLabel = new JLabel();
 	private final JTextField incidentNameField = UiSupport.textField();
 	private final JTextField incidentNumberField = UiSupport.textField();
+	/** Incident name and number as last loaded or written, so unchanged fields never overwrite shared edits. */
+	private String loadedIncidentName = "";
+	private String loadedIncidentNumber = "";
 	private final JSpinner dateTimeInitiatedSpinner = UiSupport.dateTimeSpinner();
 	private final JTextArea mapSketchArea = UiSupport.textArea(8);
 	private final JTextArea situationSummaryArea = UiSupport.textArea(8);
 	private final JTextArea objectivesArea = UiSupport.textArea(8);
 	private final ActionTableModel actionTableModel = new ActionTableModel();
-	private final JTable actionTable = new JTable(actionTableModel);
+	private final JTable actionTable = UiSupport.named(new JTable(actionTableModel), "Current and planned actions");
 	private final ResourceSummaryTableModel resourceSummaryTableModel = new ResourceSummaryTableModel();
-	private final JTable resourceSummaryTable = new JTable(resourceSummaryTableModel);
+	private final JTable resourceSummaryTable = UiSupport.named(new JTable(resourceSummaryTableModel),
+			"Resources summary");
 	private final JTextArea incidentCommandersArea = readOnlyTextArea(4);
 	private final JLabel safetyOfficerLabel = new JLabel();
 	private final JLabel publicInformationOfficerLabel = new JLabel();
@@ -71,7 +75,6 @@ public class Ics201Panel extends JPanel {
 		this.controller = controller;
 		editorCommitGuard = controller.createEditorCommitGuard();
 
-		incidentNameField.setEditable(false);
 		configureNoteLabel();
 		buildPages();
 
@@ -85,6 +88,8 @@ public class Ics201Panel extends JPanel {
 		IncidentContext context = controller.getData().getIncidentContext();
 		incidentNameField.setText(resolveIncidentName(form, context));
 		incidentNumberField.setText(safe(form.getIncidentNumber()));
+		loadedIncidentName = incidentNameField.getText();
+		loadedIncidentNumber = incidentNumberField.getText();
 		UiSupport.loadDateTime(dateTimeInitiatedSpinner, toDateTime(form.getDateInitiated(), form.getTimeInitiated()));
 		mapSketchArea.setText(safe(form.getMapSketch()));
 		situationSummaryArea.setText(safe(form.getSituationSummary()));
@@ -113,8 +118,16 @@ public class Ics201Panel extends JPanel {
 		UiSupport.commitTableEdits(actionTable, resourceSummaryTable);
 		Ics201Form form = controller.getData201();
 		IncidentContext context = controller.getData().getIncidentContext();
+		String incidentName = incidentNameField.getText().trim();
+		if (!incidentNameField.getText().equals(loadedIncidentName)) {
+			context.setIncidentName(incidentName);
+			loadedIncidentName = incidentNameField.getText();
+		}
 		form.setIncidentName(resolveIncidentName(form, context));
-		form.setIncidentNumber(incidentNumberField.getText().trim());
+		if (!incidentNumberField.getText().equals(loadedIncidentNumber)) {
+			form.setIncidentNumber(incidentNumberField.getText().trim());
+			loadedIncidentNumber = incidentNumberField.getText();
+		}
 		if (!UiSupport.dateTimeUnchanged(dateTimeInitiatedSpinner)) {
 			LocalDateTime dt = UiSupport.readDateTime(dateTimeInitiatedSpinner);
 			form.setDateInitiated(dt == null ? null : dt.toLocalDate());
@@ -147,32 +160,32 @@ public class Ics201Panel extends JPanel {
 
 	private JPanel buildPageOne() {
 		JPanel form = UiSupport.formPanel();
-		form.setBorder(BorderFactory.createTitledBorder("ICS 201 - Page 1"));
-		UiSupport.addRow(form, 0, "1. Incident Name", incidentNameField);
-		UiSupport.addRow(form, 1, "2. Incident Number", incidentNumberField);
-		UiSupport.addRow(form, 2, "3. Date/Time Initiated", dateTimeInitiatedSpinner);
-		UiSupport.addRow(form, 3, "4. Map/Sketch (description/reference)", new JScrollPane(mapSketchArea));
-		UiSupport.addRow(form, 4, "5. Situation Summary and Health and Safety Briefing",
+		UiSupport.section(form, "ICS 201 - Page 1");
+		UiSupport.addRow(form, 0, "1. Incident Name",
+				UiSupport.nameAndNumberRow(incidentNameField, "2. Incident Number", incidentNumberField));
+		UiSupport.addRow(form, 1, "3. Date/Time Initiated", dateTimeInitiatedSpinner);
+		UiSupport.addRow(form, 2, "4. Map/Sketch (description/reference)", new JScrollPane(mapSketchArea));
+		UiSupport.addRow(form, 3, "5. Situation Summary and Health and Safety Briefing",
 				new JScrollPane(situationSummaryArea));
-		UiSupport.addWideRow(form, 5, buildPreparerPanel());
+		UiSupport.addWideRow(form, 4, buildPreparerPanel());
 		return form;
 	}
 
 	private JPanel buildPageTwo() {
 		JPanel page = new JPanel(new BorderLayout(8, 8));
-		page.setBorder(BorderFactory.createTitledBorder("ICS 201 - Page 2"));
+		UiSupport.section(page, "ICS 201 - Page 2");
 
 		JPanel objectivesPanel = new JPanel(new BorderLayout());
 		objectivesPanel.setOpaque(false);
-		objectivesPanel.setBorder(BorderFactory.createTitledBorder("7. Current and Planned Objectives"));
+		UiSupport.section(objectivesPanel, "7. Current and Planned Objectives");
 		objectivesPanel.add(new JScrollPane(objectivesArea), BorderLayout.CENTER);
 
 		actionTable.setFillsViewportHeight(true);
 		JPanel actionsPanel = new JPanel(new BorderLayout());
 		actionsPanel.setOpaque(false);
-		actionsPanel.setBorder(BorderFactory.createTitledBorder("8. Current and Planned Actions"));
+		UiSupport.section(actionsPanel, "8. Current and Planned Actions");
 		actionsPanel.add(new JScrollPane(actionTable), BorderLayout.CENTER);
-		actionsPanel.add(buttonsPanel(() -> {
+		actionsPanel.add(buttonsPanel(actionTable, () -> {
 			actionTableModel.addRow();
 			controller.markDirty();
 		}, () -> {
@@ -190,10 +203,10 @@ public class Ics201Panel extends JPanel {
 
 	private JPanel buildPageThree() {
 		JPanel page = new JPanel(new BorderLayout(8, 8));
-		page.setBorder(BorderFactory.createTitledBorder("ICS 201 - Page 3"));
+		UiSupport.section(page, "ICS 201 - Page 3");
 
 		JPanel orgPanel = UiSupport.formPanel();
-		orgPanel.setBorder(BorderFactory.createTitledBorder("9. Current Organization"));
+		UiSupport.section(orgPanel, "9. Current Organization");
 		UiSupport.addRow(orgPanel, 0, "Incident Commander(s)", new JScrollPane(incidentCommandersArea));
 		UiSupport.addRow(orgPanel, 1, "Safety Officer", safetyOfficerLabel);
 		UiSupport.addRow(orgPanel, 2, "Public Information Officer", publicInformationOfficerLabel);
@@ -210,14 +223,14 @@ public class Ics201Panel extends JPanel {
 
 	private JPanel buildPageFour() {
 		JPanel page = new JPanel(new BorderLayout(8, 8));
-		page.setBorder(BorderFactory.createTitledBorder("ICS 201 - Page 4"));
+		UiSupport.section(page, "ICS 201 - Page 4");
 
 		resourceSummaryTable.setFillsViewportHeight(true);
 		JPanel resourcesPanel = new JPanel(new BorderLayout());
 		resourcesPanel.setOpaque(false);
-		resourcesPanel.setBorder(BorderFactory.createTitledBorder("10. Resource Summary"));
+		UiSupport.section(resourcesPanel, "10. Resource Summary");
 		resourcesPanel.add(new JScrollPane(resourceSummaryTable), BorderLayout.CENTER);
-		resourcesPanel.add(buttonsPanel(() -> {
+		resourcesPanel.add(buttonsPanel(resourceSummaryTable, () -> {
 			resourceSummaryTableModel.addRow();
 			controller.markDirty();
 		}, () -> {
@@ -242,7 +255,7 @@ public class Ics201Panel extends JPanel {
 
 	private JPanel buildPreparerPanel() {
 		JPanel panel = UiSupport.formPanel();
-		panel.setBorder(BorderFactory.createTitledBorder("6. Prepared by"));
+		UiSupport.section(panel, "6. Prepared by");
 		UiSupport.addRow(panel, 0, "Name", preparedByNameField);
 		UiSupport.addRow(panel, 1, "Position/Title", preparedByPositionField);
 		UiSupport.addRow(panel, 2, "Date/Time", preparedDateTimeSpinner);
@@ -250,7 +263,16 @@ public class Ics201Panel extends JPanel {
 		return panel;
 	}
 
-	private JPanel buttonsPanel(Runnable addAction, Runnable removeAction) {
+	/**
+	 * Builds the add/remove buttons placed below a table; Remove follows the selection and is mirrored in the
+	 * table's context menu.
+	 *
+	 * @param table table the buttons belong to.
+	 * @param addAction action that adds a row.
+	 * @param removeAction action that removes the selected row.
+	 * @return the button panel.
+	 */
+	private JPanel buttonsPanel(JTable table, Runnable addAction, Runnable removeAction) {
 		JPanel panel = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
 		JButton addButton = new JButton("Add Row");
 		JButton removeButton = new JButton("Remove");
@@ -258,6 +280,8 @@ public class Ics201Panel extends JPanel {
 		removeButton.addActionListener(event -> removeAction.run());
 		panel.add(addButton);
 		panel.add(removeButton);
+		TableActions.enableOnSelection(table, removeButton);
+		TableActions.installContextMenu(table, removeButton);
 		return panel;
 	}
 
@@ -292,6 +316,7 @@ public class Ics201Panel extends JPanel {
 	}
 
 	private void setFormEditable(boolean editable) {
+		incidentNameField.setEditable(editable);
 		incidentNumberField.setEditable(editable);
 		dateTimeInitiatedSpinner.setEnabled(editable);
 		mapSketchArea.setEditable(editable);

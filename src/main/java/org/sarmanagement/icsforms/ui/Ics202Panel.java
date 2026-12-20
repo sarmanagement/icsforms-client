@@ -24,8 +24,6 @@ import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.JLabel;
-import javax.swing.event.DocumentEvent;
-import javax.swing.event.DocumentListener;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.GridLayout;
@@ -60,12 +58,12 @@ private final EditorCommitGuard editorCommitGuard;
 	private final JCheckBox includeCanine206 = new JCheckBox("ICS 206CANINE (adapted)");
 	private final JCheckBox includeSarTaskAssignment = new JCheckBox("SAR Task Assignment");
 	private final JCheckBox includeMapPacket = new JCheckBox("Map packet");
-	private final JTextArea additionalFormsArea = UiSupport.textArea(2);
+	private final JTextField additionalFormsField = UiSupport.named(UiSupport.textField(), "Other items to include");
+	private final java.util.Map<String, JCheckBox> formChecks = new java.util.LinkedHashMap<>();
 	private final JTextField preparedByNameField = UiSupport.textField();
 	private final JTextField preparedByPositionField = UiSupport.textField();
 	private final JTextField approvedByNameField = UiSupport.textField();
 	private final javax.swing.JSpinner approvedDateTimeField = UiSupport.dateTimeSpinner();
-	private final JTextField iapPageField = UiSupport.textField();
 	private AppController.IncidentBinding objectiveBinding;
 	private boolean objectiveDialogOpen;
 
@@ -81,8 +79,8 @@ private final EditorCommitGuard editorCommitGuard;
 		editorCommitGuard = controller.createEditorCommitGuard();
 		objectiveBinding = controller.captureIncidentBinding();
 		JPanel form = UiSupport.formPanel();
-		form.setBorder(BorderFactory.createTitledBorder("ICS 202 Incident Objectives"));
-		UiSupport.addRow(form, 0, "Ordered objectives", objectiveEditor());
+		UiSupport.section(form, "ICS 202 Incident Objectives");
+		UiSupport.addRow(form, 0, "Objectives", objectiveEditor());
 		UiSupport.addRow(form, 1, "Command emphasis", new JScrollPane(commandEmphasisArea));
 		UiSupport.addRow(form, 2, "General situational awareness", new JScrollPane(situationalAwarenessArea));
 		UiSupport.addRow(form, 3, "Safety plan", siteSafetyPlanRequired);
@@ -93,9 +91,6 @@ private final EditorCommitGuard editorCommitGuard;
 		preparedByPositionField.setEditable(false);
 		UiSupport.addRow(form, 7, "Incident commander", approvedByNameField);
 		UiSupport.addRow(form, 8, "IC Approval date/time", approvedDateTimeField);
-		iapPageField.setEditable(false);
-		iapPageField.setToolTipText("Assigned automatically when the IAP bundle PDF is exported");
-		UiSupport.addRow(form, 9, "IAP page (auto)", iapPageField);
 		JScrollPane scrollPane = new JScrollPane(form);
 		scrollPane.setBorder(BorderFactory.createEmptyBorder());
 		add(scrollPane, BorderLayout.CENTER);
@@ -114,7 +109,7 @@ private final EditorCommitGuard editorCommitGuard;
 		objectivesTable.getAccessibleContext().setAccessibleName("Incident objectives");
 		objectivesTable.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
 		objectivesTable.putClientProperty("terminateEditOnFocusLost", Boolean.TRUE);
-		objectivesTable.setPreferredScrollableViewportSize(new java.awt.Dimension(480, 100));
+		objectivesTable.setPreferredScrollableViewportSize(new java.awt.Dimension(480, 100 + objectivesTable.getRowHeight()));
 		objectivesTable.getColumnModel().getColumn(0).setMaxWidth(45);
 		objectivesTable.getColumnModel().getColumn(0).setPreferredWidth(45);
 		objectivesTable.getColumnModel().getColumn(1).setPreferredWidth(435);
@@ -135,7 +130,7 @@ private final EditorCommitGuard editorCommitGuard;
 					}
 				});
 		objectivesTable.setFillsViewportHeight(true);
-		JPanel actions = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEADING));
+		JPanel actions = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEADING, 5, 2));
 		JButton add = new JButton("Add objective");
 		JButton apply = new JButton("Apply to assignments…");
 		JButton edit = new JButton("Edit objective…");
@@ -155,29 +150,18 @@ private final EditorCommitGuard editorCommitGuard;
 		actions.add(down);
 		actions.add(remove);
 		panel.add(new JScrollPane(objectivesTable), BorderLayout.CENTER);
-		panel.add(actions, BorderLayout.NORTH);
-		panel.add(objectiveWarning, BorderLayout.SOUTH);
-		DocumentListener warningListener = new DocumentListener() {
-			/** {@inheritDoc} */
-			@Override
-			public void insertUpdate(DocumentEvent event) {
-				updateObjectiveWarning();
-			}
-
-			/** {@inheritDoc} */
-			@Override
-			public void removeUpdate(DocumentEvent event) {
-				updateObjectiveWarning();
-			}
-
-			/** {@inheritDoc} */
-			@Override
-			public void changedUpdate(DocumentEvent event) {
-				updateObjectiveWarning();
-			}
-		};
-		objectiveTextArea.getDocument().addDocumentListener(warningListener);
-		objectiveCellField.getDocument().addDocumentListener(warningListener);
+		TableActions.enableOnSelection(objectivesTable, edit, apply, remove);
+		TableActions.enableWhen(objectivesTable, up, row -> objectivesTable.convertRowIndexToModel(row) > 0);
+		TableActions.enableWhen(objectivesTable, down,
+				row -> objectivesTable.convertRowIndexToModel(row) < objectivesTable.getModel().getRowCount() - 1);
+		TableActions.installContextMenu(objectivesTable, edit, apply, up, down, remove);
+		JPanel south = new JPanel(new BorderLayout(0, 0));
+		south.setOpaque(false);
+		south.add(actions, BorderLayout.NORTH);
+		south.add(objectiveWarning, BorderLayout.SOUTH);
+		panel.add(south, BorderLayout.SOUTH);
+		UiSupport.onTextChange(objectiveTextArea, this::updateObjectiveWarning);
+		UiSupport.onTextChange(objectiveCellField, this::updateObjectiveWarning);
 		updateObjectiveWarning();
 		return panel;
 	}
@@ -201,6 +185,7 @@ private final EditorCommitGuard editorCommitGuard;
 				}
 			}
 			objectiveWarning.setText(" ");
+			objectiveWarning.setVisible(false);
 			objectiveDialogWarning.setText(" ");
 			objectiveWarning.setToolTipText(null);
 			objectiveTextArea.setToolTipText(null);
@@ -211,6 +196,7 @@ private final EditorCommitGuard editorCommitGuard;
 			String message = exception.getMessage();
 			int advice = message.indexOf(". Edit this field");
 			objectiveWarning.setText("PDF export warning: " + (advice < 0 ? message : message.substring(0, advice + 1)));
+			objectiveWarning.setVisible(true);
 			objectiveDialogWarning.setText(objectiveWarning.getText());
 			objectiveDialogWarning.setForeground(objectiveWarning.getForeground());
 			objectiveDialogWarning.setToolTipText(message);
@@ -273,15 +259,13 @@ private final EditorCommitGuard editorCommitGuard;
 		objectiveTextArea.setText(objective.getText());
 		objectiveAssessment.setSelectedItem(objective.getAssessment());
 		objectiveAssessmentNote.setText(objective.getAssessmentNote());
-		JPanel detail = UiSupport.formPanel();
-		UiSupport.addRow(detail, 0, "Objective text", new JScrollPane(objectiveTextArea));
-		UiSupport.addRow(detail, 1, "Assessment", objectiveAssessment);
-		UiSupport.addRow(detail, 2, "Assessment note", new JScrollPane(objectiveAssessmentNote));
-		UiSupport.addWideRow(detail, 3, objectiveDialogWarning);
+		ObjectiveEditorForm detail = new ObjectiveEditorForm(objectiveTextArea, objectiveDialogWarning,
+				ObjectiveEditorForm.assignmentLabels(
+						controller.getData().getAssignmentsForObjective(objective.getObjectiveId())),
+				objectiveAssessment, objectiveAssessmentNote);
 		int choice;
 		try {
-			choice = UiSupport.showResizableOptionDialog(this, "Edit incident objective", detail,
-					new java.awt.Dimension(640, 300), new Object[]{"Save", "Cancel"}, "Save");
+			choice = detail.showDialog(this, "Edit incident objective");
 		} finally {
 			objectiveDialogOpen = false;
 		}
@@ -490,11 +474,12 @@ private final EditorCommitGuard editorCommitGuard;
 		situationalAwarenessArea.setText(nullSafe(form.getSituationalAwareness()));
 		siteSafetyPlanRequired.setSelected(form.isSiteSafetyPlanRequired());
 		setIncludedForms(form.getIncidentActionPlanAttachments());
+		// Content-driven checks are folded into the model so an unchanged tab switch is not seen as an edit.
+		form.setIncidentActionPlanAttachments(getIncludedForms());
 		preparedByNameField.setText(nullSafe(form.getPreparedByName()));
 		preparedByPositionField.setText(nullSafe(form.getPreparedByPositionTitle()));
 		approvedByNameField.setText(nullSafe(form.getApprovedByIncidentCommanderName()));
 		UiSupport.loadDateTime(approvedDateTimeField, form.getApprovedDateTime());
-		iapPageField.setText(nullSafe(form.getIapPage()));
 		editorCommitGuard.rebase();
 	}
 
@@ -530,7 +515,6 @@ private final EditorCommitGuard editorCommitGuard;
 		form.setPreparedByName(preparedByNameField.getText().trim());
 		form.setPreparedByPositionTitle(preparedByPositionField.getText().trim());
 		form.setApprovedDateTime(UiSupport.readDateTime(approvedDateTimeField));
-		form.setIapPage(iapPageField.getText().trim());
 	}
 
 	/** Compact ordered grid; only objective text is editable inline. */
@@ -722,24 +706,86 @@ private final EditorCommitGuard editorCommitGuard;
 	 * @return attachment controls.
 	 */
 	private JPanel includedFormsPanel() {
+		registerFormChecks();
 		JPanel panel = new JPanel(new BorderLayout(0, 4));
 		panel.setOpaque(false);
-		JPanel checks = new JPanel(new GridLayout(0, 2, 4, 4));
+		// Width is capped so wide platform fonts truncate a label (tooltips carry the full text) instead of forcing
+		// a horizontal scroll bar on the whole form.
+		JPanel checks = new JPanel(new GridLayout(0, 4, 4, 4)) {
+			/** {@inheritDoc} */
+			@Override
+			public java.awt.Dimension getPreferredSize() {
+				java.awt.Dimension size = super.getPreferredSize();
+				return new java.awt.Dimension(Math.min(size.width, 640), size.height);
+			}
+
+			/** {@inheritDoc} */
+			@Override
+			public java.awt.Dimension getMinimumSize() {
+				return new java.awt.Dimension(0, super.getMinimumSize().height);
+			}
+		};
 		checks.setOpaque(false);
-		checks.add(includeIcs202);
-		checks.add(includeIcs204);
-		checks.add(includeIcs205);
-		checks.add(includeIcs208);
-		checks.add(includeIcs215a);
-		checks.add(includeIcs206);
-		checks.add(includeCanine206);
-		checks.add(includeSarTaskAssignment);
-		checks.add(includeMapPacket);
+		formChecks.values().forEach(checks::add);
 		panel.add(checks, BorderLayout.NORTH);
-		JScrollPane scrollPane = new JScrollPane(additionalFormsArea);
-		scrollPane.setPreferredSize(new java.awt.Dimension(100, 60));
-		panel.add(scrollPane, BorderLayout.CENTER);
+		JPanel other = new JPanel(new BorderLayout(6, 0));
+		other.setOpaque(false);
+		JPanel label = new JPanel(new BorderLayout(6, 0));
+		label.setOpaque(false);
+		label.add(includeMapPacket, BorderLayout.WEST);
+		label.add(UiSupport.label("Other items", additionalFormsField), BorderLayout.CENTER);
+		other.add(label, BorderLayout.WEST);
+		other.add(additionalFormsField, BorderLayout.CENTER);
+		panel.add(other, BorderLayout.SOUTH);
 		return panel;
+	}
+
+	/**
+	 * Registers one checkbox per attachable form, in form order, followed by the map packet.
+	 */
+	private void registerFormChecks() {
+		java.util.Map<String, JCheckBox> existing = java.util.Map.of("ICS 202", includeIcs202, "ICS 204", includeIcs204,
+				"ICS 205", includeIcs205, "ICS 208", includeIcs208, "ICS 215A", includeIcs215a, "ICS 206",
+				includeIcs206, "ICS 206CANINE", includeCanine206, "SAR Task Assignment", includeSarTaskAssignment);
+		for (String key : org.sarmanagement.icsforms.pdf.FormOrder.formKeys()) {
+			// The adapted clue log is a print-time variant of the clue log, not a separate inclusion choice.
+			if (!PdfPrintOptionsPanel.ADAPTED_CLUE_LOG.equals(key)) {
+				formChecks.put(key, existing.getOrDefault(key, new JCheckBox(key)));
+			}
+		}
+		includeMapPacket.setOpaque(false);
+		formChecks.forEach((key, check) -> {
+			check.setOpaque(false);
+			check.setToolTipText(MainFrame.exportFormDisplayLabel(key));
+		});
+	}
+
+	/**
+	 * Marks forms that have content, and colors them by approval state: green when approved and current, yellow
+	 * when content is unapproved or changed since approval. The state is also exposed as the accessible
+	 * description so color is not the only cue.
+	 */
+	private void applyAttachmentStatus() {
+		AppData data = controller.getData();
+		formChecks.forEach((key, check) -> {
+			if (IapAttachmentStatus.hasContent(data, key)) {
+				check.setSelected(true);
+			}
+			IapAttachmentStatus.Approval approval = IapAttachmentStatus.approval(data, key);
+			String description = switch (approval) {
+				case APPROVED -> "Approved and current";
+				case PENDING -> "Has content; not approved or changed since approval";
+				case NONE -> IapAttachmentStatus.hasContent(data, key) ? "Has content" : "No content";
+			};
+			check.getAccessibleContext().setAccessibleDescription(description);
+			check.setToolTipText(MainFrame.exportFormDisplayLabel(key) + " — " + description);
+			check.setOpaque(approval != IapAttachmentStatus.Approval.NONE);
+			check.setBackground(switch (approval) {
+				case APPROVED -> new Color(198, 232, 198);
+				case PENDING -> new Color(255, 240, 160);
+				case NONE -> null;
+			});
+		});
 	}
 
 	/**
@@ -748,40 +794,22 @@ private final EditorCommitGuard editorCommitGuard;
 	 * @param items selected form names.
 	 */
 	private void setIncludedForms(List<String> items) {
-		includeIcs202.setSelected(false);
-		includeIcs204.setSelected(false);
-		includeIcs205.setSelected(false);
-		includeIcs208.setSelected(false);
-		includeIcs215a.setSelected(false);
-		includeIcs206.setSelected(false);
-		includeCanine206.setSelected(false);
-		includeSarTaskAssignment.setSelected(false);
+		formChecks.values().forEach(check -> check.setSelected(false));
 		includeMapPacket.setSelected(false);
 		List<String> additional = new ArrayList<>();
-		for (String item : items) {
-			if ("ICS 202".equalsIgnoreCase(item)) {
-				includeIcs202.setSelected(true);
-			} else if ("ICS 204".equalsIgnoreCase(item)) {
-				includeIcs204.setSelected(true);
-			} else if ("ICS 205".equalsIgnoreCase(item)) {
-				includeIcs205.setSelected(true);
-			} else if ("ICS 208".equalsIgnoreCase(item)) {
-				includeIcs208.setSelected(true);
-			} else if ("ICS 215A".equalsIgnoreCase(item)) {
-				includeIcs215a.setSelected(true);
-			} else if ("ICS 206".equalsIgnoreCase(item)) {
-				includeIcs206.setSelected(true);
-			} else if ("ICS 206CANINE".equalsIgnoreCase(item)) {
-				includeCanine206.setSelected(true);
-			} else if ("SAR Task Assignment".equalsIgnoreCase(item)) {
-				includeSarTaskAssignment.setSelected(true);
-			} else if ("Map packet".equalsIgnoreCase(item)) {
-				includeMapPacket.setSelected(true);
+		for (String requested : items) {
+			String item = PdfPrintOptionsPanel.ADAPTED_CLUE_LOG.equalsIgnoreCase(requested) ? "Clue Log" : requested;
+			JCheckBox match = "Map packet".equalsIgnoreCase(item) ? includeMapPacket
+					: formChecks.entrySet().stream().filter(entry -> entry.getKey().equalsIgnoreCase(item))
+							.map(java.util.Map.Entry::getValue).findFirst().orElse(null);
+			if (match != null) {
+				match.setSelected(true);
 			} else {
 				additional.add(item);
 			}
 		}
-		additionalFormsArea.setText(String.join("\n", additional));
+		additionalFormsField.setText(String.join("; ", additional));
+		applyAttachmentStatus();
 	}
 
 	/**
@@ -791,34 +819,15 @@ private final EditorCommitGuard editorCommitGuard;
 	 */
 	private List<String> getIncludedForms() {
 		List<String> items = new ArrayList<>();
-		if (includeIcs202.isSelected()) {
-			items.add("ICS 202");
-		}
-		if (includeIcs204.isSelected()) {
-			items.add("ICS 204");
-		}
-		if (includeIcs205.isSelected()) {
-			items.add("ICS 205");
-		}
-		if (includeIcs208.isSelected()) {
-			items.add("ICS 208");
-		}
-		if (includeIcs215a.isSelected()) {
-			items.add("ICS 215A");
-		}
-		if (includeIcs206.isSelected()) {
-			items.add("ICS 206");
-		}
-		if (includeCanine206.isSelected()) {
-			items.add("ICS 206CANINE");
-		}
-		if (includeSarTaskAssignment.isSelected()) {
-			items.add("SAR Task Assignment");
-		}
+		formChecks.forEach((key, check) -> {
+			if (check.isSelected()) {
+				items.add(key);
+			}
+		});
 		if (includeMapPacket.isSelected()) {
 			items.add("Map packet");
 		}
-		items.addAll(lines(additionalFormsArea.getText()));
+		items.addAll(lines(additionalFormsField.getText().replace(';', '\n')));
 		return items;
 	}
 

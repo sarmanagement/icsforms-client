@@ -439,8 +439,12 @@ class CommunicationsConsolePanelTest {
 			assertTrue(contacts.getText().contains("[UNLINKED]"));
 			assertFalse(contacts.getText().contains("Other task contact"));
 			assertFalse(contacts.getText().contains("Unrelated form contact"));
-			assertTrue(accessible(panel, JTextArea.class, "Selected task communications").getText()
-					.contains("First task contact"));
+			String details = accessible(panel, JTextArea.class, "Selected task communications").getText();
+			assertTrue(details.contains("First task contact"));
+			assertTrue(details.startsWith("Number/Name: "), details);
+			assertTrue(details.indexOf("\nStatus: ") < details.indexOf("\nAssignment: "), details);
+			assertFalse(details.contains("Leader / team"), details);
+			assertTrue(details.contains("[NO RADIO CHANNEL LINKED]") && !details.contains("[UNLINKED]"), details);
 			JList<?> choices = accessible(panel, JList.class, "Selectable communications resources and contacts");
 			for (int index = 0; index < choices.getModel().getSize(); index++) {
 				if (choices.getModel().getElementAt(index).toString().contains("First task contact")) {

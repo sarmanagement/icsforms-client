@@ -91,6 +91,8 @@ public class Ics215Panel extends JPanel {
 	private final JMenuItem popupMoveHeadingRight = new JMenuItem("Move heading right");
 	private final JMenuItem popupReviewTCards = new JMenuItem("Review T-cards…");
 	private final JMenuItem popupRemoveAssignment = new JMenuItem("Remove assignment");
+	private final JMenuItem popupReviewAcceptedHave = new JMenuItem("Review accepted Have…");
+	private final JMenuItem popupCreateIcs204 = new JMenuItem("Create ICS 204 draft…");
 	private final JMenuItem popupRemoveHeading = new JMenuItem("Remove resource heading");
 	private final JTextArea detail = new JTextArea();
 	private String selectedRowId = "";
@@ -108,7 +110,7 @@ public class Ics215Panel extends JPanel {
 		super(new BorderLayout(6, 6));
 		this.controller = controller;
 		editorCommitGuard = controller.createEditorCommitGuard();
-		this.matrix = new JTable(new MatrixModel());
+		this.matrix = UiSupport.named(new JTable(new MatrixModel()), "Operational planning worksheet matrix");
 		this.matrixScroll = new JScrollPane(matrix);
 		setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
 		add(buildHeader(), BorderLayout.NORTH);
@@ -232,15 +234,7 @@ public class Ics215Panel extends JPanel {
 		context.add(new JLabel("ICS 215 — Operational Planning Worksheet"));
 		context.add(contextLabel);
 		header.add(context, BorderLayout.NORTH);
-		JPanel period = new JPanel(new FlowLayout(FlowLayout.LEADING));
-		period.add(new JLabel("Worksheet:"));
-		period.add(periodSelector);
-		period.add(new JLabel("Target Date/Time From (24-hour):"));
-		period.add(targetStart);
-		period.add(new JLabel("To:"));
-		period.add(targetEnd);
-		period.add(new JLabel("PDF paper:"));
-		period.add(paperSize);
+		JPanel period = UiSupport.buttonBar(FlowLayout.LEADING, UiSupport.label("Worksheet:", periodSelector), periodSelector, UiSupport.label("Target Date/Time From (24-hour):", targetStart), targetStart, UiSupport.label("To:", targetEnd), targetEnd, UiSupport.label("PDF paper:", paperSize), paperSize);
 		header.add(period, BorderLayout.SOUTH);
 		return header;
 	}
@@ -252,7 +246,7 @@ public class Ics215Panel extends JPanel {
 	 */
 	private JPanel buildMatrix() {
 		JPanel panel = new JPanel(new BorderLayout(4, 4));
-		panel.setBorder(BorderFactory.createTitledBorder("Assignments and resource counts (Req / Have / Need)"));
+		UiSupport.section(panel, "Assignments and resource counts (Req / Have / Need)");
 		panel.add(totalsLabel, BorderLayout.NORTH);
 		panel.add(matrixScroll, BorderLayout.CENTER);
 		JPanel actions = new JPanel(new GridLayout(0, 4, 4, 4));
@@ -292,6 +286,8 @@ public class Ics215Panel extends JPanel {
 		popup.addSeparator();
 		addPopupItem(popupEditCounts, this::editCounts, popup);
 		addPopupItem(popupReviewTCards, this::reviewTCards, popup);
+		addPopupItem(popupReviewAcceptedHave, this::reviewAcceptedHave, popup);
+		addPopupItem(popupCreateIcs204, this::createIcs204Draft, popup);
 		addPopupItem(popupEditHeading, this::editHeading, popup);
 		addPopupItem(popupMoveHeadingLeft, () -> moveHeading(-1), popup);
 		addPopupItem(popupMoveHeadingRight, () -> moveHeading(1), popup);
@@ -348,7 +344,7 @@ public class Ics215Panel extends JPanel {
 	 */
 	private JPanel buildDetail() {
 		JPanel panel = new JPanel(new BorderLayout(4, 4));
-		panel.setBorder(BorderFactory.createTitledBorder("Selected work assignment and special instructions"));
+		UiSupport.section(panel, "Selected work assignment and special instructions");
 		detail.setLineWrap(true);
 		detail.setWrapStyleWord(true);
 		detail.setRows(4);
@@ -441,6 +437,8 @@ public class Ics215Panel extends JPanel {
 		popupMoveHeadingLeft.setEnabled(hasHeading && headingIndex > 0);
 		popupMoveHeadingRight.setEnabled(hasHeading && headingIndex < form.getResourceHeadings().size() - 1);
 		popupReviewTCards.setEnabled(hasHeading);
+		popupReviewAcceptedHave.setEnabled(hasCell);
+		popupCreateIcs204.setEnabled(hasRow);
 		popupRemoveAssignment.setEnabled(hasRow);
 		popupRemoveHeading.setEnabled(hasHeading);
 	}
@@ -639,7 +637,7 @@ public class Ics215Panel extends JPanel {
 			addResourceCountRow(counts, gridRow++, heading, requiredSingles, requiredTeams, haveSingles, haveTeams,
 					needSingles, needTeams);
 		}
-		counts.setBorder(BorderFactory.createTitledBorder("Resource counts by heading"));
+		UiSupport.section(counts, "Resource counts by heading");
 		line = addFullWidthAssignmentField(fields, line, counts);
 		return addAssignmentField(fields, line, "",
 				new JLabel("<html>Leave blank for unknown; Need is calculated. Have entries are manual snapshots.<br>"
@@ -677,15 +675,16 @@ public class Ics215Panel extends JPanel {
 	private void addResourceCountRow(JPanel counts, int row, Ics215Form.ResourceHeading heading,
 			JTextField requiredSingles, JTextField requiredTeams, JTextField haveSingles, JTextField haveTeams,
 			JTextField needSingles, JTextField needTeams) {
+		String name = heading.category + " / " + heading.kind + " / " + heading.type;
 		addCountGridCell(counts, new JLabel("<html>" + escapeHtml(heading.category) + " / "
 				+ escapeHtml(heading.kind) + " / " + escapeHtml(heading.type) + "<br>("
 				+ escapeHtml(heading.countingUnit) + ")</html>"), 0, row, true);
-		addCountGridCell(counts, requiredSingles, 1, row, false);
-		addCountGridCell(counts, requiredTeams, 2, row, false);
-		addCountGridCell(counts, haveSingles, 3, row, false);
-		addCountGridCell(counts, haveTeams, 4, row, false);
-		addCountGridCell(counts, needSingles, 5, row, false);
-		addCountGridCell(counts, needTeams, 6, row, false);
+		addCountGridCell(counts, UiSupport.named(requiredSingles, name + " required resources"), 1, row, false);
+		addCountGridCell(counts, UiSupport.named(requiredTeams, name + " required teams"), 2, row, false);
+		addCountGridCell(counts, UiSupport.named(haveSingles, name + " have resources"), 3, row, false);
+		addCountGridCell(counts, UiSupport.named(haveTeams, name + " have teams"), 4, row, false);
+		addCountGridCell(counts, UiSupport.named(needSingles, name + " need resources"), 5, row, false);
+		addCountGridCell(counts, UiSupport.named(needTeams, name + " need teams"), 6, row, false);
 	}
 
 	/**
@@ -788,26 +787,12 @@ public class Ics215Panel extends JPanel {
 	 */
 	private void listenForNeedUpdates(JTextField requiredSingles, JTextField requiredTeams, JTextField haveSingles,
 			JTextField haveTeams, JTextField needSingles, JTextField needTeams) {
-		javax.swing.event.DocumentListener listener = new javax.swing.event.DocumentListener() {
-			@Override
-			public void insertUpdate(javax.swing.event.DocumentEvent event) {
-				updateNeedFields(requiredSingles, requiredTeams, haveSingles, haveTeams, needSingles, needTeams);
-			}
-
-			@Override
-			public void removeUpdate(javax.swing.event.DocumentEvent event) {
-				updateNeedFields(requiredSingles, requiredTeams, haveSingles, haveTeams, needSingles, needTeams);
-			}
-
-			@Override
-			public void changedUpdate(javax.swing.event.DocumentEvent event) {
-				updateNeedFields(requiredSingles, requiredTeams, haveSingles, haveTeams, needSingles, needTeams);
-			}
-		};
-		requiredSingles.getDocument().addDocumentListener(listener);
-		requiredTeams.getDocument().addDocumentListener(listener);
-		haveSingles.getDocument().addDocumentListener(listener);
-		haveTeams.getDocument().addDocumentListener(listener);
+		Runnable updateNeeds = () -> updateNeedFields(requiredSingles, requiredTeams, haveSingles, haveTeams,
+				needSingles, needTeams);
+		UiSupport.onTextChange(requiredSingles, updateNeeds);
+		UiSupport.onTextChange(requiredTeams, updateNeeds);
+		UiSupport.onTextChange(haveSingles, updateNeeds);
+		UiSupport.onTextChange(haveTeams, updateNeeds);
 	}
 
 	/**
@@ -859,7 +844,12 @@ public class Ics215Panel extends JPanel {
 		labelConstraints.gridy = row;
 		labelConstraints.anchor = GridBagConstraints.LINE_START;
 		labelConstraints.insets = new Insets(3, 4, 3, 8);
-		panel.add(new JLabel(label), labelConstraints);
+		JLabel fieldLabel = new JLabel(label);
+		if (editor instanceof javax.swing.JComponent component) {
+			fieldLabel.setLabelFor(component instanceof JScrollPane scroll
+					&& scroll.getViewport().getView() instanceof javax.swing.JComponent view ? view : component);
+		}
+		panel.add(fieldLabel, labelConstraints);
 		GridBagConstraints editorConstraints = new GridBagConstraints();
 		editorConstraints.gridx = 1;
 		editorConstraints.gridy = row;
@@ -964,13 +954,13 @@ public class Ics215Panel extends JPanel {
 		JPanel fields = new JPanel(new BorderLayout(4, 8));
 		fields.add(resourceHeadingGuidance(), BorderLayout.NORTH);
 		JPanel inputs = new JPanel(new GridLayout(0, 2, 4, 4));
-		inputs.add(new JLabel("Category:"));
+		inputs.add(UiSupport.label("Category:", category));
 		inputs.add(category);
-		inputs.add(new JLabel("Kind:"));
+		inputs.add(UiSupport.label("Kind:", kind));
 		inputs.add(kind);
-		inputs.add(new JLabel("Type:"));
+		inputs.add(UiSupport.label("Type:", type));
 		inputs.add(type);
-		inputs.add(new JLabel("Counting unit (explicit):"));
+		inputs.add(UiSupport.label("Counting unit (explicit):", unit));
 		inputs.add(unit);
 		fields.add(inputs, BorderLayout.CENTER);
 		if (JOptionPane.showConfirmDialog(this, fields, "Resource heading",
@@ -1075,13 +1065,13 @@ public class Ics215Panel extends JPanel {
 		JTextField signature = new JTextField(form.getPreparerSignature(), 24);
 		JTextField prepared = new JTextField(formatDate(form.getPreparedDateTime()), 24);
 		JPanel fields = new JPanel(new GridLayout(0, 2, 4, 4));
-		fields.add(new JLabel("Name:"));
+		fields.add(UiSupport.label("Name:", name));
 		fields.add(name);
-		fields.add(new JLabel("Position/Title:"));
+		fields.add(UiSupport.label("Position/Title:", position));
 		fields.add(position);
-		fields.add(new JLabel("Signature representation:"));
+		fields.add(UiSupport.label("Signature representation:", signature));
 		fields.add(signature);
-		fields.add(new JLabel("Date/Time (yyyy-MM-dd HH:mm):"));
+		fields.add(UiSupport.label("Date/Time (yyyy-MM-dd HH:mm):", prepared));
 		fields.add(prepared);
 		if (JOptionPane.showConfirmDialog(this, fields, "Prepared by",
 				JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) {
@@ -1132,9 +1122,9 @@ public class Ics215Panel extends JPanel {
 		JListWithSelection selection = new JListWithSelection(options);
 		review.add(new JLabel("<html>Select identities; type/status do not assign resource kind or readiness.<br>"
 				+ candidateWarnings(candidates) + "</html>"));
-		review.add(new JScrollPane(selection.list()));
-		review.add(targetRow);
-		review.add(unit);
+		review.add(new JScrollPane(UiSupport.named(selection.list(), "T-card identities to review")));
+		review.add(UiSupport.named(targetRow, "Target work row for Have"));
+		review.add(UiSupport.named(unit, "Resource unit"));
 		review.add(new JLabel("Supplemental manual counts (separate from linked identities):"));
 		review.add(countEditor(manualSingles, manualTeams, new JTextField(""), new JTextField(""), false));
 		if (JOptionPane.showConfirmDialog(this, review, "Review T-cards for Have",
@@ -1289,14 +1279,14 @@ public class Ics215Panel extends JPanel {
 		fields.add(new JLabel("Single resources"));
 		fields.add(new JLabel("Strike Teams / Task Forces"));
 		fields.add(new JLabel("Required"));
-		fields.add(requiredSingles);
-		fields.add(requiredTeams);
+		fields.add(UiSupport.named(requiredSingles, "Required single resources"));
+		fields.add(UiSupport.named(requiredTeams, "Required strike teams or task forces"));
 		fields.add(new JLabel("Have"));
-		fields.add(haveSingles);
-		fields.add(haveTeams);
+		fields.add(UiSupport.named(haveSingles, "Have single resources"));
+		fields.add(UiSupport.named(haveTeams, "Have strike teams or task forces"));
 		fields.add(new JLabel("Need"));
-		fields.add(needSingles);
-		fields.add(needTeams);
+		fields.add(UiSupport.named(needSingles, "Need single resources"));
+		fields.add(UiSupport.named(needTeams, "Need strike teams or task forces"));
 		return fields;
 	}
 
@@ -1316,13 +1306,14 @@ public class Ics215Panel extends JPanel {
 		fields.add(new JLabel(""));
 		fields.add(new JLabel("Single resources"));
 		fields.add(new JLabel("Strike Teams / Task Forces"));
-		fields.add(new JLabel(includeRequiredHave ? "Required" : "Manual supplemental"));
-		fields.add(firstSingles);
-		fields.add(firstTeams);
+		String firstName = includeRequiredHave ? "Required" : "Manual supplemental";
+		fields.add(new JLabel(firstName));
+		fields.add(UiSupport.named(firstSingles, firstName + " single resources"));
+		fields.add(UiSupport.named(firstTeams, firstName + " strike teams or task forces"));
 		if (includeRequiredHave) {
 			fields.add(new JLabel("Have"));
-			fields.add(secondSingles);
-			fields.add(secondTeams);
+			fields.add(UiSupport.named(secondSingles, "Have single resources"));
+			fields.add(UiSupport.named(secondTeams, "Have strike teams or task forces"));
 		}
 		return fields;
 	}

@@ -39,25 +39,7 @@ class ClueFollowUpPanel extends JPanel {
 		poc.setToolTipText("POC (point of contact): the person or resource responsible for this follow-up.");
 		briefed.setToolTipText("Select after the current POC has been informed of and briefed on the follow-up action.");
 		briefed.setSelected(clue.isFollowUpBriefed());
-		poc.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
-			/** {@inheritDoc} */
-			@Override
-			public void insertUpdate(javax.swing.event.DocumentEvent event) {
-				briefed.setSelected(false);
-			}
-
-			/** {@inheritDoc} */
-			@Override
-			public void removeUpdate(javax.swing.event.DocumentEvent event) {
-				briefed.setSelected(false);
-			}
-
-			/** {@inheritDoc} */
-			@Override
-			public void changedUpdate(javax.swing.event.DocumentEvent event) {
-				briefed.setSelected(false);
-			}
-		});
+		UiSupport.onTextChange(poc, () -> briefed.setSelected(false));
 		target = new ActionDateField(clue.getFollowUpTargetDate());
 		completed = new ActionDateField(clue.getFollowUpCompletedDate());
 		status.setText(clue.getFollowUpStatus());

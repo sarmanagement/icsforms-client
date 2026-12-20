@@ -94,7 +94,7 @@ class MedicalWorkspacePanelTest {
 
 		assertEquals(2, tabs.getTabCount());
 		assertEquals("Canine ICS 206CANINE plan", tabs.getTitleAt(0));
-		assertEquals("Veterinary facilities and routes", tabs.getTitleAt(1));
+		assertEquals("Facilities and Routes Directory", tabs.getTitleAt(1));
 		assertFalse(fieldExists(canine, "active"));
 		assertFalse(fieldExists(canine, "preparerSignature"));
 		assertFalse(fieldExists(canine, "safetySignature"));

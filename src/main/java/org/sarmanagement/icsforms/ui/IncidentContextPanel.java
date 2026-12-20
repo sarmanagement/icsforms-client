@@ -14,6 +14,7 @@ import javax.swing.JButton;
 import javax.swing.DefaultCellEditor;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JSpinner;
@@ -22,6 +23,7 @@ import javax.swing.JTextField;
 import javax.swing.table.DefaultTableModel;
 import java.awt.BorderLayout;
 import java.time.LocalDateTime;
+import org.sarmanagement.icsforms.model.UtcTimestamp;
 import java.time.format.DateTimeFormatter;
 import java.util.Date;
 import java.util.List;
@@ -53,6 +55,13 @@ public class IncidentContextPanel extends JPanel {
 
 	// Editable fields
 	private final JTextField incidentNameField = UiSupport.textField();
+	private final JTextField incidentNumberField = UiSupport.textField();
+	/** Incident number as last loaded or written, so an unchanged field never overwrites an ICS 201 edit. */
+	private String loadedIncidentNumber = "";
+	/** Period lengths, in hours, offered as end-time shortcuts. */
+	private static final int[] PERIOD_LENGTH_HOURS = {8, 12, 24};
+	/** Length, in hours, of the period offered when starting now. */
+	private static final int DEFAULT_PERIOD_HOURS = 8;
 	private final JSpinner startField = UiSupport.dateTimeSpinner();
 	private final JSpinner endField = UiSupport.dateTimeSpinner();
 	private final JTextField taskMapField = UiSupport.textField();
@@ -65,7 +74,8 @@ public class IncidentContextPanel extends JPanel {
 			return column < 3;
 		}
 	};
-	private final JTable locationsTable = new JTable(locationsModel);
+	private static final int VISIBLE_TABLE_ROWS = 5;
+	private final JTable locationsTable = UiSupport.named(new JTable(locationsModel), "Incident locations");
 	private boolean loadingLocations;
 	private boolean savingLocations;
 
@@ -86,7 +96,7 @@ public class IncidentContextPanel extends JPanel {
 			return false;
 		}
 	};
-	private final JTable historyTable = new JTable(historyTableModel);
+	private final JTable historyTable = UiSupport.named(new JTable(historyTableModel), "Incident context history");
 
 	/**
 	 * Creates the shared incident context editor.
@@ -102,17 +112,17 @@ public class IncidentContextPanel extends JPanel {
 
 		// --- Status section (read-only) ---
 		JPanel statusForm = UiSupport.formPanel();
-		statusForm.setBorder(BorderFactory.createTitledBorder("Incident Status (read-only)"));
+		UiSupport.section(statusForm, "Incident Status (read-only)");
 		UiSupport.addRow(statusForm, 0, "Incident store", filePathLabel);
 		UiSupport.addRow(statusForm, 1, "Current phase", phaseLabel);
 
 		// --- Editable context section ---
 		JPanel editForm = UiSupport.formPanel();
-		editForm.setBorder(BorderFactory.createTitledBorder("Shared Incident Context"));
-		UiSupport.addRow(editForm, 0, "Incident name", incidentNameField);
-		UiSupport.addRow(editForm, 1, "Operational period start", startField);
-		UiSupport.addRow(editForm, 2, "Operational period end", endField);
-		UiSupport.addRow(editForm, 3, "Task map / CalTopo id", taskMapField);
+		UiSupport.section(editForm, "Shared Incident Context");
+		UiSupport.addRow(editForm, 0, "Incident name",
+				UiSupport.nameAndNumberRow(incidentNameField, "Incident number", incidentNumberField));
+		UiSupport.addRow(editForm, 1, "Operational period", periodRow());
+		UiSupport.addRow(editForm, 2, "Task map / CalTopo id", taskMapField);
 
 		// Preparer / current user — plain text entry with an optional person picker.
 		JPanel userRow = new JPanel(new BorderLayout(4, 0));
@@ -122,27 +132,27 @@ public class IncidentContextPanel extends JPanel {
 		pickUserButton.setToolTipText("Select from known personnel (T-cards)");
 		pickUserButton.addActionListener(e -> UiSupport.openInstalledNamePicker(currentUserField));
 		userRow.add(pickUserButton, BorderLayout.EAST);
-		UiSupport.addRow(editForm, 4, "Preparer / current user", userRow);
-		UiSupport.addRow(editForm, 5, "Preparer position/title", currentUserPositionCombo);
+		UiSupport.addRow(editForm, 3, "Preparer / current user", userRow);
+		UiSupport.addRow(editForm, 4, "Preparer position/title", currentUserPositionCombo);
 		UiSupport.installNameAutocomplete(currentUserField, controller::getPersonnelNames,
 				selectedName -> controller.markDirty(), this::createCurrentUserPersonnelCard);
 
 		// --- Operational period history table ---
 		JPanel historyPanel = new JPanel(new BorderLayout());
-		historyPanel.setBorder(BorderFactory.createTitledBorder("Operational Period History"));
+		UiSupport.section(historyPanel, "Operational Period History");
 		historyTable.setAutoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS);
 		historyTable.setFillsViewportHeight(false);
-		historyPanel.add(new JScrollPane(historyTable), BorderLayout.CENTER);
+		historyPanel.add(new JScrollPane(showRows(historyTable, VISIBLE_TABLE_ROWS)), BorderLayout.CENTER);
 
 		JPanel locationsPanel = new JPanel(new BorderLayout(4, 4));
-		locationsPanel.setBorder(BorderFactory.createTitledBorder("Incident Locations"));
+		UiSupport.section(locationsPanel, "Incident Locations");
 		locationsTable.setFillsViewportHeight(true);
 		locationsTable.getColumnModel().getColumn(0).setCellEditor(new DefaultCellEditor(
 				new JComboBox<>(new String[]{"ICP", "Staging Area", "Base", "Other"})));
 		locationsTable.getColumnModel().getColumn(3).setMinWidth(0);
 		locationsTable.getColumnModel().getColumn(3).setMaxWidth(0);
 		locationsTable.getColumnModel().getColumn(3).setWidth(0);
-		locationsPanel.add(new JScrollPane(locationsTable), BorderLayout.CENTER);
+		locationsPanel.add(new JScrollPane(showRows(locationsTable, VISIBLE_TABLE_ROWS)), BorderLayout.CENTER);
 		JPanel locationControls = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT));
 		addLocationButton(locationControls, "Add ICP", "ICP");
 		addLocationButton(locationControls, "Add staging area", "Staging Area");
@@ -156,6 +166,8 @@ public class IncidentContextPanel extends JPanel {
 			}
 		});
 		locationControls.add(removeLocation);
+		TableActions.enableOnSelection(locationsTable, removeLocation);
+		TableActions.installContextMenu(locationsTable, removeLocation);
 		locationsPanel.add(locationControls, BorderLayout.SOUTH);
 		locationsModel.addTableModelListener(event -> {
 			if (!loadingLocations && !savingLocations) {
@@ -183,11 +195,119 @@ public class IncidentContextPanel extends JPanel {
 	}
 
 	/**
+	 * Builds the operational period editor: start and end fields, plus one-click shortcuts to start now and to set
+	 * the end 8, 12 or 24 hours after the start.
+	 *
+	 * @return panel holding the labelled date/time fields and shortcut buttons.
+	 */
+	private JPanel periodRow() {
+		JPanel fields = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 6, 0));
+		fields.setOpaque(false);
+		fields.add(UiSupport.label("Start", startField));
+		fields.add(startField);
+		fields.add(UiSupport.label("End", endField));
+		fields.add(endField);
+
+		JPanel shortcuts = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 6, 0));
+		shortcuts.setOpaque(false);
+		JButton startNow = new JButton("Start now");
+		startNow.setToolTipText("Start the period now and end it at the hour nearest 8 hours from now");
+		startNow.addActionListener(event -> startPeriodNow());
+		shortcuts.add(startNow);
+		shortcuts.add(new JLabel("End after:"));
+		for (int hours : PERIOD_LENGTH_HOURS) {
+			JButton button = new JButton(hours + " h");
+			button.setToolTipText("End the period " + hours + " hours after its start");
+			button.getAccessibleContext().setAccessibleName("End " + hours + " hours after start");
+			button.addActionListener(event -> setPeriodLength(hours));
+			shortcuts.add(button);
+		}
+
+		JPanel row = new JPanel();
+		row.setLayout(new javax.swing.BoxLayout(row, javax.swing.BoxLayout.Y_AXIS));
+		row.setOpaque(false);
+		fields.setAlignmentX(LEFT_ALIGNMENT);
+		shortcuts.setAlignmentX(LEFT_ALIGNMENT);
+		row.add(fields);
+		row.add(Box.createVerticalStrut(3));
+		row.add(shortcuts);
+		return row;
+	}
+
+	/**
+	 * Starts the operational period at the current minute and ends it at the hour nearest eight hours later.
+	 */
+	private void startPeriodNow() {
+		LocalDateTime start = UtcTimestamp.now().withSecond(0).withNano(0);
+		applyPeriod(start, defaultPeriodEnd(start, UiSupport.getDateTimeDisplayZone()));
+	}
+
+	/**
+	 * Ends the operational period a number of hours after its current start, starting now when no start is set.
+	 *
+	 * @param hours period length in hours.
+	 */
+	private void setPeriodLength(int hours) {
+		LocalDateTime start = UiSupport.readDateTime(startField);
+		if (start == null) {
+			start = UtcTimestamp.now().withSecond(0).withNano(0);
+		}
+		applyPeriod(start, start.plusHours(hours));
+	}
+
+	/**
+	 * Shows a period in the editors and records the change.
+	 *
+	 * @param start period start in UTC.
+	 * @param end period end in UTC.
+	 */
+	private void applyPeriod(LocalDateTime start, LocalDateTime end) {
+		startField.setValue(AppController.toDate(start));
+		endField.setValue(AppController.toDate(end));
+		editorCommitGuard.commitField(this::flushToModel);
+	}
+
+	/**
+	 * Computes the default end of a period starting at the given time: the whole hour, in the display zone, nearest
+	 * to eight hours after the start.
+	 *
+	 * @param start period start in UTC.
+	 * @param zone zone in which hours are rounded.
+	 * @return period end in UTC.
+	 */
+	static LocalDateTime defaultPeriodEnd(LocalDateTime start, java.time.ZoneId zone) {
+		java.time.ZonedDateTime target = start.atOffset(java.time.ZoneOffset.UTC).atZoneSameInstant(zone)
+				.plusHours(DEFAULT_PERIOD_HOURS);
+		java.time.ZonedDateTime hour = target.truncatedTo(java.time.temporal.ChronoUnit.HOURS);
+		if (target.getMinute() >= 30) {
+			hour = hour.plusHours(1);
+		}
+		return hour.withZoneSameInstant(java.time.ZoneOffset.UTC).toLocalDateTime();
+	}
+
+	/**
+	 * Sizes a table's scroll viewport to show a number of rows without scrolling.
+	 *
+	 * @param table
+	 *            table to size.
+	 * @param rows
+	 *            rows to keep visible by default.
+	 * @return the same table.
+	 */
+	private static JTable showRows(JTable table, int rows) {
+		table.setPreferredScrollableViewportSize(
+				new java.awt.Dimension(table.getPreferredScrollableViewportSize().width, table.getRowHeight() * rows));
+		return table;
+	}
+
+	/**
 	 * Loads field values from the model.
 	 */
 	public void refreshFromModel() {
 		IncidentContext context = controller.getData().getIncidentContext();
 		incidentNameField.setText(nullSafe(context.getIncidentName()));
+		incidentNumberField.setText(nullSafe(controller.getData201().getIncidentNumber()));
+		loadedIncidentNumber = incidentNumberField.getText();
 		UiSupport.loadDateTime(startField, context.getOperationalPeriodStart());
 		UiSupport.loadDateTime(endField, context.getOperationalPeriodEnd());
 		taskMapField.setText(nullSafe(context.getTaskMap()));
@@ -247,6 +367,10 @@ public class IncidentContextPanel extends JPanel {
 	private void flushToModel() {
 		IncidentContext context = controller.getData().getIncidentContext();
 		context.setIncidentName(incidentNameField.getText().trim());
+		if (!incidentNumberField.getText().equals(loadedIncidentNumber)) {
+			controller.getData201().setIncidentNumber(incidentNumberField.getText().trim());
+			loadedIncidentNumber = incidentNumberField.getText();
+		}
 		context.setOperationalPeriodStart(UiSupport.readDateTime(startField));
 		context.setOperationalPeriodEnd(UiSupport.readDateTime(endField));
 		context.setTaskMap(taskMapField.getText().trim());
@@ -265,7 +389,16 @@ public class IncidentContextPanel extends JPanel {
 	 */
 	private void addLocationButton(JPanel controls, String label, String type) {
 		JButton button = new JButton(label);
-		button.addActionListener(event -> locationsModel.addRow(new Object[]{type, "", "", ""}));
+		button.addActionListener(event -> {
+			if ("ICP".equals(type) && hasIcp() && JOptionPane.showConfirmDialog(this,
+					"An ICP is already recorded for this incident. An incident normally has one ICP; add a second"
+							+ " only if the ICP moved and you want to keep both locations.\n\nAdd another ICP?",
+					"Second ICP", JOptionPane.YES_NO_OPTION,
+					JOptionPane.WARNING_MESSAGE) != JOptionPane.YES_OPTION) {
+				return;
+			}
+			locationsModel.addRow(new Object[]{type, "", "", ""});
+		});
 		controls.add(button);
 	}
 
@@ -290,6 +423,20 @@ public class IncidentContextPanel extends JPanel {
 	}
 
 	/**
+	 * Reports whether the location table already contains an ICP.
+	 *
+	 * @return true when any row has the ICP type.
+	 */
+	private boolean hasIcp() {
+		for (int row = 0; row < locationsModel.getRowCount(); row++) {
+			if ("ICP".equals(String.valueOf(locationsModel.getValueAt(row, 0)))) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
 	 * Applies edited table rows to the active incident while retaining location identifiers.
 	 */
 	private void saveIncidentLocations() {
@@ -300,6 +447,12 @@ public class IncidentContextPanel extends JPanel {
 			for (int row = 0; row < locationsModel.getRowCount(); row++) {
 				IncidentLocation location = new IncidentLocation(
 						String.valueOf(locationsModel.getValueAt(row, 3)));
+				// The table has no coordinate columns, so carry them over from the stored location.
+				for (IncidentLocation stored : controller.getData().getIncidentLocations()) {
+					if (stored != null && stored.getId().equals(location.getId()) && stored.hasCoordinates()) {
+						location.setCoordinates(stored.getLatitude(), stored.getLongitude());
+					}
+				}
 				location.setType(String.valueOf(locationsModel.getValueAt(row, 0)));
 				location.setName(String.valueOf(locationsModel.getValueAt(row, 1)));
 				location.setAddress(String.valueOf(locationsModel.getValueAt(row, 2)));

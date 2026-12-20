@@ -21,8 +21,6 @@ import javax.swing.JTable;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.RowFilter;
-import javax.swing.event.DocumentEvent;
-import javax.swing.event.DocumentListener;
 import javax.swing.table.AbstractTableModel;
 import javax.swing.table.TableRowSorter;
 import java.awt.BorderLayout;
@@ -159,7 +157,7 @@ public class CommunicationsRolePanel extends JPanel {
 	 */
 	public void refreshFromModel() {
 		AppData data = controller.getData();
-		if (!refreshState.roleChanged(data, planBadges.displayInputs(data), data.getForm205(), data.getAllAssignmentResources(),
+		if (!refreshState.roleChanged(data, data.getForm201().getIncidentNumber(), planBadges.displayInputs(data), data.getForm205(), data.getAllAssignmentResources(),
 				data.getSarTaskAssignments(), ChannelLinkSource.links(data),
 				data.getCommunicationsReview(), data.getPlanReviewStatus(PlanReviewArea.COMMUNICATIONS),
 				editorDirty)) {
@@ -171,7 +169,7 @@ public class CommunicationsRolePanel extends JPanel {
 		if (selectedId.isBlank()) {
 			selectedId = loadedChannelId;
 		}
-		RolePanelSupport.banner(banner, "COMMUNICATIONS UNIT", data.getIncidentContext().getIncidentName(),
+		RolePanelSupport.banner(banner, "COMMUNICATIONS UNIT", RolePanelSupport.incidentLabel(data),
 				"Radio checks are explicit operator assertions; programming and coverage are not inferred");
 		planBadges.refreshFromModel(data);
 		channelModel.setRows(data.getForm205().getChannels());
@@ -257,7 +255,7 @@ public class CommunicationsRolePanel extends JPanel {
 	 */
 	private JSplitPane buildBody() {
 		JPanel inventory = new JPanel(new BorderLayout(4, 4));
-		inventory.setBorder(javax.swing.BorderFactory.createTitledBorder("Channel inventory"));
+		UiSupport.section(inventory, "Channel inventory");
 		JPanel search = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEADING));
 		search.add(new JLabel("Filter"));
 		filter.getAccessibleContext().setAccessibleName("Filter communications channels");
@@ -301,46 +299,9 @@ public class CommunicationsRolePanel extends JPanel {
 				loadSelectedChannel();
 			}
 		});
-		filter.getDocument().addDocumentListener(new DocumentListener() {
-			/** {@inheritDoc} */
-			@Override
-			public void insertUpdate(DocumentEvent event) {
-				applyFilter();
-			}
-
-			/** {@inheritDoc} */
-			@Override
-			public void removeUpdate(DocumentEvent event) {
-				applyFilter();
-			}
-
-			/** {@inheritDoc} */
-			@Override
-			public void changedUpdate(DocumentEvent event) {
-				applyFilter();
-			}
-		});
-		DocumentListener dirtyListener = new DocumentListener() {
-			/** {@inheritDoc} */
-			@Override
-			public void insertUpdate(DocumentEvent event) {
-				markEditorDirty();
-			}
-
-			/** {@inheritDoc} */
-			@Override
-			public void removeUpdate(DocumentEvent event) {
-				markEditorDirty();
-			}
-
-			/** {@inheritDoc} */
-			@Override
-			public void changedUpdate(DocumentEvent event) {
-				markEditorDirty();
-			}
-		};
+		UiSupport.onTextChange(filter, this::applyFilter);
 		for (javax.swing.text.JTextComponent field : List.of(coverage, relay, checkedBy, checkNotes)) {
-			field.getDocument().addDocumentListener(dirtyListener);
+			UiSupport.onTextChange(field, this::markEditorDirty);
 		}
 		checkStatus.addActionListener(event -> markEditorDirty());
 	}

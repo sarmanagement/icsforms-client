@@ -24,6 +24,16 @@ class RackHeaderTest {
 	}
 
 	@Test
+	void defaultHeadersAreOnlyIcpAvailableAssignedAndOutOfService() {
+		for (IapPhase phase : IapPhase.values()) {
+			List<TCard> cards = new ArrayList<>();
+			AppController.ensureDefaultHeaderCards(cards, phase);
+			assertEquals(List.of("ICP", "Available", "Assigned", "Out of Service"),
+					cards.stream().map(TCard::getDisplayLabel).toList());
+		}
+	}
+
+	@Test
 	void rackShowsOneColumnPerLabelInCanonicalOrder() {
 		List<TCard> cards = new ArrayList<>();
 		for (String label : List.of("Out of Service", "Available", "Assigned", "ICP", "Available", "ICP")) {

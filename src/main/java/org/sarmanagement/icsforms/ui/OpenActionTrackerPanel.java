@@ -60,6 +60,7 @@ public class OpenActionTrackerPanel extends JPanel {
 	 */
 	public OpenActionTrackerPanel(AppController controller) {
 		super(new BorderLayout(8, 8));
+		UiSupport.named(table, "Open actions");
 		this.controller = controller;
 		setBorder(BorderFactory.createTitledBorder("Open Action Tracker — ICS 233"));
 		table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
@@ -90,10 +91,7 @@ public class OpenActionTrackerPanel extends JPanel {
 				}
 			}
 		});
-		JPanel header = new JPanel(new FlowLayout(FlowLayout.LEFT));
-		header.add(new JLabel("Show"));
-		header.add(filter);
-		header.add(new JLabel("POC = responsible point of contact. Only the current POC is retained."));
+		JPanel header = UiSupport.buttonBar(FlowLayout.LEFT, new JLabel("Show"), filter, new JLabel("POC = responsible point of contact. Only the current POC is retained."));
 		filter.addActionListener(event -> refreshFromModel());
 		add(header, BorderLayout.NORTH);
 		add(new JScrollPane(table), BorderLayout.CENTER);
@@ -107,6 +105,8 @@ public class OpenActionTrackerPanel extends JPanel {
 		buttons.add(add);
 		buttons.add(edit);
 		buttons.add(remove);
+		TableActions.enableOnSelection(table, edit, remove);
+		TableActions.installContextMenu(table, edit, remove);
 		add(buttons, BorderLayout.SOUTH);
 		refreshFromModel();
 	}
@@ -253,25 +253,7 @@ public class OpenActionTrackerPanel extends JPanel {
 	 * @param briefed briefing checkbox
 	 */
 	static void resetBriefingOnPocEdit(JTextField poc, JCheckBox briefed) {
-		poc.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
-			/** {@inheritDoc} */
-			@Override
-			public void insertUpdate(javax.swing.event.DocumentEvent event) {
-				briefed.setSelected(false);
-			}
-
-			/** {@inheritDoc} */
-			@Override
-			public void removeUpdate(javax.swing.event.DocumentEvent event) {
-				briefed.setSelected(false);
-			}
-
-			/** {@inheritDoc} */
-			@Override
-			public void changedUpdate(javax.swing.event.DocumentEvent event) {
-				briefed.setSelected(false);
-			}
-		});
+		UiSupport.onTextChange(poc, () -> briefed.setSelected(false));
 	}
 
 	/**

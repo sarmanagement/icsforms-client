@@ -431,6 +431,29 @@ class TCardSyncAndCsvTest {
 				"Task assignment must override org chart sourceRef; was: " + alice.getSourceRef());
 	}
 
+	@Test
+	void syncTCardsKeepsDemobilizedStatusForResourceOnActiveTask() {
+		AppData data = new AppData();
+		AppController ctrl = TestAppController.create(data);
+		SarTaskAssignment task = new SarTaskAssignment();
+		task.setAssignmentId("task-1");
+		task.setTaskLifecycleStatus("Assigned - On Task");
+		SarTaskResource res = new SarTaskResource();
+		res.setName("Alice Johnson");
+		res.setCardType(TCardType.PERSONNEL);
+		task.setResourcesAssigned(new ArrayList<>(List.of(res)));
+		data.getSarTaskAssignments().add(task);
+
+		ctrl.syncTCards();
+		TCard alice = data.getTCards().stream().filter(c -> "Alice Johnson".equals(c.getPersonName())).findFirst()
+				.get();
+		assertEquals("Assigned", alice.getStatus());
+
+		alice.setStatus("Demobilized");
+		ctrl.syncTCards();
+		assertEquals("Demobilized", alice.getStatus(), "Task sync must not override a demobilized resource");
+	}
+
 	/**
 	 * A resource entry with a stale non-PERSONNEL cardType whose name matches a
 	 * known person must be corrected to PERSONNEL rather than creating a phantom

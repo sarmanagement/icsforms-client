@@ -7,15 +7,14 @@ package org.sarmanagement.icsforms.model;
  * <ul>
  * <li>{@link #PRE_OP} – pre-operational planning: the team is preparing for a
  * potential or anticipated incident. No ICS 201 has been generated yet;
- * resources may be placed in an "Ordered" status on the T-card rack.</li>
+ * resources may be placed in a requested status.</li>
  * <li>{@link #INITIAL_RESPONSE} – initial incident response: an ICS 201
  * Incident Briefing is the primary capture tool. The 201 is fully editable; ICS
  * 202 and ICS 204 are also available for concurrent planning. Resources may
- * still be in an "Ordered" status.</li>
+ * still be requested or enroute.</li>
  * <li>{@link #DURING_OP} – subsequent full operational period: the ICS 201 from
  * the initial response is locked (read-only) and attached to the IAP as a
- * historical record. ICS 202 and ICS 204 are the primary operational forms. The
- * "Ordered" rack column is hidden when empty.</li>
+ * historical record. ICS 202 and ICS 204 are the primary operational forms.</li>
  * </ul>
  */
 public enum IapPhase {

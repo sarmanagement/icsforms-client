@@ -281,6 +281,110 @@ class MainFrameDataRetentionTest {
 		}
 	}
 
+	@Test
+	void retainedDraftConflictIsMarkedRedAndResolvedThroughTheConflictDialog() throws Exception {
+		assumeFalse(GraphicsEnvironment.isHeadless());
+		try (FileIncidentStore store = new FileIncidentStore(directory)) {
+			AppData data = populatedIncident(IncidentMode.GENERIC);
+			data.getForm202().setCommandEmphasis("Shared value");
+			var id = store.create(data);
+			SwingUtilities.invokeAndWait(() -> {
+				MainFrame frame = new MainFrame(data, store, id, new PdfExportService(),
+						new IncidentValidator(), directory);
+				try {
+					frame.openWorkspace(WorkspaceDestination.of(WorkspaceId.ICS_202));
+					JTextArea editor = (JTextArea) field(field(frame, "ics202Panel"), "commandEmphasisArea");
+					java.awt.Color original = editor.getBackground();
+					editor.setText("My draft");
+					invoke(frame, "attachPendingDraftListeners", java.awt.Component.class, editor);
+					setField(frame, "pendingEditorConflict", true);
+					((java.util.Map<java.awt.Component, String>) field(frame, "pendingDraftSharedText")).put(editor,
+							"Shared value");
+					invoke(frame, "markPendingDraft", java.awt.Component.class, editor);
+					assertNotEquals(original, editor.getBackground());
+					assertNotNull(editor.getToolTipText());
+
+					List<DraftConflictDialog.Conflict> seen = new java.util.ArrayList<>();
+					frame.setDraftConflictResolver(conflicts -> {
+						seen.addAll(conflicts);
+						return null;
+					});
+					frame.openWorkspace(WorkspaceDestination.of(WorkspaceId.ICS_201));
+					assertEquals(1, seen.size());
+					assertEquals("My draft", seen.get(0).draft());
+					assertEquals("Shared value", seen.get(0).shared());
+					assertSame(field(frame, "ics202Panel"), ((JTabbedPane) field(frame, "tabs")).getSelectedComponent());
+					assertNotEquals(original, editor.getBackground());
+
+					frame.setDraftConflictResolver(conflicts -> List.of("Chosen value"));
+					frame.openWorkspace(WorkspaceDestination.of(WorkspaceId.ICS_201));
+					assertEquals(original, editor.getBackground());
+					assertNotSame(field(frame, "ics202Panel"), ((JTabbedPane) field(frame, "tabs")).getSelectedComponent());
+					assertEquals("Chosen value", data.getForm202().getCommandEmphasis());
+				} catch (Exception exception) {
+					throw new AssertionError(exception);
+				} finally {
+					((Timer) field(field(frame, "controller"), "autosaveTimer")).stop();
+					frame.dispose();
+				}
+			});
+		}
+	}
+
+	@Test
+	void incidentNameAndNumberTypedOnTheSharedTabAppearOnIcs201() throws Exception {
+		assumeFalse(GraphicsEnvironment.isHeadless());
+		try (FileIncidentStore store = new FileIncidentStore(directory)) {
+			AppData data = populatedIncident(IncidentMode.SAR);
+			data.setIapPhase(org.sarmanagement.icsforms.model.IapPhase.INITIAL_RESPONSE);
+			data.getForm201().setIncidentNumber("OLD-1");
+			data.getIncidentContext().setIncidentName("Old name");
+			var id = store.create(data);
+			SwingUtilities.invokeAndWait(() -> {
+				MainFrame frame = new MainFrame(data, store, id, new PdfExportService(),
+						new IncidentValidator(), directory);
+				try {
+					frame.openWorkspace(WorkspaceDestination.of(WorkspaceId.SHARED));
+					Object shared = field(frame, "incidentContextPanel");
+					((JTextField) field(shared, "incidentNameField")).setText("Typed name");
+					((JTextField) field(shared, "incidentNumberField")).setText("INC-77");
+					javax.swing.JTabbedPane tabPane = (javax.swing.JTabbedPane) field(frame, "tabs");
+					Object panel201 = field(frame, "ics201Panel");
+					tabPane.setSelectedComponent((java.awt.Component) panel201);
+					assertEquals("Typed name", ((JTextField) field(panel201, "incidentNameField")).getText());
+					assertEquals("INC-77", ((JTextField) field(panel201, "incidentNumberField")).getText());
+					tabPane.setSelectedComponent((java.awt.Component) shared);
+					((JTextField) field(shared, "incidentNumberField")).setText("INC-78");
+					tabPane.setSelectedComponent((java.awt.Component) panel201);
+					assertEquals("INC-78", ((JTextField) field(panel201, "incidentNumberField")).getText());
+				} catch (Exception exception) {
+					throw new AssertionError(exception);
+				} finally {
+					((Timer) field(field(frame, "controller"), "autosaveTimer")).stop();
+					frame.dispose();
+				}
+			});
+		}
+	}
+
+	/**
+	 * Invokes a private single-argument method reflectively.
+	 *
+	 * @param owner object that owns the method.
+	 * @param name method name.
+	 * @param type parameter type.
+	 * @param argument argument value.
+	 */
+	private static void invoke(Object owner, String name, Class<?> type, Object argument) {
+		try {
+			var method = owner.getClass().getDeclaredMethod(name, type);
+			method.setAccessible(true);
+			method.invoke(owner, argument);
+		} catch (ReflectiveOperationException exception) {
+			throw new AssertionError(exception);
+		}
+	}
+
 	/**
 	 * Populates nonempty independent collections so a stale refresh cannot silently pass an empty-fixture test.
 	 *
@@ -372,13 +476,13 @@ class MainFrameDataRetentionTest {
 	 */
 	private static List<EditorCase> editorCases() {
 		return List.of(
-				new EditorCase("incidentContextPanel", WorkspaceDestination.of(WorkspaceId.SHARED), List.of("taskMapField")),
+				new EditorCase("incidentContextPanel", WorkspaceDestination.of(WorkspaceId.SHARED), List.of("incidentNumberField", "taskMapField")),
 				new EditorCase("organizationalChartPanel", WorkspaceDestination.of(WorkspaceId.ORG_CHART),
 						List.of("pioNameField", "pioRadioField", "pioPhoneField")),
 				new EditorCase("ics201Panel", WorkspaceDestination.of(WorkspaceId.ICS_201),
-						List.of("incidentNumberField", "mapSketchArea", "situationSummaryArea", "objectivesArea")),
+						List.of("mapSketchArea", "situationSummaryArea", "objectivesArea")),
 				new EditorCase("ics202Panel", WorkspaceDestination.of(WorkspaceId.ICS_202),
-						List.of("commandEmphasisArea", "situationalAwarenessArea", "additionalFormsArea")),
+						List.of("commandEmphasisArea", "situationalAwarenessArea", "additionalFormsField")),
 				new EditorCase("ics204Panel", WorkspaceDestination.of(WorkspaceId.ICS_204),
 						List.of("sharedAssignmentArea", "specialInstructionsArea")),
 				new EditorCase("ics205Panel", WorkspaceDestination.of(WorkspaceId.ICS_205),
@@ -390,7 +494,7 @@ class MainFrameDataRetentionTest {
 				new EditorCase("canineMedicalPanel", WorkspaceDestination.canineMedicalPlan(),
 						List.of("procedures", "aidStations", "transportServices", "capabilityNotes", "poisonContact", "onsiteVet")),
 				new EditorCase("safetyPanel", WorkspaceDestination.of(WorkspaceId.SAFETY),
-						List.of("incidentNumberField", "safetyOfficerField", "operationsChiefField", "freeText",
+						List.of("operationsChiefField", "freeText",
 								"generalRequirements", "sitePlanName", "sitePlanLocation", "sitePlanRevision")));
 	}
 

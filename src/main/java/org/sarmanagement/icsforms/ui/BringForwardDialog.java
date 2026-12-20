@@ -97,6 +97,8 @@ public final class BringForwardDialog extends JDialog {
 		apply.addActionListener(event -> applySelection());
 		actions.add(cancel);
 		actions.add(apply);
+		UiSupport.mnemonic(apply, 'B');
+		UiSupport.installDialogKeys(this, apply, cancel);
 		content.add(actions, BorderLayout.SOUTH);
 		setContentPane(content);
 		if (controller.getStore() != null) {

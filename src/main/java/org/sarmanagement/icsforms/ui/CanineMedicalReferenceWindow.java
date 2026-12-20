@@ -51,7 +51,7 @@ public final class CanineMedicalReferenceWindow {
 				WINDOWS.remove(incident);
 			}
 		});
-		UiSupport.registerIncidentWindow(frame, incident, false);
+		IncidentWindowRegistry.registerIncidentWindow(frame, incident, false);
 		WINDOWS.put(incident, frame);
 		frame.setVisible(true);
 		return frame;

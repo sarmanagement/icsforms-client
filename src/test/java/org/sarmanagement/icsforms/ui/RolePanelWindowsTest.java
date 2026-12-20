@@ -67,7 +67,7 @@ class RolePanelWindowsTest {
 		try {
 			assertEquals(8, frames.size());
 			assertTrue(frames.stream().allMatch(JFrame::isDisplayable));
-			assertEquals(6, UiSupport.outstandingIncidentWindows(null, data).size());
+			assertEquals(6, IncidentWindowRegistry.outstandingIncidentWindows(null, data).size());
 			HashSet<Integer> signatures = new HashSet<>();
 			for (JFrame frame : frames) {
 				BufferedImage image = (BufferedImage) frame.getIconImages().get(0);

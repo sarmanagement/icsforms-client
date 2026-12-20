@@ -17,7 +17,6 @@ import org.sarmanagement.icsforms.safety.SafetyHazardCsvService;
 import org.sarmanagement.icsforms.safety.SafetyHazardLibraryService;
 import org.sarmanagement.icsforms.safety.SafetyMessageComposer;
 
-import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
@@ -47,6 +46,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
+import java.util.function.Supplier;
 
 /**
  * Shared safety workspace for the ICS 215A, ICS 208, and SAR hazard reports.
@@ -64,8 +64,11 @@ public class SafetyPanel extends JPanel {
 	private final JTextField operationsChiefField = new JTextField();
 	private final JTextField analysisPreparedField = new JTextField();
 	private final JLabel hazardReportCoverage = new JLabel("No SAR-reported hazards to account for.");
-	private final JPanel reportedHazardsPanel;
 	private final JPanel messagePanel;
+	/** Scrolling tab page that hosts the reported-hazards panel. */
+	private final JScrollPane reportedHazardsPage;
+	/** Scrolling tab page that hosts the ICS 208 message panel. */
+	private final JScrollPane messagePage;
 	private final DefaultTableModel analysisTableModel = new DefaultTableModel(
 			new String[] {"Incident Area", "Hazards / Risks", "Mitigations"}, 0) {
 		@Override
@@ -73,7 +76,8 @@ public class SafetyPanel extends JPanel {
 			return false;
 		}
 	};
-	private final JTable analysisTable = new JTable(analysisTableModel);
+	private final JTable analysisTable = UiSupport.named(new JTable(analysisTableModel),
+			"Job hazard analysis steps");
 	private final JComboBox<Ics208Form.AuthorRole> authorRole = new JComboBox<>(Ics208Form.AuthorRole.values());
 	private final JComboBox<Ics208Form.MessageMode> messageMode = new JComboBox<>(Ics208Form.MessageMode.values());
 	private final JTextArea freeText = textArea(5);
@@ -85,7 +89,7 @@ public class SafetyPanel extends JPanel {
 			return false;
 		}
 	};
-	private final JTable messageTable = new JTable(messageTableModel);
+	private final JTable messageTable = UiSupport.named(new JTable(messageTableModel), "Safety messages");
 	private final JComboBox<String> sitePlanRequired = new JComboBox<>(new String[] {"Not answered", "Yes", "No"});
 	private final JTextField sitePlanName = new JTextField();
 	private final JTextField sitePlanLocation = new JTextField();
@@ -107,10 +111,11 @@ public class SafetyPanel extends JPanel {
 			return false;
 		}
 	};
-	private final JTable reportTable = new JTable(reportTableModel);
+	private final JTable reportTable = UiSupport.named(new JTable(reportTableModel), "Safety reports");
 	private final List<HazardReportSource> reportSources = new ArrayList<>();
 	private List<String> displayedReportIds = List.of();
 	private Consumer<String> exportRequest = this::exportPdf;
+	private boolean loading;
 
 	/**
 	 * Creates the shared Safety workspace.
@@ -121,11 +126,13 @@ public class SafetyPanel extends JPanel {
 		super(new BorderLayout());
 		this.controller = controller;
 		editorCommitGuard = controller.createEditorCommitGuard();
-		sections.addTab("ICS 215A Analysis", buildAnalysisPanel());
-		reportedHazardsPanel = buildReportsPanel();
+		sections.addTab("ICS 215A Analysis", UiSupport.verticalScroll(buildAnalysisPanel()));
+		JPanel reportedHazardsPanel = buildReportsPanel();
 		messagePanel = buildMessagePanel();
-		sections.addTab("Reported SAR Hazards", reportedHazardsPanel);
-		sections.addTab("ICS 208 Message / Plan", messagePanel);
+		reportedHazardsPage = UiSupport.verticalScroll(reportedHazardsPanel);
+		messagePage = UiSupport.verticalScroll(messagePanel);
+		sections.addTab("Reported SAR Hazards", reportedHazardsPage);
+		sections.addTab("ICS 208 Message / Plan", messagePage);
 		configureReportedHazardsTab(controller.getIncidentMode() == IncidentMode.SAR);
 		JPanel heading = new JPanel(new BorderLayout());
 		heading.add(new PlanReviewStrip(controller, org.sarmanagement.icsforms.model.PlanReviewArea.SAFETY,
@@ -136,6 +143,84 @@ public class SafetyPanel extends JPanel {
 		add(heading, BorderLayout.NORTH);
 		add(sections, BorderLayout.CENTER);
 		bringForward.setEnabled(controller.canReusePlans());
+		watchEditorFields();
+	}
+
+	/**
+	 * Commits each edited field to the model as it changes so the document is marked dirty and autosave runs.
+	 */
+	private void watchEditorFields() {
+		Supplier<Ics215aForm> analysis = () -> controller.getData().getForm215a();
+		Supplier<Ics208Form> message = () -> controller.getData().getForm208();
+		watch(operationsChiefField, value -> analysis.get().setOperationsSectionChiefName(value.trim()));
+		watchDateTime(analysisPreparedField, value -> analysis.get().setPreparedDateTime(value));
+		watch(freeText, value -> message.get().setFreeText(value));
+		watch(generalRequirements, value -> message.get().setGeneralRequirements(value));
+		watch(sitePlanName, value -> message.get().getSiteSafetyPlan().setPlanName(value.trim()));
+		watch(sitePlanLocation, value -> message.get().getSiteSafetyPlan().setLocatedAt(value.trim()));
+		watch(sitePlanRevision, value -> message.get().getSiteSafetyPlan().setRevision(value.trim()));
+		watch(sitePlanPreparer, value -> message.get().getSiteSafetyPlan().setPreparedByName(value.trim()));
+		watch(sitePlanPreparerTitle,
+				value -> message.get().getSiteSafetyPlan().setPreparedByPositionTitle(value.trim()));
+		watch(sitePlanSignature, value -> message.get().getSiteSafetyPlan().setPreparedBySignature(value.trim()));
+		watchDateTime(sitePlanPreparedDateTime, value -> message.get().getSiteSafetyPlan().setPreparedDateTime(value));
+		watch(preparedBy, value -> message.get().setPreparedByName(value.trim()));
+		watch(preparedByPosition, value -> message.get().setPreparedByPositionTitle(value.trim()));
+		watch(preparedBySignature, value -> message.get().setPreparedBySignature(value.trim()));
+		watchDateTime(preparedDateTime, value -> message.get().setPreparedDateTime(value));
+		authorRole.addActionListener(event -> commitChange(() -> {
+			message.get().setAuthorRole((Ics208Form.AuthorRole) authorRole.getSelectedItem());
+			message.get().setMessageType(
+					message.get().getAuthorRole() == Ics208Form.AuthorRole.HAZARDOUS_MATERIALS_GROUP_SUPERVISOR
+							? Ics208Form.MessageType.HAZARDOUS_MATERIALS_SITE_SAFETY_PLAN
+							: Ics208Form.MessageType.SAFETY_MESSAGE_PLAN);
+		}));
+		messageMode.addActionListener(
+				event -> commitChange(() -> message.get().setMessageMode((Ics208Form.MessageMode) messageMode.getSelectedItem())));
+		sitePlanRequired.addActionListener(event -> commitChange(() -> {
+			String answer = (String) sitePlanRequired.getSelectedItem();
+			message.get().setSiteSafetyPlanRequired(
+					"Yes".equals(answer) ? Boolean.TRUE : "No".equals(answer) ? Boolean.FALSE : null);
+		}));
+	}
+
+	/**
+	 * Commits a text field's value whenever it changes.
+	 *
+	 * @param component edited text component.
+	 * @param update applies the current text to the model.
+	 */
+	private void watch(javax.swing.text.JTextComponent component, Consumer<String> update) {
+		UiSupport.onTextChange(component, () -> commitChange(() -> update.accept(component.getText())));
+	}
+
+	/**
+	 * Commits a typed date/time once it is blank or complete; a partial entry stays in the field as a draft.
+	 *
+	 * @param component edited text field.
+	 * @param update applies the parsed value to the model.
+	 */
+	private void watchDateTime(JTextField component, Consumer<LocalDateTime> update) {
+		UiSupport.onTextChange(component, () -> {
+			String text = component.getText();
+			LocalDateTime parsed = parseDateTime(text);
+			if (parsed != null || text.isBlank()) {
+				commitChange(() -> update.accept(parsed));
+			} else if (!loading) {
+				controller.markEditorDraftDirty();
+			}
+		});
+	}
+
+	/**
+	 * Applies a single edit to the model unless the panel is loading values from it.
+	 *
+	 * @param update exact model change.
+	 */
+	private void commitChange(Runnable update) {
+		if (!loading) {
+			editorCommitGuard.commitField(update);
+		}
 	}
 
 	/**
@@ -154,9 +239,9 @@ public class SafetyPanel extends JPanel {
 	 */
 	private void configureReportedHazardsTab(boolean visible) {
 		Component selected = sections.getSelectedComponent();
-		int index = sections.indexOfComponent(reportedHazardsPanel);
+		int index = sections.indexOfComponent(reportedHazardsPage);
 		if (visible && index < 0) {
-			sections.insertTab("Reported SAR Hazards", null, reportedHazardsPanel, null, 1);
+			sections.insertTab("Reported SAR Hazards", null, reportedHazardsPage, null, 1);
 		} else if (!visible && index >= 0) {
 			sections.removeTabAt(index);
 		}
@@ -171,12 +256,26 @@ public class SafetyPanel extends JPanel {
 	 * Loads safety form values into the panel.
 	 */
 	public void refreshFromModel() {
+		loading = true;
+		try {
+			loadFromModel();
+		} finally {
+			loading = false;
+		}
+		editorCommitGuard.rebase();
+	}
+
+	/**
+	 * Copies model values into the controls.
+	 */
+	private void loadFromModel() {
 		PlanReviewStrip.refreshAll(this);
 		bringForward.setEnabled(controller.canReusePlans());
 		AppData data = controller.getData();
 		Ics215aForm analysis = data.getForm215a();
-		incidentNumberField.setText(analysis.getIncidentNumber());
-		safetyOfficerField.setText(analysis.getSafetyOfficerName());
+		incidentNumberField.setText(sharedIncidentNumber(data));
+		safetyOfficerField.setText(MedicalRoleSupport.safetyOfficerName(data).isBlank() ? analysis.getSafetyOfficerName()
+				: MedicalRoleSupport.safetyOfficerName(data));
 		operationsChiefField.setText(analysis.getOperationsSectionChiefName());
 		analysisPreparedField.setText(isoDateTime(analysis.getPreparedDateTime()));
 		analysisTableModel.setRowCount(0);
@@ -212,7 +311,6 @@ public class SafetyPanel extends JPanel {
 		refreshCoverage(data);
 		refreshReportedHazards(data);
 		configureReportedHazardsTab(data.getIncidentMode() == IncidentMode.SAR);
-		editorCommitGuard.rebase();
 	}
 
 	/**
@@ -225,12 +323,24 @@ public class SafetyPanel extends JPanel {
 	}
 
 	/**
+	 * Resolves the incident number shared with the Shared tab and ICS 201, falling back to a number saved on the
+	 * ICS 215A by older versions.
+	 *
+	 * @param data incident data.
+	 * @return incident number, possibly blank.
+	 */
+	private static String sharedIncidentNumber(AppData data) {
+		String shared = data.getForm201().getIncidentNumber();
+		return shared == null || shared.isBlank() ? data.getForm215a().getIncidentNumber() : shared;
+	}
+
+	/**
 	 * Writes Safety panel values after the editor binding has been validated.
 	 */
 	private void flushToModel() {
 		AppData data = controller.getData();
 		Ics215aForm analysis = data.getForm215a();
-		analysis.setIncidentNumber(incidentNumberField.getText().trim());
+		analysis.setIncidentNumber(sharedIncidentNumber(data));
 		analysis.setSafetyOfficerName(safetyOfficerField.getText().trim());
 		analysis.setOperationsSectionChiefName(operationsChiefField.getText().trim());
 		analysis.setPreparedDateTime(parseDateTime(analysisPreparedField.getText()));
@@ -289,18 +399,27 @@ public class SafetyPanel extends JPanel {
 	private JPanel buildAnalysisPanel() {
 		JPanel panel = new JPanel(new BorderLayout(6, 6));
 		JPanel metadata = UiSupport.formPanel();
+		incidentNumberField.setEditable(false);
+		incidentNumberField.setToolTipText("Set on the Shared tab or ICS 201 page 1");
+		safetyOfficerField.setEditable(false);
+		safetyOfficerField.setToolTipText("Set in the Organizational chart");
 		UiSupport.addRow(metadata, 0, "Incident number", incidentNumberField);
 		UiSupport.addRow(metadata, 1, "Safety Officer", safetyOfficerField);
 		UiSupport.addRow(metadata, 2, "Operations Section Chief", operationsChiefField);
 		UiSupport.addRow(metadata, 3, "Prepared (yyyy-MM-dd'T'HH:mm)", analysisPreparedField);
 		UiSupport.addRow(metadata, 4, "SAR hazard report coverage", hazardReportCoverage);
 		analysisTable.setFillsViewportHeight(true);
-		JPanel actions = new JPanel();
+		JPanel actions = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEADING));
 		button(actions, "Add hazard", () -> editAnalysisRow(-1));
-		button(actions, "Edit selected", () -> editAnalysisRow(analysisTable.getSelectedRow()));
-		button(actions, "Move up", () -> moveAnalysisRow(-1));
-		button(actions, "Move down", () -> moveAnalysisRow(1));
-		button(actions, "Remove selected", this::removeAnalysisRow);
+		JButton edit = button(actions, "Edit selected", () -> editAnalysisRow(analysisTable.getSelectedRow()));
+		JButton up = button(actions, "Move up", () -> moveAnalysisRow(-1));
+		JButton down = button(actions, "Move down", () -> moveAnalysisRow(1));
+		JButton remove = button(actions, "Remove selected", this::removeAnalysisRow);
+		TableActions.enableOnSelection(analysisTable, edit, remove);
+		TableActions.enableWhen(analysisTable, up, row -> analysisTable.convertRowIndexToModel(row) > 0);
+		TableActions.enableWhen(analysisTable, down,
+				row -> analysisTable.convertRowIndexToModel(row) < analysisTable.getModel().getRowCount() - 1);
+		TableActions.installContextMenu(analysisTable, edit, up, down, remove);
 		button(actions, "Load common CSV", this::importCsv);
 		button(actions, "Add common item", this::addCommonHazard);
 		button(actions, "Save common library CSV", this::exportCommonCsv);
@@ -339,18 +458,22 @@ public class SafetyPanel extends JPanel {
 		UiSupport.addRow(controls, 15, "Site plan prepared (yyyy-MM-dd'T'HH:mm)", sitePlanPreparedDateTime);
 		UiSupport.addRow(controls, 16, "Message coverage", messageCoverage);
 		JPanel blocks = new JPanel(new BorderLayout(4, 4));
-		blocks.setBorder(BorderFactory.createTitledBorder("Hazard and precautions blocks"));
+		UiSupport.section(blocks, "Hazard and precautions blocks");
 		messageTable.setFillsViewportHeight(true);
 		blocks.add(new JScrollPane(messageTable), BorderLayout.CENTER);
-		JPanel blockActions = new JPanel();
+		JPanel blockActions = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEADING));
 		button(blockActions, "Add block", () -> editMessageBlock(-1));
-		button(blockActions, "Edit block", () -> editMessageBlock(messageTable.getSelectedRow()));
-		button(blockActions, "Remove block", this::removeMessageBlock);
+		JButton editBlock = button(blockActions, "Edit block", () -> editMessageBlock(messageTable.getSelectedRow()));
+		JButton removeBlock = button(blockActions, "Remove block", this::removeMessageBlock);
+		TableActions.enableOnSelection(messageTable, editBlock, removeBlock);
+		TableActions.installContextMenu(messageTable, editBlock, removeBlock);
 		button(blockActions, "Generate/update from 215A", this::generateMessage);
 		button(blockActions, "Export ICS 208 PDF", () -> exportRequest.accept("ICS 208"));
 		installDoubleClickEditor(messageTable, this::editMessageBlock);
 		blocks.add(blockActions, BorderLayout.SOUTH);
-		JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, new JScrollPane(controls), blocks);
+		JScrollPane controlsScroll = new JScrollPane(controls);
+		controlsScroll.setPreferredSize(new java.awt.Dimension(600, 240));
+		JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, controlsScroll, blocks);
 		split.setResizeWeight(0.5);
 		panel.add(split, BorderLayout.CENTER);
 		panel.add(buildSiteSectionsPanel(), BorderLayout.SOUTH);
@@ -394,9 +517,11 @@ public class SafetyPanel extends JPanel {
 		panel.add(new JLabel("Reported hazards from all operational periods. Link each report to the 215A or record "
 				+ "that the Safety Officer has noted it."), BorderLayout.NORTH);
 		panel.add(new JScrollPane(reportTable), BorderLayout.CENTER);
-		JPanel actions = new JPanel();
+		JPanel actions = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEADING));
 		actions.add(promote);
-		button(actions, "Mark noted by Safety Officer", this::acknowledgeHazardReport);
+		JButton noted = button(actions, "Mark noted by Safety Officer", this::acknowledgeHazardReport);
+		TableActions.enableOnSelection(reportTable, promote, noted);
+		TableActions.installContextMenu(reportTable, promote, noted);
 		panel.add(actions, BorderLayout.SOUTH);
 		return panel;
 	}
@@ -408,7 +533,7 @@ public class SafetyPanel extends JPanel {
 	 */
 	private JPanel buildSiteSectionsPanel() {
 		JPanel panel = new JPanel(new BorderLayout(4, 4));
-		panel.setBorder(BorderFactory.createTitledBorder("Site Safety Plan text sections"));
+		UiSupport.section(panel, "Site Safety Plan text sections");
 		JPanel body = new JPanel();
 		body.setLayout(new BoxLayout(body, BoxLayout.Y_AXIS));
 		JPanel controls = new JPanel(new BorderLayout());
@@ -428,7 +553,7 @@ public class SafetyPanel extends JPanel {
 	private void buildSiteSections(Map<String, String> savedSections) {
 		for (int index = 0; index < sections.getTabCount(); index++) {
 			if ("ICS 208 Message / Plan".equals(sections.getTitleAt(index))) {
-				JPanel page = (JPanel) sections.getComponentAt(index);
+				JPanel page = messagePanel;
 				JPanel south = (JPanel) ((BorderLayout) page.getLayout()).getLayoutComponent(BorderLayout.SOUTH);
 				JScrollPane scroll = (JScrollPane) ((BorderLayout) south.getLayout()).getLayoutComponent(BorderLayout.CENTER);
 				JPanel body = (JPanel) scroll.getViewport().getView();
@@ -463,11 +588,15 @@ public class SafetyPanel extends JPanel {
 		section.add(heading, BorderLayout.NORTH);
 		section.add(new JScrollPane(text), BorderLayout.CENTER);
 		JButton remove = new JButton("Remove");
+		Runnable sectionsChanged = () -> commitChange(
+				() -> controller.getData().getForm208().getSiteSafetyPlan().setTextSections(readSiteSections()));
+		UiSupport.onTextChange(text, sectionsChanged);
 		remove.addActionListener(event -> {
 			siteTextAreas.remove(heading.getText());
 			sectionBody.remove(section);
 			sectionBody.revalidate();
 			sectionBody.repaint();
+			sectionsChanged.run();
 		});
 		section.add(remove, BorderLayout.EAST);
 		sectionBody.add(section);
@@ -1029,11 +1158,13 @@ public class SafetyPanel extends JPanel {
 	 * @param panel button container.
 	 * @param label button label.
 	 * @param action invoked when clicked.
+	 * @return the created button.
 	 */
-	private static void button(JPanel panel, String label, Runnable action) {
+	private static JButton button(JPanel panel, String label, Runnable action) {
 		JButton button = new JButton(label);
 		button.addActionListener(event -> action.run());
 		panel.add(button);
+		return button;
 	}
 
 	/**

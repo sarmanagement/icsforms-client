@@ -52,6 +52,28 @@ class Ics201PanelTest {
 		assertEquals("Dispatch team", form.getCurrentActions().get(0).getActions());
 	}
 
+	@Test
+	void incidentNameIsEditableAndUnchangedFieldsDoNotOverwriteSharedEdits() throws Exception {
+		AppController controller = sampleController();
+		Ics201Panel panel = new Ics201Panel(controller);
+		JTextField nameField = (JTextField) fieldValue(panel, "incidentNameField");
+		JTextField numberField = (JTextField) fieldValue(panel, "incidentNumberField");
+		SwingUtilities.invokeAndWait(() -> {
+			panel.refreshFromModel();
+			org.junit.jupiter.api.Assertions.assertTrue(nameField.isEditable());
+			org.junit.jupiter.api.Assertions.assertSame(nameField.getParent(), numberField.getParent());
+			controller.getData().getIncidentContext().setIncidentName("Renamed on Shared tab");
+			controller.getData201().setIncidentNumber("SHARED-7");
+			panel.pushToModel();
+			assertEquals("Renamed on Shared tab", controller.getData().getIncidentContext().getIncidentName());
+			assertEquals("SHARED-7", controller.getData201().getIncidentNumber());
+			nameField.setText("Renamed here");
+			panel.pushToModel();
+			assertEquals("Renamed here", controller.getData().getIncidentContext().getIncidentName());
+			assertEquals("Renamed here", controller.getData201().getIncidentName());
+		});
+	}
+
 	private static Object fieldValue(Object instance, String fieldName) throws Exception {
 		Field field = instance.getClass().getDeclaredField(fieldName);
 		field.setAccessible(true);

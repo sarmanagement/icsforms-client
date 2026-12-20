@@ -79,13 +79,13 @@ public class IncidentManagerDialog extends JDialog {
 	 */
 	IncidentManagerDialog(Window owner, IncidentStore store, IncidentId activeId, Dialogs dialogs) {
 		super(owner, "Manage Incidents", ModalityType.APPLICATION_MODAL);
+		UiSupport.named(table, "Incidents");
 		this.store = store;
 		this.activeId = activeId;
 		this.dialogs = dialogs;
 		setDefaultCloseOperation(DISPOSE_ON_CLOSE);
 		table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 		table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
-		table.getSelectionModel().addListSelectionListener(event -> updateButtons());
 		backupButton.addActionListener(event -> backupSelected());
 		deleteButton.addActionListener(event -> deleteSelected());
 		openButton.addActionListener(event -> openSelected());
@@ -106,15 +106,22 @@ public class IncidentManagerDialog extends JDialog {
 				: "This store shares one incident; the host operator creates incidents.");
 		JButton closeButton = new JButton("Close");
 		closeButton.addActionListener(event -> dispose());
-		JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-		buttons.add(openButton);
-		buttons.add(openNewPeriodButton);
-		buttons.add(newButton);
-		buttons.add(importButton);
-		buttons.add(backupButton);
-		buttons.add(deleteButton);
-		buttons.add(refreshButton);
-		buttons.add(closeButton);
+		JPanel buttons = UiSupport.buttonBar(FlowLayout.RIGHT, openButton, openNewPeriodButton, newButton, importButton, backupButton, deleteButton, refreshButton, closeButton);
+		UiSupport.mnemonic(openButton, 'O');
+		UiSupport.mnemonic(openNewPeriodButton, 'P');
+		UiSupport.mnemonic(newButton, 'N');
+		UiSupport.mnemonic(importButton, 'L');
+		UiSupport.mnemonic(backupButton, 'B');
+		UiSupport.mnemonic(deleteButton, 'D');
+		UiSupport.mnemonic(refreshButton, 'R');
+		UiSupport.mnemonic(closeButton, 'C');
+		UiSupport.installDialogKeys(this, openButton, closeButton);
+		TableActions.enableWhen(table, openButton, this::isInactive);
+		TableActions.enableWhen(table, openNewPeriodButton, this::isInactive);
+		TableActions.enableWhen(table, backupButton, row -> store.supportsBackup());
+		TableActions.enableWhen(table, deleteButton, row -> store.supportsDelete() && isInactive(row));
+		TableActions.installContextMenu(table, openButton, openNewPeriodButton, backupButton, deleteButton);
+		updateButtons();
 		JPanel content = new JPanel(new BorderLayout(8, 8));
 		content.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
 		var descriptor = PersistenceWorker.call(this, store::describe);
@@ -141,17 +148,21 @@ public class IncidentManagerDialog extends JDialog {
 		return row < 0 ? null : summaries.get(row);
 	}
 
-	/** Enables actions only for a selection and a supported backup backend. */
+	/**
+	 * Tells whether a view row holds a saved incident other than the active one.
+	 *
+	 * @param row selected view row.
+	 * @return true when the row exists and is not the active incident.
+	 */
+	private boolean isInactive(int row) {
+		return row >= 0 && row < summaries.size() && !summaries.get(row).incidentId().equals(activeId);
+	}
+
+	/** Refreshes the tooltips that depend on the backup and delete capabilities of the store. */
 	private void updateButtons() {
-		boolean selected = table.getSelectedRow() >= 0;
-		IncidentSummary summary = selected();
-		openButton.setEnabled(selected && !summary.incidentId().equals(activeId));
-		openNewPeriodButton.setEnabled(selected && !summary.incidentId().equals(activeId));
-		backupButton.setEnabled(selected && store.supportsBackup());
 		backupButton.setToolTipText(store.supportsBackup()
 				? "Create a new JSON file outside the live store; existing files are never overwritten."
 				: "This store does not support safe incident backups.");
-		deleteButton.setEnabled(selected && store.supportsDelete() && !summary.incidentId().equals(activeId));
 		deleteButton.setToolTipText(store.supportsDelete() ? "Delete the selected incident."
 				: "This store does not allow deleting incidents from this device.");
 	}

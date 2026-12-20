@@ -8,7 +8,6 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.JCheckBox;
 import javax.swing.JComponent;
@@ -18,8 +17,6 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
-import javax.swing.event.DocumentEvent;
-import javax.swing.event.DocumentListener;
 import javax.swing.text.JTextComponent;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
@@ -113,7 +110,7 @@ final class RadioChannelEditorPanel extends JPanel {
 		radio.add(fieldGroup("Receive (RX)", controls, 1,
 				Field.RX_FREQUENCY, Field.RX_BANDWIDTH, Field.RX_TONE));
 		JPanel linking = new JPanel(new GridLayout(0, 1, 0, 4));
-		linking.setBorder(BorderFactory.createTitledBorder("Frequency relationship"));
+		UiSupport.section(linking, "Frequency relationship");
 		linking.add(labeled("Simplex / duplex", linkMode));
 		linking.add(labeled("Signed offset MHz (TX − RX)", offset));
 		linking.add(arithmeticStatus);
@@ -183,7 +180,7 @@ final class RadioChannelEditorPanel extends JPanel {
 	 */
 	private static JPanel fieldGroup(String title, Map<Field, JComponent> controls, int columns, Field... members) {
 		JPanel panel = new JPanel(new GridLayout(0, columns, 8, 4));
-		panel.setBorder(BorderFactory.createTitledBorder(title));
+		UiSupport.section(panel, title);
 		for (Field field : members) {
 			panel.add(labeled(field.label, controls.get(field)));
 		}
@@ -197,25 +194,7 @@ final class RadioChannelEditorPanel extends JPanel {
 	 * @param action change callback.
 	 */
 	private static void onEdit(JTextComponent text, Runnable action) {
-		text.getDocument().addDocumentListener(new DocumentListener() {
-			/** {@inheritDoc} */
-			@Override
-			public void insertUpdate(DocumentEvent event) {
-				action.run();
-			}
-
-			/** {@inheritDoc} */
-			@Override
-			public void removeUpdate(DocumentEvent event) {
-				action.run();
-			}
-
-			/** {@inheritDoc} */
-			@Override
-			public void changedUpdate(DocumentEvent event) {
-				action.run();
-			}
-		});
+		UiSupport.onTextChange(text, action);
 	}
 
 	/** Applies only an explicitly selected relationship; opening never copies or invents TX. */
